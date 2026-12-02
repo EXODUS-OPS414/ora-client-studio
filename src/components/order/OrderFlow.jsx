@@ -10,6 +10,8 @@ import { FileField } from "@/components/intake/FileField";
 import { ReturningClient } from "@/components/order/ReturningClient";
 import { OrderConfirmation } from "@/components/order/OrderConfirmation";
 
+const MIN_UNITS = 20;
+
 const PURPOSE_OPTIONS = PURPOSES.filter((purpose) => purpose.value !== "reorder").map((purpose) => purpose.label);
 const PURPOSE_BY_LABEL = Object.fromEntries(PURPOSES.map((purpose) => [purpose.label, purpose.value]));
 
@@ -86,6 +88,7 @@ export function OrderFlow() {
     if (!email && !phone) found.client_email = "Add an email or a phone number so we can reply.";
     if (form.garments.length === 0) found.garments = "Pick at least one item.";
     if (!form.quantity_range) found.quantity_range = "Choose an estimated quantity.";
+    if (totalPieces > 0 && totalPieces < MIN_UNITS) found.size_run = `The minimum order is ${MIN_UNITS} units.`;
     return found;
   };
 
@@ -244,7 +247,13 @@ export function OrderFlow() {
             </Field>
           </div>
           <div className="mt-4">
-            <Field id="quantity_range" label="Estimated quantity" required error={errors.quantity_range}>
+            <Field
+              id="quantity_range"
+              label="Estimated quantity"
+              required
+              hint={`${MIN_UNITS} unit minimum per order.`}
+              error={errors.quantity_range}
+            >
               <ChipGroup
                 label="Estimated quantity"
                 options={QUANTITY_RANGES}
@@ -269,7 +278,12 @@ export function OrderFlow() {
               id="size_run"
               label="Sizes"
               optionalLabel="optional"
-              hint={totalPieces ? `${totalPieces} pieces sized.` : "Enter how many of each size you need."}
+              hint={
+                totalPieces
+                  ? `${totalPieces} pieces sized${totalPieces < MIN_UNITS ? ` — ${MIN_UNITS} minimum` : ""}.`
+                  : `Enter how many of each size you need — ${MIN_UNITS} unit minimum.`
+              }
+              error={errors.size_run}
             >
               <SizeRun value={sizes} onChange={setSizes} />
             </Field>

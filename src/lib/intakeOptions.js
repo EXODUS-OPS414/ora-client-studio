@@ -32,7 +32,7 @@ export const GARMENT_CATEGORIES = [
 ];
 
 export const QUANTITY_RANGES = [
-  "12–24 pieces",
+  "20–24 pieces",
   "25–49 pieces",
   "50–99 pieces",
   "100–249 pieces",

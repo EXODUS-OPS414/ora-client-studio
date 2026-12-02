@@ -736,6 +736,8 @@ export const studioUpdateMessage = createServerFn({ method: "POST" })
 /* One-page order flow                                                 */
 /* ------------------------------------------------------------------ */
 
+const MIN_ORDER_UNITS = 20;
+
 const sizeTotal = (run) => (run ?? []).reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
 
 function orderSummary({ garments, quantity_range, size_run, needed_by, notes, files }) {
@@ -862,11 +864,17 @@ export const submitOrder = createServerFn({ method: "POST" })
       organization_name: optionalText(160),
       save_profile: z.boolean().optional(),
       origin: optionalText(200),
-    }).refine((value) => Boolean((value.client_email || "").trim() || (value.client_phone || "").trim()), {
-      message: "Add an email or a phone number so the studio can reach you",
-      path: ["client_email"],
-    }),
+    })
+      .refine((value) => Boolean((value.client_email || "").trim() || (value.client_phone || "").trim()), {
+        message: "Add an email or a phone number so the studio can reach you",
+        path: ["client_email"],
+      })
+      .refine((value) => sizeTotal(value.size_run) === 0 || sizeTotal(value.size_run) >= MIN_ORDER_UNITS, {
+        message: `The minimum order is ${MIN_ORDER_UNITS} units`,
+        path: ["size_run"],
+      }),
   )
+
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
     const settings = await loadSettings(sr);
