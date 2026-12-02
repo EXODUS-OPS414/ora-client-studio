@@ -1,0 +1,67 @@
+{
+  "name": "AutomationLog",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "e.g. inquiry_confirmation_email"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "recipient": {
+      "type": "string"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 1
+    },
+    "last_attempt": {
+      "type": "string",
+      "description": "ISO timestamp"
+    }
+  },
+  "required": [
+    "event",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

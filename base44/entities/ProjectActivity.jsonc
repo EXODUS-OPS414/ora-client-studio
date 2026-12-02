@@ -1,0 +1,73 @@
+{
+  "name": "ProjectActivity",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "submission",
+        "status_change",
+        "note",
+        "client_update",
+        "email",
+        "task",
+        "assignment"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray",
+        "green",
+        "yellow",
+        "gray",
+        "gray"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "visible_to_client": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "project_id",
+    "type",
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

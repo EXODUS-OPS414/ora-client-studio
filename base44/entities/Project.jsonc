@@ -1,0 +1,245 @@
+{
+  "name": "Project",
+  "type": "object",
+  "properties": {
+    "project_code": {
+      "type": "string",
+      "description": "Client-facing project identifier, e.g. ORA-2026-0142"
+    },
+    "title": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "uniforms",
+        "merchandise",
+        "brand_development",
+        "creative_design",
+        "reorder",
+        "guidance",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "gray",
+        "gray",
+        "gray"
+      ]
+    },
+    "involvement": {
+      "type": "string",
+      "enum": [
+        "decided",
+        "guided",
+        "ora_led"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "inquiry_received",
+        "scope_review",
+        "quote_issued",
+        "quote_accepted",
+        "payment_satisfied",
+        "creative_development",
+        "client_approval",
+        "production_authorized",
+        "production",
+        "quality_inspection",
+        "delivery",
+        "completed",
+        "on_hold",
+        "cancelled"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "green",
+        "blue",
+        "yellow",
+        "blue",
+        "blue",
+        "yellow",
+        "green",
+        "green",
+        "gray",
+        "red"
+      ],
+      "default": "inquiry_received"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "high",
+        "urgent"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "red"
+      ],
+      "default": "normal"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "organization_name": {
+      "type": "string"
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "client_email": {
+      "type": "string",
+      "description": "Lowercase email the client uses to reach the portal"
+    },
+    "client_phone": {
+      "type": "string"
+    },
+    "preferred_contact": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "garment_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quantity_range": {
+      "type": "string"
+    },
+    "target_date": {
+      "type": "string",
+      "description": "Requested date (ISO) \u2014 not a confirmed commitment"
+    },
+    "date_flexibility": {
+      "type": "string"
+    },
+    "budget_range": {
+      "type": "string"
+    },
+    "artwork_status": {
+      "type": "string"
+    },
+    "work_environment": {
+      "type": "string"
+    },
+    "development_stage": {
+      "type": "string"
+    },
+    "creative_deliverables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intended_use": {
+      "type": "string"
+    },
+    "special_requirements": {
+      "type": "string"
+    },
+    "reorder_reference": {
+      "type": "string"
+    },
+    "client_summary": {
+      "type": "string",
+      "description": "Structured brief generated at submission"
+    },
+    "internal_notes": {
+      "type": "string"
+    },
+    "owner_email": {
+      "type": "string"
+    },
+    "owner_name": {
+      "type": "string"
+    },
+    "next_action": {
+      "type": "string"
+    },
+    "next_action_due": {
+      "type": "string",
+      "description": "ISO date the studio owes the next action"
+    },
+    "confirmed_delivery": {
+      "type": "string",
+      "description": "ISO date \u2014 only set once delivery is confirmed"
+    },
+    "submitted_at": {
+      "type": "string",
+      "description": "ISO timestamp of submission"
+    },
+    "intake_seconds": {
+      "type": "number"
+    },
+    "file_count": {
+      "type": "number"
+    },
+    "email_status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "failed",
+        "pending"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "yellow"
+      ],
+      "default": "pending"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_code",
+    "client_name",
+    "client_email",
+    "purpose",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

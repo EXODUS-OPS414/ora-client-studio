@@ -1,0 +1,58 @@
+<mjml>
+  <mj-head>
+    <mj-title>New project inquiry — {{project_code}}</mj-title>
+    <mj-preview>{{client_name}} · {{purpose}} · {{quantity}}</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Helvetica, Arial, sans-serif" />
+      <mj-text color="#252525" font-size="14px" line-height="1.6" padding="0" />
+      <mj-button background-color="#252525" color="#F2EBDD" border-radius="0px" font-weight="600" inner-padding="14px 26px" align="left" />
+    </mj-attributes>
+  </mj-head>
+  <mj-body background-color="#F2EBDD">
+    <mj-section background-color="#252525" padding="24px 32px">
+      <mj-column>
+        <mj-text color="#F2EBDD" font-size="9px" letter-spacing="3px" padding="0">ORA COLLECTIVE STUDIOS · STUDIO ALERT</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#FFFFFF" padding="32px 32px 8px">
+      <mj-column>
+        <mj-text font-family="Georgia, 'Times New Roman', serif" font-size="26px" line-height="1.2" padding="0">New inquiry: {{project_code}}</mj-text>
+        <mj-text color="#666055" font-size="14px" padding="10px 0 0">{{project_title}}</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#FFFFFF" padding="16px 32px 0">
+      <mj-column>
+        <mj-text font-size="13px" padding="6px 0"><strong>Client</strong> — {{client_name}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Organization</strong> — {{organization}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Email</strong> — {{email}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Phone</strong> — {{phone}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Purpose</strong> — {{purpose}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Garments</strong> — {{garments}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Quantity</strong> — {{quantity}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Requested timing</strong> — {{timeline}}</mj-text>
+        <mj-text font-size="13px" padding="6px 0"><strong>Budget</strong> — {{budget}}</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#FFFFFF" padding="20px 32px 0">
+      <mj-column>
+        <mj-text color="#666055" font-size="10" letter-spacing="2px" padding="0 0 6px">STRUCTURED BRIEF</mj-text>
+        <mj-text font-size="13px" line-height="1.7" padding="0">{{summary}}</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#FFFFFF" padding="26px 32px 32px">
+      <mj-column>
+        <mj-button href="{{studio_url}}">Open in the command centre</mj-button>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#F2EBDD" padding="18px 32px 24px">
+      <mj-column>
+        <mj-text color="#666055" font-size="11px" padding="0">A review task has been created with the studio response target applied.</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

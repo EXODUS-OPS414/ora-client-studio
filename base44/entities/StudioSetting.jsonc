@@ -1,0 +1,52 @@
+{
+  "name": "StudioSetting",
+  "type": "object",
+  "properties": {
+    "studio_email": {
+      "type": "string",
+      "description": "Where new inquiry alerts are sent"
+    },
+    "response_hours": {
+      "type": "number",
+      "default": 24,
+      "description": "Target first-response time in business hours"
+    },
+    "business_hours": {
+      "type": "string",
+      "default": "Monday to Friday, 9am \u2013 5pm"
+    },
+    "intake_open": {
+      "type": "boolean",
+      "default": true
+    },
+    "default_owner_email": {
+      "type": "string"
+    },
+    "delivery_buffer_days": {
+      "type": "number",
+      "default": 14
+    },
+    "intake_closed_message": {
+      "type": "string"
+    }
+  },
+  "required": [],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

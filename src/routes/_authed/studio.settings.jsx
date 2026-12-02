@@ -1,0 +1,170 @@
+import { useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { base44 } from "@/api/base44Client";
+import { studioUpdateSettings } from "@/lib/server-fns";
+import { StudioShell } from "@/components/studio/StudioShell";
+import { Field, TextArea, TextInput } from "@/components/intake/fields";
+
+export const Route = createFileRoute("/_authed/studio/settings")({
+  head: () => ({ meta: [{ title: "Studio settings — ORA command centre" }] }),
+  component: StudioSettingsPage,
+});
+
+const DEFAULTS = {
+  id: "",
+  studio_email: "",
+  default_owner_email: "",
+  response_hours: 24,
+  business_hours: "Monday to Friday, 9am – 5pm",
+  intake_open: true,
+  delivery_buffer_days: 14,
+  intake_closed_message: "",
+};
+
+function StudioSettingsPage() {
+  const { user } = Route.useRouteContext();
+  const [form, setForm] = useState(DEFAULTS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    base44.entities.StudioSetting.list()
+      .then((rows) => {
+        if (rows?.length) setForm({ ...DEFAULTS, ...rows[0], id: rows[0].id });
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const set = (key) => (event) => {
+    const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await studioUpdateSettings({
+        data: {
+          id: form.id || undefined,
+          studio_email: form.studio_email || "",
+          default_owner_email: form.default_owner_email || "",
+          response_hours: Number(form.response_hours) || 24,
+          business_hours: form.business_hours || "",
+          intake_open: !!form.intake_open,
+          delivery_buffer_days: Number(form.delivery_buffer_days) || 0,
+          intake_closed_message: form.intake_closed_message || "",
+        },
+      });
+      toast.success("Studio settings saved");
+    } catch (error) {
+      toast.error(error?.message || "Could not save settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <StudioShell user={user}>
+      <div className="mx-auto max-w-[820px] px-5 py-8 lg:px-8">
+        <div className="border-b border-border pb-5">
+          <p className="label-eyebrow">Settings</p>
+          <h1 className="mt-2 font-display text-[clamp(1.8rem,3vw,2.5rem)] leading-tight tracking-[-0.01em]">
+            Studio operations.
+          </h1>
+          <p className="mt-2 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
+            These values drive the intake, confirmation emails and response targets. Change them here — never in code.
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="mt-6 h-64 animate-pulse border border-border bg-card" />
+        ) : (
+          <form onSubmit={save} className="mt-6 space-y-5 border border-border bg-card p-5 sm:p-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                id="studio_email"
+                label="Studio notification email"
+                hint="New inquiry alerts and client messages are sent here."
+              >
+                <TextInput id="studio_email" type="email" value={form.studio_email} onChange={set("studio_email")} />
+              </Field>
+              <Field id="default_owner_email" label="Default project owner" hint="Assigned to every new inquiry.">
+                <TextInput
+                  id="default_owner_email"
+                  type="email"
+                  value={form.default_owner_email}
+                  onChange={set("default_owner_email")}
+                />
+              </Field>
+              <Field id="response_hours" label="Response target (business hours)">
+                <TextInput
+                  id="response_hours"
+                  type="number"
+                  min="1"
+                  max="240"
+                  value={form.response_hours}
+                  onChange={set("response_hours")}
+                />
+              </Field>
+              <Field id="delivery_buffer_days" label="Standard production buffer (days)">
+                <TextInput
+                  id="delivery_buffer_days"
+                  type="number"
+                  min="0"
+                  max="180"
+                  value={form.delivery_buffer_days}
+                  onChange={set("delivery_buffer_days")}
+                />
+              </Field>
+            </div>
+
+            <Field id="business_hours" label="Business hours">
+              <TextInput id="business_hours" value={form.business_hours} onChange={set("business_hours")} />
+            </Field>
+
+            <div className="flex items-start gap-3 border border-border p-4">
+              <input
+                id="intake_open"
+                type="checkbox"
+                checked={!!form.intake_open}
+                onChange={set("intake_open")}
+                className="mt-0.5 h-4 w-4 accent-foreground"
+              />
+              <div>
+                <label htmlFor="intake_open" className="text-[12.5px] font-medium">
+                  Intake open
+                </label>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                  When closed, the intake page explains the pause and offers a direct message instead. Existing projects
+                  are unaffected.
+                </p>
+              </div>
+            </div>
+
+            <Field id="intake_closed_message" label="Message shown while intake is closed">
+              <TextArea
+                id="intake_closed_message"
+                value={form.intake_closed_message}
+                onChange={set("intake_closed_message")}
+                className="min-h-[88px]"
+                placeholder="We are at capacity for new programs until March. Send a message and we will reply personally."
+              />
+            </Field>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 bg-foreground px-6 text-[12.5px] font-medium text-primary-foreground disabled:opacity-60"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {saving ? "Saving…" : "Save settings"}
+            </button>
+          </form>
+        )}
+      </div>
+    </StudioShell>
+  );
+}

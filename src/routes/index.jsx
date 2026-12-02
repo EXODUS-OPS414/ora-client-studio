@@ -1,27 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SiteShell } from "@/components/site/SiteShell";
+import { Hero } from "@/components/home/Hero";
+import { HomeLower } from "@/components/home/HomeLower";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Base44 App" }] }),
+  head: () => ({
+    meta: [
+      { title: "ORA Client Studio — Every creation begins with an idea." },
+      {
+        name: "description",
+        content:
+          "ORA Collective Studios manages custom apparel, merchandise and apparel development. Begin a project in minutes and follow it through to delivery.",
+      },
+    ],
+  }),
   component: HomePage,
 });
 
 function HomePage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="flex max-w-sm flex-col items-center text-center">
-        <div aria-hidden="true" className="mb-8 w-40 space-y-2.5 rounded-xl border bg-card p-4 shadow-sm">
-          <div className="h-2 w-12 rounded-full bg-foreground/80" />
-          <div className="h-2 w-full rounded-full bg-muted" />
-          <div className="h-2 w-3/4 rounded-full bg-muted" />
-          <div className="grid grid-cols-3 gap-2 pt-1.5">
-            <div className="h-8 rounded-md bg-muted" />
-            <div className="h-8 rounded-md bg-muted" />
-            <div className="h-8 rounded-md bg-muted" />
-          </div>
+    <SiteShell>
+      <Hero />
+      <HomeLower />
+      <section className="border-y border-border bg-foreground">
+        <div className="mx-auto max-w-[1240px] px-5 py-14 sm:py-20 lg:px-8">
+          <p className="font-display text-[clamp(1.7rem,3.6vw,2.9rem)] leading-[1.15] tracking-[-0.01em] text-[#F2EBDD]">
+            The complexity belongs to the studio.
+            <br />
+            <span className="italic">The simplicity belongs to you.</span>
+          </p>
+          <p className="mt-6 max-w-xl text-[13px] leading-relaxed text-[#F2EBDD]/70">
+            ORA Collective Studios connects creative ideas with thoughtful product selection, considered design and
+            accountable delivery. One studio, from the first sketch to the final box.
+          </p>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your app will appear here</h1>
-        <p className="mt-2 text-balance text-sm text-muted-foreground">Describe what you want to build, and this page becomes it.</p>
-      </div>
-    </main>
+      </section>
+    </SiteShell>
   );
 }
