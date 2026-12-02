@@ -8,12 +8,14 @@ import { INVOLVEMENT_LABEL, PURPOSE_LABEL } from "@/lib/intakeOptions";
 /* Shared helpers (run server-side only, inside handlers)              */
 /* ------------------------------------------------------------------ */
 
+const STUDIO_EMAIL = "info@oracollectivestudios.com";
+
 const DEFAULT_SETTINGS = {
-  studio_email: "",
+  studio_email: STUDIO_EMAIL,
   response_hours: 24,
   business_hours: "Monday to Friday, 9am – 5pm",
   intake_open: true,
-  default_owner_email: "",
+  default_owner_email: STUDIO_EMAIL,
   delivery_buffer_days: 14,
   intake_closed_message: "",
 };
@@ -804,6 +806,32 @@ async function notifyOrder(sr, { project, settings, origin }) {
   return status;
 }
 
+async function notifyStudio(sr, { project, settings, origin }) {
+  if (!settings.studio_email) return "no_studio_email";
+  const result = await sendAndLog(sr, {
+    to: settings.studio_email,
+    template_name: "StudioInquiryAlert",
+    variables: {
+      project_code: project.project_code,
+      project_title: project.title,
+      client_name: project.client_name,
+      organization: project.organization_name || "Individual client",
+      email: project.client_email || "Not provided",
+      phone: project.client_phone || "Not provided",
+      purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
+      garments: (project.garment_categories ?? []).join(", ") || "Not specified",
+      quantity: project.quantity_range || "Not specified",
+      timeline: project.target_date || "Flexible",
+      budget: project.budget_range || "Not provided",
+      summary: project.client_summary || "",
+      studio_url: origin ? `${origin}/studio/projects/${project.project_code}` : "",
+    },
+    event: "studio_order_alert_email",
+    project,
+  });
+  return result.status;
+}
+
 async function saveClientProfile(sr, project) {
   const email = (project.client_email || "").toLowerCase();
   const phone = (project.client_phone || "").trim();
@@ -986,6 +1014,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       settings,
       origin: resolveOrigin(data.origin),
     });
+    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin) });
 
     if (data.save_profile !== false) await saveClientProfile(sr, project);
 
@@ -1103,6 +1132,7 @@ export const reorderLastOrder = createServerFn({ method: "POST" })
     });
 
     const emailStatus = await notifyOrder(sr, { project, settings, origin: resolveOrigin(data.origin) });
+    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin) });
     await saveClientProfile(sr, project);
 
     return {
