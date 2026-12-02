@@ -20,6 +20,9 @@ export function SiteHeader() {
               Studio
             </Link>
           ) : null}
+          <Link to="/begin" className={link}>
+            Begin
+          </Link>
           {isLoadingAuth ? null : isAuthenticated ? (
             <Link to="/whiteboard" className={link}>
               Studio live

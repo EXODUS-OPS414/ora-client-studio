@@ -1,8 +1,25 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { SiteShell } from "@/components/site/SiteShell";
+import { IntakeWizard } from "@/components/intake/IntakeWizard";
 
-// The order flow lives on one page — old intake links land there.
 export const Route = createFileRoute("/begin")({
-  beforeLoad: () => {
-    throw redirect({ to: "/" });
-  },
+  head: () => ({
+    meta: [
+      { title: "Begin a project — ORA Collective Studios" },
+      {
+        name: "description",
+        content:
+          "A guided four-step project intake. Answer a few questions about what you have in mind and the studio takes it from there.",
+      },
+    ],
+  }),
+  component: BeginPage,
 });
+
+function BeginPage() {
+  return (
+    <SiteShell>
+      <IntakeWizard />
+    </SiteShell>
+  );
+}
