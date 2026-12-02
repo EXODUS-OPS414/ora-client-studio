@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Loader2, X } from "lucide-react";
 import { submitInquiry } from "@/lib/server-fns";
 import { useAuth } from "@/lib/AuthContext";
 import { useStudioSettings } from "@/hooks/useStudioSettings";
@@ -254,19 +255,28 @@ export function IntakeWizard({ initialPurpose, initialInvolvement }) {
   }
 
   return (
-    <div className="mx-auto max-w-[880px] px-5 py-10 sm:py-14">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="label-eyebrow">Begin a project</p>
-        <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-          {restored ? "Draft restored" : "Draft saves as you go"}
-        </p>
+    <div className="mx-auto max-w-[960px] px-[clamp(18px,4.2vw,68px)] py-10 sm:py-14">
+      <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-foreground">ORA / Begin a project</p>
+        <div className="flex items-center gap-5">
+          <p className="hidden text-[9.5px] uppercase tracking-[0.2em] text-muted-foreground sm:block">
+            {restored ? "Draft restored" : "Draft saves as you go"}
+          </p>
+          <Link
+            to="/"
+            aria-label="Close and return to the studio"
+            className="flex h-8 w-8 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
-      <div className="mt-4 border-t border-border pt-4">
+      <div className="mt-5">
         <IntakeProgress stage={draft.stage} onJump={goTo} maxReached={maxReached} />
       </div>
 
-      <div className="mt-8 border border-border bg-card p-5 sm:p-8">
+      <div className="mt-7 border border-border bg-card p-5 sm:p-9">
         {draft.stage === 1 ? <StagePurpose draft={draft} update={update} error={errors.purpose} /> : null}
         {draft.stage === 2 ? <StageDirection draft={draft} update={update} errors={errors} /> : null}
         {draft.stage === 3 ? <StageContact draft={draft} update={update} errors={errors} user={user} /> : null}

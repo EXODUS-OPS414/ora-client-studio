@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { INVOLVEMENT, PURPOSES } from "@/lib/intakeOptions";
 import { cn } from "@/lib/utils";
 
@@ -9,52 +9,61 @@ export function PurposeStage() {
   const [involvement, setInvolvement] = useState("");
 
   return (
-    <div className="border border-border bg-card p-6 sm:p-8">
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="label-eyebrow">Step 1 of 4</p>
-        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">No account needed</p>
+    <div>
+      <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-foreground">What are we creating?</p>
+        <p className="text-[9.5px] uppercase tracking-[0.2em] text-muted-foreground">No account needed</p>
       </div>
-      <h2 className="mt-4 font-display text-[28px] leading-tight tracking-[-0.01em] sm:text-[32px]">
-        What are we bringing to life?
-      </h2>
 
-      <div className="mt-6 grid gap-2 sm:grid-cols-2">
+      <ul className="mt-1">
         {PURPOSES.map((option) => {
           const active = purpose === option.value;
           return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setPurpose(option.value)}
-              className={cn(
-                "min-h-[64px] border px-3.5 py-3 text-left transition-colors",
-                active
-                  ? "border-foreground bg-background"
-                  : "border-border bg-card hover:border-foreground/40 hover:bg-background/60",
-              )}
-            >
-              <span className="block text-[13px] font-medium leading-snug text-foreground">{option.label}</span>
-              <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{option.note}</span>
-            </button>
+            <li key={option.value} className="border-b border-border">
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPurpose(active ? "" : option.value)}
+                className={cn(
+                  "group flex min-h-[58px] w-full items-center justify-between gap-6 py-3 text-left transition-colors",
+                  active ? "text-foreground" : "text-foreground/85 hover:text-foreground",
+                )}
+              >
+                <span>
+                  <span className="block text-[14px] leading-snug">{option.label}</span>
+                  <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                    {option.note}
+                  </span>
+                </span>
+                <ArrowUpRight
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5",
+                    active ? "text-foreground" : "text-muted-foreground",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      <fieldset className="mt-6">
-        <legend className="label-eyebrow">How involved would you like us to be?</legend>
+      <fieldset className="mt-7">
+        <legend className="text-[9.5px] uppercase tracking-[0.22em] text-muted-foreground">
+          How involved would you like us to be?
+        </legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {INVOLVEMENT.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={involvement === option.value}
-              onClick={() => setInvolvement(option.value)}
+              onClick={() => setInvolvement(involvement === option.value ? "" : option.value)}
               className={cn(
-                "min-h-[40px] border px-3 text-[12px] transition-colors",
+                "min-h-[40px] border px-3 text-[11.5px] transition-colors",
                 involvement === option.value
                   ? "border-foreground bg-foreground text-primary-foreground"
-                  : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                  : "border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground",
               )}
             >
               {option.label}
@@ -66,14 +75,11 @@ export function PurposeStage() {
       <Link
         to="/begin"
         search={{ purpose: purpose || undefined, involvement: involvement || undefined }}
-        className="mt-7 flex min-h-[52px] w-full items-center justify-between gap-3 bg-foreground px-5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+        className="mt-8 inline-flex min-h-[52px] items-center gap-12 bg-foreground px-5 text-[10px] uppercase tracking-[0.2em] text-primary-foreground transition-opacity hover:opacity-90"
       >
-        Continue to project details
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        Continue
+        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </Link>
-      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-        Your answers are saved as a draft on this device as you go. Nothing is submitted until you review it.
-      </p>
     </div>
   );
 }

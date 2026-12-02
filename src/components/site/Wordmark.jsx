@@ -1,25 +1,41 @@
+import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 
+export const ORA_LOGO_URL =
+  "https://base44.app/api/apps/6b10371899fcac0713172fd2/files/mp/public/6b10371899fcac0713172fd2/4c9cd49e97efa006fe698900cd3b293f_ora-logo-cream.png";
+
 /**
- * Typographic wordmark standing in for the official ORA logo file.
- * Replace the inner markup with the approved logo asset when supplied —
- * do not redraw or distort the official mark.
+ * Official ORA mark — the supplied PNG, never redrawn.
+ * The artwork is cream, so it sits unmodified on charcoal and is recoloured
+ * (silhouette only, exact geometry preserved) when it must read on cream.
  */
-export function Wordmark({ className, tone = "dark" }) {
-  const ink = tone === "light" ? "text-[#F2EBDD]" : "text-foreground";
+export function Wordmark({ className, tone = "dark", withLockup = true }) {
+  const onDark = tone === "light";
   return (
-    <span className={cn("flex items-baseline gap-3", className)}>
-      <span className={cn("font-display text-[26px] leading-none tracking-[0.08em]", ink)}>ORA</span>
+    <span className={cn("flex items-center gap-3", className)}>
       <span
-        className={cn(
-          "hidden text-[9px] font-medium uppercase leading-[1.35] tracking-[0.3em] sm:block",
-          tone === "light" ? "text-[#F2EBDD]/70" : "text-muted-foreground",
-        )}
+        className="block shrink-0"
+        style={onDark ? undefined : { filter: "brightness(0) saturate(100%)" }}
       >
-        Collective
-        <br />
-        Studios
+        <Image
+          src={ORA_LOGO_URL}
+          alt="ORA Collective Studios"
+          fittingType="fit"
+          className="h-7 w-auto sm:h-8"
+        />
       </span>
+      {withLockup ? (
+        <span
+          className={cn(
+            "hidden text-[8.5px] font-medium uppercase leading-[1.5] tracking-[0.28em] sm:block",
+            onDark ? "text-[#F2EBDD]/70" : "text-muted-foreground",
+          )}
+        >
+          Collective
+          <br />
+          Studios
+        </span>
+      ) : null}
     </span>
   );
 }
