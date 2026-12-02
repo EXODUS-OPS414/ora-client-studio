@@ -127,6 +127,21 @@
     "quantity_range": {
       "type": "string"
     },
+    "size_run": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        }
+      },
+      "description": "Size breakdown supplied with the order"
+    },
     "target_date": {
       "type": "string",
       "description": "Requested date (ISO) \u2014 not a confirmed commitment"

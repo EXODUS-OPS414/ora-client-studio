@@ -1,0 +1,84 @@
+{
+  "name": "ClientProfile",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Lowercase email the client orders with"
+    },
+    "full_name": {
+      "type": "string"
+    },
+    "organization_name": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "garments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quantity_range": {
+      "type": "string"
+    },
+    "size_run": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        }
+      },
+      "description": "Saved size breakdown so a returning client does not re-enter it"
+    },
+    "last_project_code": {
+      "type": "string"
+    },
+    "last_project_id": {
+      "type": "string"
+    },
+    "order_count": {
+      "type": "number",
+      "default": 0
+    },
+    "last_order_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "email"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

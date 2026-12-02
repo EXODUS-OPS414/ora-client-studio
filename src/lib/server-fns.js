@@ -731,3 +731,338 @@ export const studioUpdateMessage = createServerFn({ method: "POST" })
     const message = await sr.entities.StudioMessage.update(data.id, { status: data.status });
     return { message };
   });
+
+/* ------------------------------------------------------------------ */
+/* One-page order flow                                                 */
+/* ------------------------------------------------------------------ */
+
+const sizeTotal = (run) => (run ?? []).reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+
+function orderSummary({ garments, quantity_range, size_run, needed_by, notes }) {
+  const parts = [`Items — ${garments.join(", ")}`, `Quantity — ${quantity_range}`];
+  const sizes = (size_run ?? []).filter((row) => Number(row.quantity) > 0);
+  if (sizes.length) {
+    parts.push(`Sizes — ${sizes.map((row) => `${row.size} ${row.quantity}`).join(", ")} (${sizeTotal(sizes)} pieces)`);
+  }
+  if (needed_by) parts.push(`Needed by — ${needed_by}`);
+  if (notes) parts.push(`Notes — ${notes}`);
+  return parts.join("\n");
+}
+
+async function findOrCreateOrganization(sr, { name, contactName, email, phone }) {
+  if (!name) return "";
+  const matches = await sr.entities.Organization.filter({ name });
+  if (matches.length) return matches[0].id;
+  const org = await sr.entities.Organization.create({
+    name,
+    primary_contact_name: contactName,
+    primary_contact_email: email,
+    primary_contact_phone: phone || "",
+    status: "prospect",
+  });
+  await sr.entities.OrganizationMember.create({
+    organization_id: org.id,
+    organization_name: name,
+    full_name: contactName,
+    email,
+    role: "organization_owner",
+    status: "active",
+  });
+  return org.id;
+}
+
+async function notifyOrder(sr, { project, settings, origin }) {
+  const result = await sendAndLog(sr, {
+    to: (project.client_email || "").toLowerCase(),
+    template_name: "InquiryConfirmation",
+    variables: {
+      first_name: (project.client_name || "").split(" ")[0] || project.client_name,
+      project_code: project.project_code,
+      project_title: project.title,
+      purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
+      garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
+      quantity: project.quantity_range || "To be confirmed",
+      timeline: project.target_date || "Flexible",
+      response_window: `within ${settings.response_hours} business hours`,
+      business_hours: settings.business_hours,
+      portal_url: origin ? `${origin}/projects` : "",
+      app_name: "ORA Collective Studios",
+    },
+    event: "order_confirmation_email",
+    project,
+  });
+  const status = result.status === "sent" ? "sent" : "failed";
+  await sr.entities.Project.update(project.id, { email_status: status });
+  return status;
+}
+
+async function saveClientProfile(sr, project) {
+  const email = (project.client_email || "").toLowerCase();
+  if (!email) return;
+  const payload = {
+    email,
+    full_name: project.client_name || "",
+    organization_name: project.organization_name || "",
+    phone: project.client_phone || "",
+    purpose: project.purpose,
+    garments: project.garment_categories ?? [],
+    quantity_range: project.quantity_range || "",
+    size_run: project.size_run ?? [],
+    last_project_code: project.project_code,
+    last_project_id: project.id,
+    last_order_at: new Date().toISOString(),
+  };
+  const existing = await sr.entities.ClientProfile.filter({ email });
+  if (existing.length) {
+    await sr.entities.ClientProfile.update(existing[0].id, {
+      ...payload,
+      order_count: (existing[0].order_count || 0) + 1,
+    });
+  } else {
+    await sr.entities.ClientProfile.create({ ...payload, order_count: 1 });
+  }
+}
+
+export const submitOrder = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      idempotency_key: z.string().min(8).max(64),
+      purpose: z.enum(["uniforms", "merchandise", "brand_development", "creative_design", "reorder", "guidance", "other"]),
+      garments: z.array(z.string().max(60)).min(1).max(12),
+      quantity_range: z.string().min(1).max(60),
+      size_run: z
+        .array(z.object({ size: z.string().min(1).max(12), quantity: z.number().int().min(0).max(100000) }))
+        .max(20)
+        .optional(),
+      needed_by: optionalText(20),
+      notes: optionalText(2000),
+      client_name: z.string().min(2).max(120),
+      client_email: emailField,
+      client_phone: optionalText(40),
+      organization_name: optionalText(160),
+      save_profile: z.boolean().optional(),
+      origin: optionalText(200),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const settings = await loadSettings(sr);
+
+    if (settings.intake_open === false) {
+      setResponseStatus(423);
+      throw Object.assign(new Error(settings.intake_closed_message || "Orders are paused right now"), { status: 423 });
+    }
+
+    const existing = await sr.entities.Project.filter({ idempotency_key: data.idempotency_key });
+    if (existing.length) {
+      return {
+        project_code: existing[0].project_code,
+        email_status: existing[0].email_status,
+        response_hours: settings.response_hours,
+        business_hours: settings.business_hours,
+        duplicate: true,
+      };
+    }
+
+    const email = data.client_email.trim().toLowerCase();
+    const orgName = (data.organization_name || "").trim();
+    const organizationId = await findOrCreateOrganization(sr, {
+      name: orgName,
+      contactName: data.client_name,
+      email,
+      phone: data.client_phone,
+    });
+
+    const projectCode = await nextProjectCode(sr);
+    const title = `${orgName || data.client_name} — ${PURPOSE_LABEL[data.purpose] ?? "Order"}`;
+    const owner = settings.default_owner_email || settings.studio_email || "";
+
+    const project = await sr.entities.Project.create({
+      project_code: projectCode,
+      title,
+      purpose: data.purpose,
+      status: "inquiry_received",
+      priority: "normal",
+      organization_id: organizationId,
+      organization_name: orgName,
+      client_name: data.client_name.trim(),
+      client_email: email,
+      client_phone: data.client_phone || "",
+      garment_categories: data.garments,
+      quantity_range: data.quantity_range,
+      size_run: data.size_run ?? [],
+      target_date: data.needed_by || null,
+      description: data.notes || "",
+      client_summary: orderSummary(data),
+      owner_email: owner,
+      next_action: "Review order and confirm scope",
+      next_action_due: addBusinessHours(settings.response_hours),
+      submitted_at: new Date().toISOString(),
+      file_count: 0,
+      email_status: "pending",
+      idempotency_key: data.idempotency_key,
+    });
+
+    await sr.entities.ProjectLineItem.bulkCreate(
+      data.garments.map((garment, index) => ({
+        project_id: project.id,
+        project_code: projectCode,
+        garment_category: garment,
+        quantity: data.quantity_range,
+        notes: "",
+        sort_order: index,
+      })),
+    );
+
+    await sr.entities.ProjectActivity.create({
+      project_id: project.id,
+      project_code: projectCode,
+      type: "submission",
+      title: "Order submitted",
+      body: orderSummary(data),
+      actor_name: data.client_name,
+      visible_to_client: true,
+    });
+
+    await sr.entities.StudioTask.create({
+      project_id: project.id,
+      project_code: projectCode,
+      title: `Review new order — ${title}`,
+      notes: orderSummary(data),
+      assignee_email: owner,
+      due_date: addBusinessHours(settings.response_hours),
+      priority: "high",
+      status: "open",
+    });
+
+    const emailStatus = await notifyOrder(sr, {
+      project,
+      settings,
+      origin: resolveOrigin(data.origin),
+    });
+
+    if (data.save_profile !== false) await saveClientProfile(sr, project);
+
+    return {
+      project_code: projectCode,
+      email_status: emailStatus,
+      response_hours: settings.response_hours,
+      business_hours: settings.business_hours,
+      duplicate: false,
+    };
+  });
+
+export const getOrderDefaults = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const email = (context.user.email || "").toLowerCase();
+    const profiles = await sr.entities.ClientProfile.filter({ email });
+    const profile = profiles[0] ?? null;
+
+    let source = null;
+    if (profile?.last_project_code) {
+      const matches = await sr.entities.Project.filter({ project_code: profile.last_project_code });
+      source = matches[0] ?? null;
+    }
+    if (!source) {
+      const page = await sr.entities.Project.filter({ client_email: email }, { sort: "-created_date", limit: 1 });
+      source = page.items?.[0] ?? null;
+    }
+    if (!source) return { lastOrder: null };
+
+    return {
+      lastOrder: {
+        first_name: (context.user.full_name || source.client_name || "there").split(" ")[0],
+        garments: source.garment_categories ?? [],
+        quantity_range: source.quantity_range || "",
+        size_run: source.size_run ?? [],
+        project_code: source.project_code,
+      },
+    };
+  });
+
+export const reorderLastOrder = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ origin: optionalText(200) }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const settings = await loadSettings(sr);
+    const email = (context.user.email || "").toLowerCase();
+
+    const profiles = await sr.entities.ClientProfile.filter({ email });
+    const profile = profiles[0] ?? null;
+
+    let source = null;
+    if (profile?.last_project_code) {
+      const matches = await sr.entities.Project.filter({ project_code: profile.last_project_code });
+      source = matches[0] ?? null;
+    }
+    if (!source) {
+      const page = await sr.entities.Project.filter({ client_email: email }, { sort: "-created_date", limit: 1 });
+      source = page.items?.[0] ?? null;
+    }
+    if (!source) {
+      setResponseStatus(404);
+      throw Object.assign(new Error("No previous order found — start a new order below."), { status: 404 });
+    }
+
+    const projectCode = await nextProjectCode(sr);
+    const project = await sr.entities.Project.create({
+      project_code: projectCode,
+      title: source.title,
+      purpose: source.purpose,
+      status: "inquiry_received",
+      priority: "normal",
+      organization_id: source.organization_id || "",
+      organization_name: source.organization_name || "",
+      client_name: source.client_name,
+      client_email: email,
+      client_phone: source.client_phone || "",
+      garment_categories: source.garment_categories ?? [],
+      quantity_range: source.quantity_range || "",
+      size_run: source.size_run ?? [],
+      description: source.description || "",
+      client_summary: `Reorder of ${source.project_code}\n${source.client_summary || ""}`.trim(),
+      reorder_reference: source.project_code,
+      owner_email: source.owner_email || settings.default_owner_email || "",
+      next_action: "Confirm reorder and production slot",
+      next_action_due: addBusinessHours(settings.response_hours),
+      submitted_at: new Date().toISOString(),
+      file_count: 0,
+      email_status: "pending",
+      idempotency_key: `reorder-${projectCode}`,
+    });
+
+    await sr.entities.ProjectActivity.create({
+      project_id: project.id,
+      project_code: projectCode,
+      type: "submission",
+      title: `Reorder placed from ${source.project_code}`,
+      body: source.client_summary || "",
+      actor_name: source.client_name,
+      visible_to_client: true,
+    });
+
+    await sr.entities.StudioTask.create({
+      project_id: project.id,
+      project_code: projectCode,
+      title: `Confirm reorder — ${source.title}`,
+      notes: `Repeat of ${source.project_code}.`,
+      assignee_email: source.owner_email || "",
+      due_date: addBusinessHours(settings.response_hours),
+      priority: "high",
+      status: "open",
+    });
+
+    const emailStatus = await notifyOrder(sr, { project, settings, origin: resolveOrigin(data.origin) });
+    await saveClientProfile(sr, project);
+
+    return {
+      project_code: projectCode,
+      email_status: emailStatus,
+      response_hours: settings.response_hours,
+      business_hours: settings.business_hours,
+      reordered: true,
+    };
+  });
