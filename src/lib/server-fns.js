@@ -772,8 +772,13 @@ async function findOrCreateOrganization(sr, { name, contactName, email, phone })
 }
 
 async function notifyOrder(sr, { project, settings, origin }) {
+  const to = (project.client_email || "").toLowerCase();
+  if (!to) {
+    await sr.entities.Project.update(project.id, { email_status: "pending" });
+    return "no_email";
+  }
   const result = await sendAndLog(sr, {
-    to: (project.client_email || "").toLowerCase(),
+    to,
     template_name: "InquiryConfirmation",
     variables: {
       first_name: (project.client_name || "").split(" ")[0] || project.client_name,
@@ -798,7 +803,8 @@ async function notifyOrder(sr, { project, settings, origin }) {
 
 async function saveClientProfile(sr, project) {
   const email = (project.client_email || "").toLowerCase();
-  if (!email) return;
+  const phone = (project.client_phone || "").trim();
+  if (!email && !phone) return;
   const payload = {
     email,
     full_name: project.client_name || "",
@@ -812,7 +818,9 @@ async function saveClientProfile(sr, project) {
     last_project_id: project.id,
     last_order_at: new Date().toISOString(),
   };
-  const existing = await sr.entities.ClientProfile.filter({ email });
+  const existing = email
+    ? await sr.entities.ClientProfile.filter({ email })
+    : await sr.entities.ClientProfile.filter({ phone });
   if (existing.length) {
     await sr.entities.ClientProfile.update(existing[0].id, {
       ...payload,
@@ -837,11 +845,14 @@ export const submitOrder = createServerFn({ method: "POST" })
       needed_by: optionalText(20),
       notes: optionalText(2000),
       client_name: z.string().min(2).max(120),
-      client_email: emailField,
+      client_email: z.union([emailField, z.literal("")]).optional(),
       client_phone: optionalText(40),
       organization_name: optionalText(160),
       save_profile: z.boolean().optional(),
       origin: optionalText(200),
+    }).refine((value) => Boolean((value.client_email || "").trim() || (value.client_phone || "").trim()), {
+      message: "Add an email or a phone number so the studio can reach you",
+      path: ["client_email"],
     }),
   )
   .handler(async ({ data, context }) => {
@@ -864,13 +875,14 @@ export const submitOrder = createServerFn({ method: "POST" })
       };
     }
 
-    const email = data.client_email.trim().toLowerCase();
+    const email = (data.client_email || "").trim().toLowerCase();
+    const phone = (data.client_phone || "").trim();
     const orgName = (data.organization_name || "").trim();
     const organizationId = await findOrCreateOrganization(sr, {
       name: orgName,
       contactName: data.client_name,
       email,
-      phone: data.client_phone,
+      phone,
     });
 
     const projectCode = await nextProjectCode(sr);
@@ -887,7 +899,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       organization_name: orgName,
       client_name: data.client_name.trim(),
       client_email: email,
-      client_phone: data.client_phone || "",
+      client_phone: phone,
       garment_categories: data.garments,
       quantity_range: data.quantity_range,
       size_run: data.size_run ?? [],
@@ -946,6 +958,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     return {
       project_code: projectCode,
       email_status: emailStatus,
+      has_email: Boolean(email),
       response_hours: settings.response_hours,
       business_hours: settings.business_hours,
       duplicate: false,
@@ -1061,6 +1074,7 @@ export const reorderLastOrder = createServerFn({ method: "POST" })
     return {
       project_code: projectCode,
       email_status: emailStatus,
+      has_email: Boolean(project.client_email),
       response_hours: settings.response_hours,
       business_hours: settings.business_hours,
       reordered: true,

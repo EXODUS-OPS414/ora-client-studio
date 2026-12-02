@@ -4,7 +4,7 @@
   "properties": {
     "email": {
       "type": "string",
-      "description": "Lowercase email the client orders with"
+      "description": "Lowercase email the client orders with (may be blank when they order by phone)"
     },
     "full_name": {
       "type": "string"
@@ -13,7 +13,8 @@
       "type": "string"
     },
     "phone": {
-      "type": "string"
+      "type": "string",
+      "description": "Phone the client orders with \u2014 the profile key when no email is given"
     },
     "purpose": {
       "type": "string"
@@ -56,9 +57,7 @@
       "type": "string"
     }
   },
-  "required": [
-    "email"
-  ],
+  "required": [],
   "rls": {
     "read": {
       "user_condition": {

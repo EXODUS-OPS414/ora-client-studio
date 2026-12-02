@@ -77,8 +77,11 @@ export function OrderFlow() {
 
   const validate = () => {
     const found = {};
+    const email = form.client_email.trim();
+    const phone = form.client_phone.trim();
     if (form.client_name.trim().length < 2) found.client_name = "Enter your name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.client_email.trim())) found.client_email = "Enter an email we can reply to.";
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) found.client_email = "That email looks incomplete.";
+    if (!email && !phone) found.client_email = "Add an email or a phone number so we can reply.";
     if (form.garments.length === 0) found.garments = "Pick at least one item.";
     if (!form.quantity_range) found.quantity_range = "Choose an estimated quantity.";
     return found;
@@ -104,8 +107,8 @@ export function OrderFlow() {
           needed_by: form.needed_by || undefined,
           notes: form.notes || undefined,
           client_name: form.client_name.trim(),
-          client_email: form.client_email.trim(),
-          client_phone: form.client_phone || undefined,
+          client_email: form.client_email.trim() || undefined,
+          client_phone: form.client_phone.trim() || undefined,
           organization_name: form.organization_name || undefined,
           save_profile: form.save_profile,
           origin: typeof window !== "undefined" ? window.location.origin : undefined,
@@ -178,7 +181,13 @@ export function OrderFlow() {
                 autoComplete="name"
               />
             </Field>
-            <Field id="client_email" label="Email" required error={errors.client_email}>
+            <Field
+              id="client_email"
+              label="Email"
+              optionalLabel="optional"
+              hint="Email or phone — either one reaches you."
+              error={errors.client_email}
+            >
               <TextInput
                 id="client_email"
                 type="email"

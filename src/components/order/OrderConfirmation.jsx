@@ -23,6 +23,10 @@ export function OrderConfirmation({ result, isAuthenticated, onStartAnother }) {
             <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
               A confirmation is on its way to your inbox.
             </p>
+          ) : result.has_email === false ? (
+            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+              Your order and sizes are saved. The studio will call or text you on the number you left.
+            </p>
           ) : (
             <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
               Your order is saved. Keep this reference — the studio will follow up directly.
