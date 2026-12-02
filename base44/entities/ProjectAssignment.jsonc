@@ -1,0 +1,48 @@
+{
+  "name": "ProjectAssignment",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "description": "Lowercase email of the production team member assigned to this project"
+    },
+    "name": {
+      "type": "string"
+    },
+    "assigned_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "email"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

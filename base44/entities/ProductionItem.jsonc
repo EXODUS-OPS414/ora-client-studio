@@ -1,0 +1,77 @@
+{
+  "name": "ProductionItem",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "description": "Item being tracked, e.g. Heavyweight tee \u2014 black, left chest crest"
+    },
+    "garment_category": {
+      "type": "string"
+    },
+    "size": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "number",
+      "default": 0
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "in_studio",
+        "artwork_prep",
+        "in_production",
+        "quality_check",
+        "completed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "purple",
+        "green"
+      ],
+      "default": "in_studio"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "sort_order": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "project_id",
+    "label",
+    "stage"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

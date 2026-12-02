@@ -1,0 +1,74 @@
+{
+  "name": "StudioBoardNote",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "concept",
+        "sketch",
+        "mockup",
+        "note",
+        "idea"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "gray",
+        "green"
+      ],
+      "default": "concept"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "image_uri": {
+      "type": "string",
+      "description": "Private storage reference for a sketch or mockup image"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "shared": {
+      "type": "boolean",
+      "default": false,
+      "description": "Only shared notes appear on the client-facing studio board"
+    },
+    "author_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

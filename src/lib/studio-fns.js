@@ -1,0 +1,424 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { setResponseStatus } from "@tanstack/react-start/server";
+import { requireUser } from "@/lib/auth-middleware";
+import { PRODUCTION_STAGES, stageTotals } from "@/lib/productionStages";
+
+const STAGE_VALUES = PRODUCTION_STAGES.map((stage) => stage.value);
+const CLOSED_STATUSES = ["completed", "cancelled"];
+const optionalText = (max) => z.string().max(max).optional().or(z.literal(""));
+
+const deny = (message = "Studio access required") => {
+  setResponseStatus(403);
+  throw Object.assign(new Error(message), { status: 403 });
+};
+
+const isAdmin = (user) => user?.role === "admin";
+const lower = (value) => String(value || "").trim().toLowerCase();
+
+async function assignedProjectIds(sr, email) {
+  if (!email) return [];
+  const rows = await sr.entities.ProjectAssignment.filter({ email }, { limit: 300 });
+  return (rows.items ?? []).map((row) => row.project_id);
+}
+
+// Admin sees everything; a production team member sees only assigned projects.
+async function accessibleProjects(sr, user) {
+  const page = await sr.entities.Project.list({ sort: "-created_date", limit: 300 });
+  const projects = page.items ?? [];
+  if (isAdmin(user)) return projects;
+  const ids = new Set(await assignedProjectIds(sr, lower(user.email)));
+  return projects.filter((project) => ids.has(project.id));
+}
+
+function canAccess(user, project, ids) {
+  if (isAdmin(user)) return true;
+  return ids.has(project.id);
+}
+
+async function signedFile(sr, file) {
+  let url = "";
+  try {
+    const signed = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: file.file_uri, expires_in: 900 });
+    url = signed?.signed_url ?? "";
+  } catch {
+    url = "";
+  }
+  return {
+    id: file.id,
+    project_id: file.project_id,
+    project_code: file.project_code,
+    file_name: file.file_name,
+    file_type: file.file_type,
+    kind: file.kind,
+    uploaded_by_name: file.uploaded_by_name,
+    review_status: file.review_status || "pending",
+    reviewed_by: file.reviewed_by || "",
+    reviewed_at: file.reviewed_at || "",
+    url,
+  };
+}
+
+const projectSummary = (project) => ({
+  id: project.id,
+  project_code: project.project_code,
+  title: project.title,
+  client_name: project.client_name,
+  organization_name: project.organization_name,
+  status: project.status,
+  target_date: project.target_date,
+  quantity_range: project.quantity_range,
+  garment_categories: project.garment_categories ?? [],
+  next_action: project.next_action,
+  next_action_due: project.next_action_due,
+});
+
+/* ------------------------------------------------------------------ */
+/* Dashboard                                                           */
+/* ------------------------------------------------------------------ */
+
+export const getStudioDashboard = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const user = context.user;
+    const all = await accessibleProjects(sr, user);
+    const active = all.filter((project) => !CLOSED_STATUSES.includes(project.status));
+    const ids = active.map((project) => project.id);
+
+    const [itemPage, filePage, assignmentPage] = await Promise.all([
+      ids.length
+        ? sr.entities.ProductionItem.filter({ project_id: { $in: ids } }, { limit: 800 })
+        : Promise.resolve({ items: [] }),
+      ids.length
+        ? sr.entities.ProjectFile.filter({ project_id: { $in: ids }, review_status: { $ne: "reviewed" } }, { limit: 40 })
+        : Promise.resolve({ items: [] }),
+      ids.length
+        ? sr.entities.ProjectAssignment.filter({ project_id: { $in: ids } }, { limit: 400 })
+        : Promise.resolve({ items: [] }),
+    ]);
+
+    const itemsByProject = new Map();
+    for (const item of itemPage.items ?? []) {
+      if (!itemsByProject.has(item.project_id)) itemsByProject.set(item.project_id, []);
+      itemsByProject.get(item.project_id).push(item);
+    }
+
+    const assigneesByProject = new Map();
+    for (const row of assignmentPage.items ?? []) {
+      if (!assigneesByProject.has(row.project_id)) assigneesByProject.set(row.project_id, []);
+      assigneesByProject.get(row.project_id).push(row.name || row.email);
+    }
+
+    const projects = active.map((project) => ({
+      ...projectSummary(project),
+      counts: stageTotals(itemsByProject.get(project.id) ?? []),
+      assignees: assigneesByProject.get(project.id) ?? [],
+    }));
+
+    const pendingFiles = await Promise.all((filePage.items ?? []).map((file) => signedFile(sr, file)));
+    const studioCounts = stageTotals(itemPage.items ?? []);
+
+    return {
+      projects,
+      files: pendingFiles,
+      studioCounts,
+      kpis: [
+        { label: "Active projects", value: active.length, hint: "In studio or in production" },
+        { label: "Artwork to review", value: pendingFiles.length, hint: "Client files waiting on you" },
+        {
+          label: "In studio",
+          value: (studioCounts.in_studio || 0) + (studioCounts.artwork_prep || 0),
+          hint: "Units not yet on press",
+        },
+        {
+          label: "In production",
+          value: (studioCounts.in_production || 0) + (studioCounts.quality_check || 0),
+          hint: `${studioCounts.completed || 0} completed to date`,
+        },
+      ],
+    };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Single project                                                      */
+/* ------------------------------------------------------------------ */
+
+export const getStudioProduction = createServerFn({ method: "GET" })
+  .validator(z.object({ code: z.string().min(3).max(40) }))
+  .middleware([requireUser])
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const user = context.user;
+    const matches = await sr.entities.Project.filter({ project_code: data.code });
+    const project = matches[0];
+    if (!project) return null;
+
+    const ids = new Set(await assignedProjectIds(sr, lower(user.email)));
+    if (!canAccess(user, project, ids)) deny("You are not assigned to this project");
+
+    const [itemPage, filePage, assignmentPage] = await Promise.all([
+      sr.entities.ProductionItem.filter({ project_id: project.id }, { sort: "sort_order", limit: 200 }),
+      sr.entities.ProjectFile.filter({ project_id: project.id }, { sort: "-created_date", limit: 40 }),
+      sr.entities.ProjectAssignment.filter({ project_id: project.id }, { limit: 40 }),
+    ]);
+
+    const items = itemPage.items ?? [];
+
+    return {
+      project: projectSummary(project),
+      items,
+      counts: stageTotals(items),
+      files: await Promise.all((filePage.items ?? []).map((file) => signedFile(sr, file))),
+      assignees: (assignmentPage.items ?? []).map((row) => ({
+        id: row.id,
+        email: row.email,
+        name: row.name || row.email,
+      })),
+      isAdmin: isAdmin(user),
+    };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Production items                                                    */
+/* ------------------------------------------------------------------ */
+
+export const addProductionItem = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      project_id: z.string().min(3).max(60),
+      label: z.string().min(1).max(160),
+      quantity: z.number().int().min(0).max(100000),
+      stage: z.enum(STAGE_VALUES).optional(),
+      notes: optionalText(500),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const project = await sr.entities.Project.get(data.project_id);
+    const ids = new Set(await assignedProjectIds(sr, lower(context.user.email)));
+    if (!canAccess(context.user, project, ids)) deny("You are not assigned to this project");
+
+    const item = await sr.entities.ProductionItem.create({
+      project_id: project.id,
+      project_code: project.project_code,
+      label: data.label,
+      garment_category: (project.garment_categories ?? [])[0] || "",
+      quantity: data.quantity,
+      stage: data.stage || "in_studio",
+      notes: data.notes || "",
+      sort_order: Date.now(),
+    });
+    return { item };
+  });
+
+export const updateProductionItem = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(3).max(60),
+      stage: z.enum(STAGE_VALUES).optional(),
+      quantity: z.number().int().min(0).max(100000).optional(),
+      notes: optionalText(500),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const existing = await sr.entities.ProductionItem.get(data.id);
+    const project = await sr.entities.Project.get(existing.project_id);
+    const ids = new Set(await assignedProjectIds(sr, lower(context.user.email)));
+    if (!canAccess(context.user, project, ids)) deny("You are not assigned to this project");
+
+    const patch = {};
+    if (data.stage !== undefined) patch.stage = data.stage;
+    if (data.quantity !== undefined) patch.quantity = data.quantity;
+    if (data.notes !== undefined) patch.notes = data.notes;
+
+    const item = await sr.entities.ProductionItem.update(data.id, patch);
+    return { item };
+  });
+
+export const deleteProductionItem = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(3).max(60) }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const existing = await sr.entities.ProductionItem.get(data.id);
+    const project = await sr.entities.Project.get(existing.project_id);
+    const ids = new Set(await assignedProjectIds(sr, lower(context.user.email)));
+    if (!canAccess(context.user, project, ids)) deny("You are not assigned to this project");
+
+    await sr.entities.ProductionItem.delete(data.id);
+    return { deleted: true };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Assignments and artwork review                                      */
+/* ------------------------------------------------------------------ */
+
+export const assignProductionMember = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      project_id: z.string().min(3).max(60),
+      email: z.string().min(3).max(160),
+      name: optionalText(120),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Only studio administrators can assign projects");
+    const sr = context.getBase44().asServiceRole;
+    const project = await sr.entities.Project.get(data.project_id);
+    const email = lower(data.email);
+
+    const existing = await sr.entities.ProjectAssignment.filter({ project_id: project.id, email });
+    if (existing.items?.length) return { assignment: existing.items[0] };
+
+    const assignment = await sr.entities.ProjectAssignment.create({
+      project_id: project.id,
+      project_code: project.project_code,
+      email,
+      name: data.name || "",
+      assigned_by: context.user.email || "",
+    });
+    return { assignment };
+  });
+
+export const unassignProductionMember = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(3).max(60) }))
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Only studio administrators can assign projects");
+    const sr = context.getBase44().asServiceRole;
+    await sr.entities.ProjectAssignment.delete(data.id);
+    return { deleted: true };
+  });
+
+export const reviewProjectFile = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(3).max(60), reviewed: z.boolean().optional() }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const file = await sr.entities.ProjectFile.get(data.id);
+    const project = await sr.entities.Project.get(file.project_id);
+    const ids = new Set(await assignedProjectIds(sr, lower(context.user.email)));
+    if (!canAccess(context.user, project, ids)) deny("You are not assigned to this project");
+
+    const reviewed = data.reviewed !== false;
+    const updated = await sr.entities.ProjectFile.update(data.id, {
+      review_status: reviewed ? "reviewed" : "pending",
+      reviewed_by: reviewed ? context.user.email || "" : "",
+      reviewed_at: reviewed ? new Date().toISOString() : "",
+    });
+    return { file: { id: updated.id, review_status: updated.review_status } };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Studio whiteboard                                                   */
+/* ------------------------------------------------------------------ */
+
+async function boardNotes(sr, { sharedOnly }) {
+  const page = await sr.entities.StudioBoardNote.list({ sort: "-created_date", limit: 60 });
+  const notes = (page.items ?? []).filter((note) => (sharedOnly ? note.shared === true : true));
+  return Promise.all(
+    notes.map(async (note) => {
+      let imageUrl = "";
+      if (note.image_uri) {
+        try {
+          const signed = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: note.image_uri, expires_in: 900 });
+          imageUrl = signed?.signed_url ?? "";
+        } catch {
+          imageUrl = "";
+        }
+      }
+      return {
+        id: note.id,
+        kind: note.kind,
+        title: note.title,
+        body: note.body || "",
+        project_code: note.project_code || "",
+        shared: note.shared === true,
+        author_name: note.author_name || "",
+        created_date: note.created_date,
+        imageUrl,
+      };
+    }),
+  );
+}
+
+// Client-facing board: shared notes only, no staff-only material.
+export const getSharedBoard = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const sr = context.getBase44().asServiceRole;
+    return { notes: await boardNotes(sr, { sharedOnly: true }) };
+  });
+
+export const getStudioBoard = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    return { notes: await boardNotes(sr, { sharedOnly: false }) };
+  });
+
+export const addBoardNote = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      kind: z.enum(["concept", "sketch", "mockup", "note", "idea"]),
+      title: z.string().min(2).max(120),
+      body: optionalText(2000),
+      image_uri: optionalText(500),
+      project_code: optionalText(40),
+      shared: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    const note = await sr.entities.StudioBoardNote.create({
+      kind: data.kind,
+      title: data.title,
+      body: data.body || "",
+      image_uri: data.image_uri || "",
+      project_code: data.project_code || "",
+      shared: data.shared !== false,
+      author_name: context.user.full_name || context.user.email || "Studio",
+    });
+    return { note: { id: note.id } };
+  });
+
+export const updateBoardNote = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(3).max(60),
+      shared: z.boolean().optional(),
+      title: optionalText(120),
+      body: optionalText(2000),
+      kind: z.enum(["concept", "sketch", "mockup", "note", "idea"]).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    const patch = {};
+    if (data.shared !== undefined) patch.shared = data.shared;
+    if (data.title) patch.title = data.title;
+    if (data.body !== undefined) patch.body = data.body;
+    if (data.kind) patch.kind = data.kind;
+    const note = await sr.entities.StudioBoardNote.update(data.id, patch);
+    return { note: { id: note.id, shared: note.shared } };
+  });
+
+export const deleteBoardNote = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(3).max(60) }))
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    await sr.entities.StudioBoardNote.delete(data.id);
+    return { deleted: true };
+  });

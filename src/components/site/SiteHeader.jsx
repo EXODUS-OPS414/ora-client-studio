@@ -21,6 +21,11 @@ export function SiteHeader() {
             </Link>
           ) : null}
           {isLoadingAuth ? null : isAuthenticated ? (
+            <Link to="/whiteboard" className={link}>
+              Studio live
+            </Link>
+          ) : null}
+          {isLoadingAuth ? null : isAuthenticated ? (
             <Link to="/projects" className={link}>
               My orders
             </Link>

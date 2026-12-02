@@ -1,21 +1,25 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, ArrowLeft, FolderOpen, LayoutDashboard, LogOut, Settings } from "lucide-react";
+import { Activity, ArrowLeft, FolderOpen, LayoutDashboard, LogOut, PenLine, Settings } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { Wordmark } from "@/components/site/Wordmark";
 import { cn } from "@/lib/utils";
 
 const nav = [
+  { to: "/studio/dashboard", label: "Dashboard", Icon: LayoutDashboard, staff: true },
+  { to: "/studio/whiteboard", label: "Whiteboard", Icon: PenLine },
   { to: "/studio", label: "Overview", Icon: LayoutDashboard, exact: true },
   { to: "/studio/inquiries", label: "Projects", Icon: FolderOpen },
   { to: "/studio/automations", label: "Automations", Icon: Activity },
   { to: "/studio/settings", label: "Settings", Icon: Settings },
 ];
 
-export function StudioShell({ children, user }) {
+export function StudioShell({ children, user, allowStaff = false }) {
   const { logout } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isAdmin = user?.role === "admin";
+  const links = nav.filter((item) => isAdmin || item.staff);
 
-  if (!user || user.role !== "admin") {
+  if (!user || (!isAdmin && !allowStaff)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-5">
         <div className="max-w-md border border-border bg-card p-8 text-center">
@@ -47,7 +51,7 @@ export function StudioShell({ children, user }) {
           </p>
         </div>
         <nav aria-label="Studio" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:block lg:space-y-1 lg:px-3 lg:pb-6">
-          {nav.map(({ to, label, Icon, exact }) => {
+          {links.map(({ to, label, Icon, exact }) => {
             const active = exact ? pathname === to : pathname.startsWith(to);
             return (
               <Link

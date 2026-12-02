@@ -22,6 +22,12 @@ export function PortalShell({ children, email }) {
           </div>
           <div className="flex items-center gap-3">
             <Link
+              to="/whiteboard"
+              className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
+            >
+              Studio live
+            </Link>
+            <Link
               to="/begin"
               className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
             >
