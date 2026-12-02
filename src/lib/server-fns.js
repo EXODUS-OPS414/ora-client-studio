@@ -738,7 +738,7 @@ export const studioUpdateMessage = createServerFn({ method: "POST" })
 
 const sizeTotal = (run) => (run ?? []).reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
 
-function orderSummary({ garments, quantity_range, size_run, needed_by, notes }) {
+function orderSummary({ garments, quantity_range, size_run, needed_by, notes, files }) {
   const parts = [`Items — ${garments.join(", ")}`, `Quantity — ${quantity_range}`];
   const sizes = (size_run ?? []).filter((row) => Number(row.quantity) > 0);
   if (sizes.length) {
@@ -746,6 +746,7 @@ function orderSummary({ garments, quantity_range, size_run, needed_by, notes }) 
   }
   if (needed_by) parts.push(`Needed by — ${needed_by}`);
   if (notes) parts.push(`Notes — ${notes}`);
+  if (files?.length) parts.push(`Files — ${files.map((file) => file.file_name).join(", ")}`);
   return parts.join("\n");
 }
 
@@ -844,6 +845,17 @@ export const submitOrder = createServerFn({ method: "POST" })
         .optional(),
       needed_by: optionalText(20),
       notes: optionalText(2000),
+      files: z
+        .array(
+          z.object({
+            file_uri: z.string().min(3).max(500),
+            file_name: z.string().min(1).max(200),
+            file_type: z.string().max(120),
+            kind: z.enum(["logo", "inspiration", "document"]).optional(),
+          }),
+        )
+        .max(6)
+        .optional(),
       client_name: z.string().min(2).max(120),
       client_email: z.union([emailField, z.literal("")]).optional(),
       client_phone: optionalText(40),
@@ -910,10 +922,24 @@ export const submitOrder = createServerFn({ method: "POST" })
       next_action: "Review order and confirm scope",
       next_action_due: addBusinessHours(settings.response_hours),
       submitted_at: new Date().toISOString(),
-      file_count: 0,
+      file_count: data.files?.length ?? 0,
       email_status: "pending",
       idempotency_key: data.idempotency_key,
     });
+
+    if (data.files?.length) {
+      await sr.entities.ProjectFile.bulkCreate(
+        data.files.map((file) => ({
+          project_id: project.id,
+          project_code: projectCode,
+          file_uri: file.file_uri,
+          file_name: file.file_name,
+          file_type: file.file_type,
+          kind: file.kind || "logo",
+          uploaded_by_name: data.client_name,
+        })),
+      );
+    }
 
     await sr.entities.ProjectLineItem.bulkCreate(
       data.garments.map((garment, index) => ({

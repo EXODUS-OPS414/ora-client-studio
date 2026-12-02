@@ -6,6 +6,7 @@ import { getOrderDefaults, reorderLastOrder, submitOrder } from "@/lib/server-fn
 import { GARMENT_CATEGORIES, PURPOSES, QUANTITY_RANGES } from "@/lib/intakeOptions";
 import { Field, TextInput, TextArea, SelectField, ChipGroup } from "@/components/intake/fields";
 import { SizeRun, SIZES } from "@/components/order/SizeRun";
+import { FileField } from "@/components/intake/FileField";
 import { ReturningClient } from "@/components/order/ReturningClient";
 import { OrderConfirmation } from "@/components/order/OrderConfirmation";
 
@@ -25,6 +26,7 @@ const blankForm = () => ({
   client_email: "",
   client_phone: "",
   organization_name: "",
+  files: [],
   save_profile: true,
 });
 
@@ -106,6 +108,7 @@ export function OrderFlow() {
           size_run: sizeRun,
           needed_by: form.needed_by || undefined,
           notes: form.notes || undefined,
+          files: form.files,
           client_name: form.client_name.trim(),
           client_email: form.client_email.trim() || undefined,
           client_phone: form.client_phone.trim() || undefined,
@@ -269,6 +272,16 @@ export function OrderFlow() {
               hint={totalPieces ? `${totalPieces} pieces sized.` : "Enter how many of each size you need."}
             >
               <SizeRun value={sizes} onChange={setSizes} />
+            </Field>
+          </div>
+          <div className="mt-4">
+            <Field
+              id="files"
+              label="Logos and graphics"
+              optionalLabel="optional"
+              hint="Brand marks, artwork files or references — anything that shows us what it should look like."
+            >
+              <FileField files={form.files} onChange={(files) => update({ files })} disabled={submitting} />
             </Field>
           </div>
           <div className="mt-4">
