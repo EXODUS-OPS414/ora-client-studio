@@ -1,36 +1,93 @@
+import { useRef } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { SiteShell } from "@/components/site/SiteShell";
-import { OrderFlow } from "@/components/order/OrderFlow";
+import { useAuth } from "@/lib/AuthContext";
+import { LandingHeader, LandingHero } from "@/components/landing/LandingHero";
+import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
+import { IntakeExperience } from "@/features/intake/IntakeExperience";
+import { CHAPTERS, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Order custom apparel — ORA Collective Studios" },
+      { title: "Begin your project — ORA Collective Studios" },
       {
         name: "description",
         content:
-          "Tell us what you need made in one short form. A person at ORA Collective Studios reviews every order and replies within one business day.",
+          "Every creation begins with an idea. Tell us what you envision in three short chapters — about a minute, no budget required — and ORA will guide you through the rest.",
       },
+      { name: "theme-color", content: "#151413" },
+      { property: "og:title", content: "Every creation begins with an idea — ORA Collective Studios" },
+      { property: "og:description", content: "Tell us what you envision. We'll guide you through the rest." },
     ],
   }),
-  component: HomePage,
+  component: LandingPage,
 });
 
-function HomePage() {
+const footerLink =
+  "inline-flex min-h-[44px] items-center underline decoration-ora-cream/25 underline-offset-4 hover:text-ora-ink-text";
+const headerLink =
+  "inline-flex min-h-[44px] items-center text-[11px] font-medium uppercase tracking-[0.2em] text-ora-ink-muted transition-colors hover:text-ora-ink-text";
+
+function AccountLink() {
+  const { isAuthenticated, isLoadingAuth, user } = useAuth();
+  if (isLoadingAuth) return <span className="w-16" />;
+  if (!isAuthenticated)
+    return (
+      <Link to="/login" className={headerLink}>
+        Sign in
+      </Link>
+    );
   return (
-    <SiteShell>
-      <div className="px-[clamp(18px,4.2vw,68px)] py-10 sm:py-14">
-        <OrderFlow />
-        <p className="mx-auto mt-7 max-w-[760px] border-t border-border pt-5 text-center text-[12.5px] leading-relaxed text-muted-foreground">
-          Prefer the guided intake? It asks a few questions, saves your answers as you go and keeps them for next time.{" "}
-          <Link
-            to="/begin"
-            className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
-          >
-            Start the guided intake
-          </Link>
-        </p>
-      </div>
-    </SiteShell>
+    <Link to={user?.role === "admin" ? "/studio" : "/projects"} className={headerLink}>
+      {user?.role === "admin" ? "Studio" : "My projects"}
+    </Link>
+  );
+}
+
+function LandingPage() {
+  const intakeRef = useRef(null);
+  const begin = () => intakeRef.current?.begin();
+
+  return (
+    <div className="min-h-screen bg-ora-ink font-ora-text">
+      <a
+        href="#begin"
+        className="sr-only z-50 bg-ora-cream px-4 py-3 text-ora-charcoal focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to the project intake
+      </a>
+      <main>
+        <LandingHero
+          copy={HERO}
+          chapters={CHAPTERS}
+          exploreHref={EXPLORE_STUDIO_HREF}
+          onBegin={begin}
+          header={
+            <LandingHeader
+              exploreHref={EXPLORE_STUDIO_HREF}
+              exploreLabel={HERO.secondaryCta}
+              account={<AccountLink />}
+            />
+          }
+        />
+        <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} />
+        <StudioGlimpse copy={STUDIO_GLIMPSE} signature={HERO.signature} onBegin={begin} />
+      </main>
+      <LandingFooter
+        links={
+          <>
+            <Link to="/order" className={footerLink}>
+              Know your sizes? Place a direct order
+            </Link>
+            <Link to="/begin" className={footerLink}>
+              Detailed guided intake
+            </Link>
+            <Link to="/projects" className={footerLink}>
+              My projects
+            </Link>
+          </>
+        }
+      />
+    </div>
   );
 }

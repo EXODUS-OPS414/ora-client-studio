@@ -1,0 +1,321 @@
+// Server-only: landing intake processing (validation of stored files, records, notifications).
+// Called by the submitLandingIntake server function in intake-fns.js; tested in tests/unit/.
+import {
+  addBusinessHours,
+  loadSettings,
+  logAutomation,
+  nextProjectCode,
+  sendAndLog,
+} from "@/lib/studio-core.server";
+import {
+  ACCEPTED_UPLOADS,
+  MAX_FILE_BYTES,
+  MIN_HUMAN_SECONDS,
+  fileExtension,
+  parseContact,
+} from "@/features/intake/schema";
+import { INVOLVEMENT_OPTION_LABEL, PROJECT_TYPE_LABEL } from "@/features/intake/content";
+
+/* ------------------------------------------------------------------ */
+/* Upload verification                                                  */
+/* ------------------------------------------------------------------ */
+
+// Leading bytes each accepted extension must start with.
+const SIGNATURES = {
+  png: [[0x89, 0x50, 0x4e, 0x47]],
+  jpg: [[0xff, 0xd8, 0xff]],
+  jpeg: [[0xff, 0xd8, 0xff]],
+  webp: [[0x52, 0x49, 0x46, 0x46]], // "RIFF" (+ "WEBP" at offset 8, checked below)
+  pdf: [[0x25, 0x50, 0x44, 0x46]], // %PDF
+  ai: [
+    [0x25, 0x50, 0x44, 0x46],
+    [0x25, 0x21, 0x50, 0x53],
+  ], // PDF-based or PostScript AI
+  eps: [
+    [0x25, 0x21, 0x50, 0x53],
+    [0xc5, 0xd0, 0xd3, 0xc6],
+  ], // %!PS or DOS EPS binary header
+  ps: [[0x25, 0x21, 0x50, 0x53]],
+  psd: [[0x38, 0x42, 0x50, 0x53]], // 8BPS
+};
+
+const startsWith = (bytes, signature) => signature.every((byte, i) => bytes[i] === byte);
+
+function matchesSignature(ext, bytes) {
+  const options = SIGNATURES[ext];
+  if (!options || bytes.length < 4) return false;
+  const ok = options.some((signature) => startsWith(bytes, signature));
+  if (ok && ext === "webp") return String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  return ok;
+}
+
+/** Reads the first bytes of a privately stored file through a short-lived signed URL. */
+async function readHead(sr, fileUri, fetchImpl) {
+  const signed = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 120 });
+  const url = signed?.signed_url;
+  if (!url) throw new Error("No signed URL");
+  const response = await fetchImpl(url, { headers: { Range: "bytes=0-15" } });
+  if (!response.ok) throw new Error(`Storage answered ${response.status}`);
+  const length = Number(
+    response.headers.get("content-range")?.split("/")[1] ?? response.headers.get("content-length") ?? 0,
+  );
+  const reader = response.body?.getReader();
+  const head = [];
+  while (reader && head.length < 16) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    head.push(...value.slice(0, 16 - head.length));
+  }
+  await reader?.cancel().catch(() => {});
+  return { bytes: head, length };
+}
+
+/**
+ * Every file is checked before it is attached to a lead:
+ *  - an accepted type and extension (the same allowlist the browser enforces),
+ *  - not already attached to another project (a reference can't be claimed twice),
+ *  - its stored bytes start with that format's signature and it is within the size limit.
+ * A file that fails is refused. If storage can't be reached for the byte check the file is
+ * still attached (it sits in the studio's artwork review queue) and the gap is logged.
+ */
+async function verifyFiles(sr, files, fetchImpl) {
+  const accepted = [];
+  for (const file of files) {
+    const ext = fileExtension(file.file_name);
+    const allowed = ACCEPTED_UPLOADS[file.file_type ?? ""];
+    if (!allowed || !allowed.includes(ext)) throw refusal(400, `${file.file_name} isn't a supported format.`);
+
+    const existing = await sr.entities.ProjectFile.filter({ file_uri: file.file_uri });
+    if (existing.length) throw refusal(400, `${file.file_name} is already attached to another project.`);
+
+    let verified = "unchecked";
+    try {
+      const { bytes, length } = await readHead(sr, file.file_uri, fetchImpl);
+      if (!matchesSignature(ext, bytes)) throw refusal(400, `${file.file_name} doesn't match its file type.`);
+      if (length > MAX_FILE_BYTES) throw refusal(400, `${file.file_name} is larger than 15MB.`);
+      verified = "verified";
+    } catch (error) {
+      if (error?.status === 400) throw error;
+      verified = `unchecked: ${String(error?.message ?? error).slice(0, 120)}`;
+    }
+    accepted.push({ ...file, ext, verified });
+  }
+  return accepted;
+}
+
+function refusal(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+/* ------------------------------------------------------------------ */
+/* Public: landing intake submission                                    */
+/* ------------------------------------------------------------------ */
+
+function buildLandingBrief(data, contact) {
+  return [
+    `Project type — ${PROJECT_TYPE_LABEL[data.project_type] ?? data.project_type}`,
+    `Garments — ${data.garments.join(", ")}`,
+    `Approximate quantity — ${data.quantity}`,
+    `Development stage — ${data.development_stage}`,
+    `Involvement — ${INVOLVEMENT_OPTION_LABEL[data.involvement] ?? data.involvement}`,
+    data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
+    data.details.trim() ? `Details — ${data.details.trim()}` : "",
+    `Reply by — ${contact.kind === "email" ? "email" : "phone"} (${contact.value})`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * The submission itself, independent of the HTTP layer so it can be tested with a
+ * stand-in Base44 client. `sr` is the service-role client; `data` is already validated.
+ */
+export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch } = {}) {
+  if (data.honeypot) throw refusal(400, "Submission rejected");
+  if (data.intake_seconds < MIN_HUMAN_SECONDS) throw refusal(400, "Submission rejected");
+
+  const settings = await loadSettings(sr);
+  if (settings.intake_open === false) {
+    throw refusal(423, settings.intake_closed_message || "The studio is not accepting new projects right now.");
+  }
+
+  const existing = await sr.entities.Project.filter({ idempotency_key: data.idempotency_key });
+  if (existing.length) {
+    return {
+      project_code: existing[0].project_code,
+      contact_kind: existing[0].client_email ? "email" : "phone",
+      email_status: existing[0].email_status,
+      response_hours: settings.response_hours,
+      business_hours: settings.business_hours,
+      duplicate: true,
+    };
+  }
+
+  const contact = parseContact(data.contact);
+  const files = await verifyFiles(sr, data.files, fetchImpl);
+  const name = data.name.trim();
+  const typeLabel = PROJECT_TYPE_LABEL[data.project_type] ?? "Project";
+  const projectCode = await nextProjectCode(sr);
+  const title = `${name} — ${typeLabel}`;
+  const owner = settings.default_owner_email || settings.studio_email || "";
+  const dueDate = addBusinessHours(settings.response_hours);
+  const brief = buildLandingBrief(data, contact);
+
+  const project = await sr.entities.Project.create({
+    project_code: projectCode,
+    title,
+    purpose: data.project_type,
+    involvement: data.involvement,
+    status: "inquiry_received",
+    priority: "normal",
+    client_name: name,
+    client_email: contact.kind === "email" ? contact.value : "",
+    client_phone: contact.kind === "phone" ? contact.value : "",
+    preferred_contact: contact.kind === "email" ? "Email" : "Phone",
+    description: data.details.trim(),
+    garment_categories: data.garments,
+    quantity_range: data.quantity,
+    development_stage: data.development_stage,
+    artwork_status: files.length ? "Files attached at intake" : "",
+    client_summary: brief,
+    internal_notes: "Source: landing intake",
+    owner_email: owner,
+    next_action: "Review inquiry and confirm scope",
+    next_action_due: dueDate,
+    submitted_at: new Date().toISOString(),
+    intake_seconds: data.intake_seconds,
+    file_count: files.length,
+    email_status: "pending",
+    idempotency_key: data.idempotency_key,
+  });
+
+  await sr.entities.ProjectLineItem.bulkCreate(
+    data.garments.map((garment, index) => ({
+      project_id: project.id,
+      project_code: projectCode,
+      garment_category: garment,
+      quantity: data.quantity,
+      notes: "",
+      sort_order: index,
+    })),
+  );
+
+  if (files.length) {
+    await sr.entities.ProjectFile.bulkCreate(
+      files.map((file) => ({
+        project_id: project.id,
+        project_code: projectCode,
+        file_uri: file.file_uri,
+        file_name: file.file_name,
+        file_type: file.file_type,
+        kind: ["pdf"].includes(file.ext)
+          ? "document"
+          : /logo|brand|mark/i.test(file.file_name)
+            ? "logo"
+            : "inspiration",
+        uploaded_by_name: name,
+        review_status: "pending",
+      })),
+    );
+    const unchecked = files.filter((f) => f.verified !== "verified");
+    if (unchecked.length) {
+      await logAutomation(sr, {
+        event: "intake_file_check",
+        status: "failed",
+        message: `Byte check skipped for ${unchecked.map((f) => `${f.file_name} (${f.verified})`).join("; ")}`,
+        project,
+      });
+    }
+  }
+
+  await sr.entities.ProjectActivity.create({
+    project_id: project.id,
+    project_code: projectCode,
+    type: "submission",
+    title: "Project request submitted",
+    body: brief,
+    actor_name: name,
+    visible_to_client: true,
+  });
+
+  await sr.entities.StudioTask.create({
+    project_id: project.id,
+    project_code: projectCode,
+    title: `Review new inquiry — ${title}`,
+    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${data.quantity}.`,
+    assignee_email: owner,
+    due_date: dueDate,
+    priority: "high",
+    status: "open",
+  });
+
+  const garments = data.garments.join(", ");
+
+  // Lead notification to the studio — always, whichever contact method the client chose.
+  if (settings.studio_email) {
+    await sendAndLog(sr, {
+      to: settings.studio_email,
+      template_name: "StudioInquiryAlert",
+      variables: {
+        project_code: projectCode,
+        project_title: title,
+        client_name: name,
+        organization: "Individual client",
+        email: contact.kind === "email" ? contact.value : "Not provided — reply by phone",
+        phone: contact.kind === "phone" ? contact.value : "Not provided",
+        purpose: typeLabel,
+        garments,
+        quantity: data.quantity,
+        timeline: "Not asked at intake — see brief",
+        budget: "Not requested at intake",
+        summary: brief,
+        studio_url: origin ? `${origin}/studio/projects/${projectCode}` : "",
+        app_name: "ORA Collective Studios",
+      },
+      event: "studio_inquiry_alert_email",
+      project,
+    });
+  } else {
+    await logAutomation(sr, {
+      event: "studio_inquiry_alert_email",
+      status: "failed",
+      message: "No studio notification email configured in Studio settings",
+      project,
+    });
+  }
+
+  // Confirmation to the client — by email when they gave one.
+  let emailStatus = "not_applicable";
+  if (contact.kind === "email") {
+    const sent = await sendAndLog(sr, {
+      to: contact.value,
+      template_name: "InquiryConfirmation",
+      variables: {
+        first_name: name.split(" ")[0] || name,
+        project_code: projectCode,
+        project_title: title,
+        purpose: typeLabel,
+        garments,
+        quantity: data.quantity,
+        timeline: "To be confirmed with the studio",
+        response_window: `within ${settings.response_hours} business hours`,
+        business_hours: settings.business_hours,
+        portal_url: origin ? `${origin}/projects` : "",
+        app_name: "ORA Collective Studios",
+      },
+      event: "inquiry_confirmation_email",
+      project,
+    });
+    emailStatus = sent.status === "sent" ? "sent" : "failed";
+    await sr.entities.Project.update(project.id, { email_status: emailStatus });
+  }
+
+  return {
+    project_code: projectCode,
+    contact_kind: contact.kind,
+    email_status: emailStatus,
+    response_hours: settings.response_hours,
+    business_hours: settings.business_hours,
+    duplicate: false,
+  };
+}

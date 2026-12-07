@@ -48,6 +48,22 @@ export default {
   				foreground: 'hsl(0 0% 100%)'
   			},
   			sand: 'hsl(var(--sand))',
+  			// ORA landing tokens — defined in src/design/tokens.css
+  			ora: {
+  				ink: 'hsl(var(--ora-ink) / <alpha-value>)',
+  				charcoal: 'hsl(var(--ora-charcoal) / <alpha-value>)',
+  				cream: 'hsl(var(--ora-cream) / <alpha-value>)',
+  				paper: 'hsl(var(--ora-paper) / <alpha-value>)',
+  				sand: 'hsl(var(--ora-sand) / <alpha-value>)',
+  				white: 'hsl(var(--ora-white) / <alpha-value>)',
+  				text: 'hsl(var(--ora-text-on-paper) / <alpha-value>)',
+  				muted: 'hsl(var(--ora-muted-on-paper) / <alpha-value>)',
+  				'ink-text': 'hsl(var(--ora-text-on-ink) / <alpha-value>)',
+  				'ink-muted': 'hsl(var(--ora-muted-on-ink) / <alpha-value>)',
+  				error: 'hsl(var(--ora-error) / <alpha-value>)',
+  				'error-ink': 'hsl(var(--ora-error-on-ink) / <alpha-value>)',
+  				focus: 'hsl(var(--ora-focus) / <alpha-value>)'
+  			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
@@ -73,7 +89,30 @@ export default {
   			heading: ['var(--font-heading)'],
   			body: ['var(--font-body)'],
   			display: ['var(--font-display)'],
-  			mono: ['var(--font-mono)']
+  			mono: ['var(--font-mono)'],
+  			'ora-display': ['var(--ora-font-display)'],
+  			'ora-text': ['var(--ora-font-text)']
+  		},
+  		fontSize: {
+  			'ora-hook': ['var(--ora-hook-size)', { lineHeight: '0.9', letterSpacing: '-0.03em' }],
+  			'ora-chapter': ['var(--ora-chapter-size)', { lineHeight: '1', letterSpacing: '-0.02em' }]
+  		},
+  		maxWidth: {
+  			ora: 'var(--ora-max)'
+  		},
+  		spacing: {
+  			'ora-gutter': 'var(--ora-gutter)',
+  			'ora-tap': 'var(--ora-tap)'
+  		},
+  		transitionTimingFunction: {
+  			ora: 'var(--ora-ease)'
+  		},
+  		transitionDuration: {
+  			'ora-fast': 'var(--ora-dur-fast)',
+  			ora: 'var(--ora-dur)'
+  		},
+  		letterSpacing: {
+  			eyebrow: 'var(--ora-eyebrow-tracking)'
   		},
   		keyframes: {
   			'accordion-down': {

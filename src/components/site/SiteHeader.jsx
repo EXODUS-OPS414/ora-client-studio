@@ -10,7 +10,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex h-[64px] max-w-[1180px] items-center justify-between gap-6 px-[clamp(18px,4.2vw,68px)]">
-        <Link to="/" aria-label="ORA Collective Studios — start an order">
+        <Link to="/" aria-label="ORA Collective Studios — home">
           <Wordmark />
         </Link>
 

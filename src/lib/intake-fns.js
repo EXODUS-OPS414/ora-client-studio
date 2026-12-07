@@ -1,0 +1,22 @@
+import { createServerFn } from "@tanstack/react-start";
+import { setResponseStatus } from "@tanstack/react-start/server";
+import { intakeSubmissionSchema } from "@/features/intake/schema";
+import { resolveOrigin } from "@/lib/studio-core.server";
+import { processLandingIntake } from "@/lib/intake.server";
+
+/**
+ * The / landing intake. Public by design (anyone may start a project), so it only ever
+ * creates records — it never returns stored data beyond the new project's reference.
+ */
+export const submitLandingIntake = createServerFn({ method: "POST" })
+  .validator(intakeSubmissionSchema)
+  .handler(async ({ data, context }) => {
+    try {
+      return await processLandingIntake(context.getBase44().asServiceRole, data, {
+        origin: resolveOrigin(data.origin),
+      });
+    } catch (error) {
+      if (error?.status) setResponseStatus(error.status);
+      throw error;
+    }
+  });
