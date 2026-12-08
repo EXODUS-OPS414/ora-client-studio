@@ -91,6 +91,23 @@ async function run(label, contextOptions) {
   check(t("explore link reaches studio section"), await page.locator("#studio").isVisible() && (await page.evaluate(() => location.hash)) === "#studio");
   await shot("02-studio-section");
 
+  // Seasonal greeting is decided on the server: the first HTML already matches what the visitor sees,
+  // so a disabled greeting can never flash in, and an enabled one never pops in late.
+  const firstHtml = await (await page.request.get(BASE + "/")).text();
+  const inFirstHtml = firstHtml.includes('aria-label="Seasonal greeting"');
+  const onScreen = (await page.locator('[aria-label="Seasonal greeting"]').count()) > 0;
+  check(t("seasonal greeting decided in the first HTML"), inFirstHtml === onScreen, `first HTML ${inFirstHtml}, on screen ${onScreen}`);
+
+  // About us (desktop nav) → a section that exists on this page, never a missing page.
+  const about = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /About us/i });
+  if (await about.isVisible()) {
+    const href = await about.getAttribute("href");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await about.click();
+    await page.waitForTimeout(800);
+    check(t("about us reaches a live section"), href.startsWith("#") && (await page.locator(href).isVisible()), href);
+  }
+
   // Begin
   await page.getByRole("button", { name: /Begin your project/i }).first().click();
   await page.waitForTimeout(900);

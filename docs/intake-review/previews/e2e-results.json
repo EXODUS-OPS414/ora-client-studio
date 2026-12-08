@@ -25,6 +25,16 @@
     "detail": ""
   },
   {
+    "name": "[desktop] seasonal greeting decided in the first HTML",
+    "ok": true,
+    "detail": "first HTML true, on screen true"
+  },
+  {
+    "name": "[desktop] about us reaches a live section",
+    "ok": true,
+    "detail": "#studio"
+  },
+  {
     "name": "[desktop] begin focuses Chapter I heading",
     "ok": true,
     "detail": ""
@@ -178,6 +188,11 @@
     "name": "[mobile] explore link reaches studio section",
     "ok": true,
     "detail": ""
+  },
+  {
+    "name": "[mobile] seasonal greeting decided in the first HTML",
+    "ok": true,
+    "detail": "first HTML true, on screen true"
   },
   {
     "name": "[mobile] begin focuses Chapter I heading",

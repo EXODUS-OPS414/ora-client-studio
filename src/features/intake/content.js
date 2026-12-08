@@ -34,9 +34,12 @@ const text = (value, fallback) => (typeof value === "string" ? value.trim() : fa
  * empty text stays empty. The page adds the quotation marks, so any typed around the verse are dropped.
  */
 export function resolveSeasonalNote(settings) {
+  const enabled =
+    typeof settings?.seasonal_note_enabled === "boolean" ? settings.seasonal_note_enabled : SEASONAL_NOTE.enabled;
+  // Switched off: send no text at all, so nothing of it reaches the page.
+  if (!enabled) return { enabled: false, greeting: "", reference: "", verse: "" };
   return {
-    enabled:
-      typeof settings?.seasonal_note_enabled === "boolean" ? settings.seasonal_note_enabled : SEASONAL_NOTE.enabled,
+    enabled,
     greeting: text(settings?.seasonal_note_greeting, SEASONAL_NOTE.greeting),
     reference: text(settings?.seasonal_note_reference, SEASONAL_NOTE.reference),
     verse: text(settings?.seasonal_note_verse, SEASONAL_NOTE.verse).replace(/^["“”']+|["“”']+$/g, ""),
@@ -55,8 +58,9 @@ export const INTAKE_PANEL = {
 // the short studio section on the landing page itself.
 export const EXPLORE_STUDIO_HREF = "#studio";
 
-// About us lives on the public website at /explore (to be built after the intake review).
-export const ABOUT_HREF = "/explore#about";
+// About us will live on the public website at /explore#about. Until that page exists, it points to
+// the "Inside ORA" section on this page, so the link never leads to a missing page.
+export const ABOUT_HREF = "#studio";
 
 export const CHAPTERS = [
   { key: "vision", numeral: "I", title: "Your Vision", summary: "What we're making" },

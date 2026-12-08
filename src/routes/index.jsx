@@ -5,11 +5,12 @@ import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/L
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
 import { getSeasonalNote } from "@/lib/seasonal-fns";
-import { ABOUT_HREF, CHAPTERS, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
+import { ABOUT_HREF, CHAPTERS, EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   // The seasonal greeting is read on the server, so the hero paints with it already decided.
-  loader: () => getSeasonalNote(),
+  // If the request itself fails (e.g. offline during client navigation), keep the default greeting.
+  loader: () => getSeasonalNote().catch(() => SEASONAL_NOTE),
   head: () => ({
     meta: [
       { title: "Begin your project — ORA Collective Studios" },

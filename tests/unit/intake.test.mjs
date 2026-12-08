@@ -296,3 +296,73 @@ describe("resolveSeasonalNote", async () => {
     ]);
   });
 });
+
+describe("loadSeasonalNote (server read for the first paint)", async () => {
+  const { loadSeasonalNote } = await import("../../src/lib/seasonal.server.js");
+  const { SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
+  const clientReturning = (list) => ({ entities: { StudioSetting: { list } } });
+  const quiet = (fn) => async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      await fn();
+    } finally {
+      console.warn = warn;
+    }
+  };
+
+  test("greeting switched off in settings: disabled, so the page renders no greeting", async () => {
+    const note = await loadSeasonalNote(
+      clientReturning(async () => [{ seasonal_note_enabled: false, seasonal_note_greeting: "Merry Christmas" }]),
+    );
+    assert.deepEqual(note, { enabled: false, greeting: "", reference: "", verse: "" });
+  });
+
+  test("greeting switched on with edited text: that text", async () => {
+    const note = await loadSeasonalNote(
+      clientReturning(async () => [
+        {
+          seasonal_note_enabled: true,
+          seasonal_note_greeting: "Happy New Year!",
+          seasonal_note_reference: "Luke 2:10",
+          seasonal_note_verse: "Do not be afraid.",
+        },
+      ]),
+    );
+    assert.deepEqual(note, { enabled: true, greeting: "Happy New Year!", reference: "Luke 2:10", verse: "Do not be afraid." });
+  });
+
+  test("no settings record yet: the approved default", async () => {
+    assert.deepEqual(await loadSeasonalNote(clientReturning(async () => [])), SEASONAL_NOTE);
+  });
+
+  test(
+    "Base44 error: the approved default, no exception",
+    quiet(async () => {
+      const note = await loadSeasonalNote(
+        clientReturning(async () => {
+          throw Object.assign(new Error("Service unavailable"), { status: 503 });
+        }),
+      );
+      assert.deepEqual(note, SEASONAL_NOTE);
+    }),
+  );
+
+  test(
+    "Base44 doesn't answer: the approved default once the timeout passes",
+    quiet(async () => {
+      const started = Date.now();
+      const note = await loadSeasonalNote(clientReturning(() => new Promise(() => {})), { timeoutMs: 40 });
+      assert.deepEqual(note, SEASONAL_NOTE);
+      assert.ok(Date.now() - started < 1000);
+    }),
+  );
+
+  test("never returns other studio settings", async () => {
+    const note = await loadSeasonalNote(
+      clientReturning(async () => [{ studio_email: "studio@example.com", default_owner_email: "owner@example.com" }]),
+    );
+    assert.deepEqual(Object.keys(note).sort(), ["enabled", "greeting", "reference", "verse"]);
+    assert.ok(!JSON.stringify(note).includes("example.com"));
+  });
+});
