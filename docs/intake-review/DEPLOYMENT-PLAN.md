@@ -1,6 +1,6 @@
 # Deployment plan: PR #1 → ORA Client Studio (Base44)
 
-**Status (2026-12-08):** Steps 1 to 5 are done; see §7. Nothing has been merged or published. Each remaining step marked **approve** waits for you.
+**Status (2026-12-08):** Steps 1 to 5 are done, and the `StudioSetting` exposure is **closed in production** (§8). Nothing has been merged or published. Each remaining step marked **approve** waits for you.
 
 **Evidence (read-only, 2026-12-08):**
 - the Base44 Apps API, read with your access token (GET requests only);
@@ -70,7 +70,8 @@ Code rollback points:
 | 1 | Dashboard → Settings → Advanced Capabilities → turn on **Test Data** | you | None (creates an empty test database) |
 | 2 | Export CSVs (§3) | you | None |
 | 3 | Import `claude/new-chat-129r5a` from GitHub | done | None. Schemas unchanged, so the exposure stays open (§7). |
-| 4 | **Close the exposure:** apply the PR's three schema changes to the live app (`StudioSetting` read rule and greeting fields, optional `Project.client_email`, new `SubmissionThrottle`). The published `fe1aa34` site is compatible (§7). The change could be reverted by a GitHub pull into main until step 6 lands the same files on `main`. | **approve** | Access rule tightened; fields and entity added. No records change. |
+| 4a | **Close the exposure:** set `StudioSetting` read to admins only, the one rule change | done (§8) | Exposure closed; no records changed |
+| 4b | Apply the three remaining schema changes (§8) and re-run step 5 on test data, adding the rate limiter and greeting fields | **approve** | Fields and entity added; one required field relaxed. No records change. |
 | 5 | Branch preview on test data (`?base44_data_env=dev`): email lead with JPG and PDF, phone lead | done | None. Both leads were stored under Test only (§7). After step 4, re-run them to exercise the rate limiter and the greeting fields. Studio pages need your sign-in. |
 | 6 | Merge PR #1 into `main` on GitHub | **approve** | The app's `main` updates. Published site still unchanged. |
 | 7 | **Publish** from the editor, on main | **approve** | The new site goes live. |
@@ -93,6 +94,7 @@ Pro limits for unregistered recipients: 2,000 emails per hour and 2,000 differen
 
 ## 5. Rollback
 
+- **Never re-apply the old `StudioSetting` read rule (`{}`).** Since §8 it is admin-only in production, and every rollback must keep it that way.
 - **Site:** in Version history, restore code checkpoint `6b10ac42df48c2e211c6e777` and publish. Or revert the merge commit on GitHub and publish.
   - **Either way, keep `base44/entities/StudioSetting.jsonc` at the PR version.** Restoring the old file re-opens the exposure, because schema files apply live.
   - Restore the site code but keep `base44/entities` from the PR.
@@ -148,3 +150,63 @@ Contacts were reserved test values (`example.com`, a 555 number).
 - `/studio` redirects to sign-in.
 - Admin data reads work.
 - `/order` is a 404, as it already was: it is not a public route at `fe1aa34`.
+
+## 8. Targeted security fix (applied 2026-12-08 16:40 UTC)
+
+**Authorized scope:** the `StudioSetting` read rule only, in app `6b10371899fcac0713172fd2`. The "(Copy)" app was not touched.
+
+### Before
+- Production `StudioSetting`: 1 record, `intake_open` = `true`.
+- Backup intact:
+  - the Drive copy is private and unchanged since upload, 16,285 bytes, SHA-256 `4251a860…25f2`;
+  - no production record has changed since it was taken.
+
+### Change
+- **Call:** `PUT /api/apps/{id}/entity-schemas/StudioSetting`.
+- **Body:** the live definition with one value changed: `rls.read` from `{}` to `{"user_condition":{"role":"admin"}}`.
+- **Unchanged:** fields, defaults and the create, update and delete rules.
+
+### Production permission configuration now
+| Operation | Rule |
+| --- | --- |
+| read | `{"user_condition":{"role":"admin"}}` (was `{}`, anyone) |
+| create | `{"user_condition":{"role":"admin"}}` (unchanged) |
+| update | `{"user_condition":{"role":"admin"}}` (unchanged) |
+| delete | `{"user_condition":{"role":"admin"}}` (unchanged) |
+
+### Verification
+| Check | Result |
+| --- | --- |
+| Anonymous read, through the site and the Base44 API origin | Empty list; direct record lookup 404. Neither address appears. Same behaviour as the already-locked `Project`. |
+| Admin read | Returns the record, with both addresses. |
+| Admin edit | Update rule unchanged. The settings page saves through the server's service role (`studioUpdateSettings`). No test write was made, to keep production records unchanged. **Saving once from `/studio/settings` while signed in is the remaining manual check.** |
+| Published homepage and guided intake (`fe1aa34`), desktop and iPhone | `/` and `/begin` return 200 with no page errors. The page's settings read now returns `[]`, so intake stays open (defaults). Choosing a purpose and pressing Continue reaches step 02 of 04. Nothing was submitted. |
+| Production records | All 15 tables identical: before and after the change, and since before the branch import. |
+| After GitHub/Base44 sync | See §9 |
+
+## 9. Remaining schema changes, for the next testing milestone (not applied)
+
+All three are already in PR #1's `base44/entities`. Production matches PR #1 everywhere else.
+
+| Entity | Change | Existing data |
+| --- | --- | --- |
+| `StudioSetting` | Add optional `seasonal_note_enabled` (default `true`), `seasonal_note_greeting`, `seasonal_note_reference` and `seasonal_note_verse` | None. The current record keeps its values; the page uses the approved default greeting. |
+| `Project` | `client_email` no longer required; its description notes phone-only clients | None. Phone-only leads can be saved. |
+| `SubmissionThrottle` | New admin-only entity: `key`, `form` and `attempt_at` | Starts empty |
+
+**How to apply.** Same route as §8: one `PUT` per entity, using the PR's files, plus one `POST` for the new entity. Never sync all entities at once (`PUT /entity-schemas`), because it deletes any entity left out. The published `fe1aa34` site ignores all three changes.
+
+**Test plan once applied,** in the branch preview on test data:
+1. Re-run the email lead (JPG and PDF) and the phone-only lead.
+2. Submit 6 times quickly; the 6th must be refused with 429 and `Retry-After`. Check that `SubmissionThrottle` rows hold hashes, not addresses.
+3. Add a test `StudioSetting` with `seasonal_note_enabled` = `false`: the greeting must be gone from the first HTML. Switch it back on with edited text: it must change with no flash.
+
+### PR #1 status
+- Mergeable (`clean`), 0 commits behind `main`, no conflicts.
+- No CI checks are configured on the repository.
+- It includes one Base44 commit, `d0fe693`, which bumps `@base44/sdk` from 0.8.64 to 0.8.65. With it:
+  - 44 of 44 unit tests pass;
+  - 65 of 65 browser checks pass, including the four axe WCAG 2.1 AA checks;
+  - lint is clean and the build succeeds.
+
+**Merging changes the app's `main` at once:** code and all PR schema files. The published site changes only on Publish.

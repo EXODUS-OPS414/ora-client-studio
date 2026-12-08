@@ -15,7 +15,7 @@ PR #1 · branch `claude/new-chat-129r5a` · **Hero design approved. Not merged, 
 | --- | --- |
 | Hero design (Frame 06) | ✅ Approved; preserved as approved |
 | Three-chapter intake, validation, uploads, submission | ✅ Intake logic unchanged; 65/65 browser checks, 44/44 unit tests |
-| Private studio settings (`StudioSetting`) | ✅ Admin-only; public pages get an allowlist through the server (§8). Needs deploy |
+| Private studio settings (`StudioSetting`) | ✅ **Admin-only in production since 2026-12-08** (DEPLOYMENT-PLAN §8). Public pages get an allowlist through the server (§8). |
 | Submission rate limiting | ✅ 5 per 15 min and 20 per 24 h per visitor IP, on all three public forms (§8). Needs deploy |
 | Seasonal greeting on/off from settings | ✅ Built and verified, including first page load and backend failures (§3). Needs `base44 deploy` for the new fields |
 | About us link | ✅ Goes to the "Inside ORA" section on this page until `/explore` exists |
