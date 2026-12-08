@@ -1,6 +1,6 @@
 # Deployment plan: PR #1 → ORA Client Studio (Base44)
 
-**Status: not executed.** Nothing has been merged, imported or published. Each step marked **you** or **approve** waits for you.
+**Status (2026-12-08):** Steps 1 to 5 are done; see §7. Nothing has been merged or published. Each remaining step marked **approve** waits for you.
 
 **Evidence (read-only, 2026-12-08):**
 - the Base44 Apps API, read with your access token (GET requests only);
@@ -39,12 +39,12 @@ All 15 live entities exist in the PR, so nothing would be deleted.
 | --- | --- |
 | **Records** in preview or a testing link with **Test data** on | **Yes.** A separate, initially empty database. |
 | **Page and site code** on a Base44 branch, in its preview | **Yes,** until it is merged *and* published. |
-| **Entity schemas and access rules** (`base44/entities`) | **No.** One set is shared by main, every branch and the published app. A schema change from a branch, an imported GitHub branch or a GitHub pull applies to the live app at once. |
+| **Entity schemas and access rules** (`base44/entities`) | **No.** One set is shared by main, every branch and the published app. Importing a GitHub branch applies **none** of its entity files: a branch can only add, and `required` and `rls` always come from main (confirmed in §7). A pull into main, or a direct schema update, applies to the live app at once. |
 | **App users** | **No.** Test and production share them. |
 | **Emails and outside services** sent from test mode | **No.** They are real. Use inboxes you control. |
 | **Published app** | Always uses production data. |
 
-**Test data separates records, not code or schema.** Testing this PR through a branch therefore applies its three schema changes to production as soon as the branch is imported. All three are additive or tighten access, and the first closes the exposure. The page code stays unpublished.
+**Test data separates records, not code or schema.** Importing this PR's branch changed nothing in production, but it also did **not** close the exposure. The three schema changes reach production only through `main` or a direct schema update.
 
 ## 3. Backup (taken; repeat right before go-live)
 
@@ -69,9 +69,9 @@ Code rollback points:
 | --- | --- | --- | --- |
 | 1 | Dashboard → Settings → Advanced Capabilities → turn on **Test Data** | you | None (creates an empty test database) |
 | 2 | Export CSVs (§3) | you | None |
-| 3 | In the editor: Switch branch → **Import from GitHub** → `claude/new-chat-129r5a` | **approve** | Schema changes in §1 go live. **The exposure closes.** The live site keeps working: its browser read of settings is refused and it falls back to "intake open". Page code stays unpublished. |
-| 4 | Confirm the exposure is closed: `node tests/live/live-verify.cjs https://uppish-ora-studio-flow.base44.app 6b10371899fcac0713172fd2` (read-only part) | me | None |
-| 5 | In the branch **preview with test data on**, or its **testing link**: email-only lead with a JPG and a PDF, phone-only lead, greeting on and off, studio pages | you and me | None, **if** the leads appear under Data → **Test** and **not** under Production. Check this on the first lead; if one reaches Production, delete it (they are labelled "ORA LIVE TEST"). |
+| 3 | Import `claude/new-chat-129r5a` from GitHub | done | None. Schemas unchanged, so the exposure stays open (§7). |
+| 4 | **Close the exposure:** apply the PR's three schema changes to the live app (`StudioSetting` read rule and greeting fields, optional `Project.client_email`, new `SubmissionThrottle`). The published `fe1aa34` site is compatible (§7). The change could be reverted by a GitHub pull into main until step 6 lands the same files on `main`. | **approve** | Access rule tightened; fields and entity added. No records change. |
+| 5 | Branch preview on test data (`?base44_data_env=dev`): email lead with JPG and PDF, phone lead | done | None. Both leads were stored under Test only (§7). After step 4, re-run them to exercise the rate limiter and the greeting fields. Studio pages need your sign-in. |
 | 6 | Merge PR #1 into `main` on GitHub | **approve** | The app's `main` updates. Published site still unchanged. |
 | 7 | **Publish** from the editor, on main | **approve** | The new site goes live. |
 | 8 | Live verification on production, with `--submit-test-leads` and your own inboxes, then the printed checklist. Delete the test leads. | you and me | Two labelled test leads |
@@ -105,3 +105,46 @@ Pro limits for unregistered recipients: 2,000 emails per hour and 2,000 differen
 - Revoke the full-access token "ORA intake", or replace it with a narrower one.
 - Remove the old, unused API-key credential from the cloud environment settings.
 - Before paid ads, confirm `SubmissionThrottle` shows different hashes from two different networks (see REVIEW.md §8).
+
+## 7. Results so far (2026-12-08)
+
+### Prerequisites
+| Prerequisite | Result |
+| --- | --- |
+| Private backup outside the session | ✅ Uploaded to the studio's Google Drive, owner-only. Holds 11 records, 15 schemas, email templates and app config. No credentials. |
+| Test Data | ✅ Turned on (`dev_environment_enabled`). The test database started empty while production kept its 1, 1, 1 and 2 records. The published site still reads production. |
+| Published `fe1aa34` with an admin-only `StudioSetting` | ✅ Compatible (details below). |
+| Import cannot delete entities, change records or publish | ✅ No live entity is missing from the PR. The changes are additive or tighten access. The import changes neither the publish target nor any records. |
+
+Why `fe1aa34` is compatible with the admin-only rule:
+- The only anonymous reader is `useStudioSettings` on `/begin`. If the read is refused (an error) or returns nothing (an empty list), it keeps its defaults, and those defaults match the live record: intake open, 24 h, the same hours.
+- Every order, inquiry and studio function reads settings through the service role, so the rule doesn't affect it.
+- The admin settings page reads as an admin, which the rule allows.
+
+### Import
+Base44 branch `6b18207b1dffac57d02ff9f0`, from GitHub `claude/new-chat-129r5a` at `11b2eec`. Base44 added one commit to that branch, `d0fe693`, which bumps `@base44/sdk` from 0.8.64 to 0.8.65.
+
+Production after the import:
+- deployment `…-git-fe1aa3487b25`, checkpoint `6b10ac42…` and publish time unchanged;
+- every production table byte-identical;
+- the same 15 entities.
+
+**Not as planned:** the live schemas are unchanged too. Anonymous `StudioSetting` reads still return the two addresses.
+
+### Branch preview on test data
+| Lead | Result | Stored in |
+| --- | --- | --- |
+| `ORA-2026-0001`: email lead, JPG and PDF uploaded anonymously | Accepted; both files in private storage | **Test** only |
+| `ORA-2026-0002`: phone-only lead | Accepted | **Test** only |
+
+Every request to the app and its server functions carried the test-data pin.
+
+Contacts were reserved test values (`example.com`, a 555 number).
+- **All 3 email attempts were refused** by Base44: emails to people who aren't registered app users need a verified custom domain. That covers both studio alerts to the default studio inbox and the client confirmation.
+- **The rate limiter failed open as designed,** because `SubmissionThrottle` doesn't exist in the live schema yet.
+
+### Published site after the import
+- `/` and `/begin` render, with intake open and no page errors.
+- `/studio` redirects to sign-in.
+- Admin data reads work.
+- `/order` is a 404, as it already was: it is not a public route at `fe1aa34`.
