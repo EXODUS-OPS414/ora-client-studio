@@ -290,3 +290,16 @@ The same means let anonymous callers reach Base44's built-in integrations, possi
    - revoke or narrow the "ORA intake" token;
    - remove the old unused credential from this environment;
    - optionally clear test data (Data → Test).
+
+## 12. Studio notification recipient (2026-12-08)
+
+- **Production setting:** `StudioSetting.studio_email` (and `default_owner_email`) is already exactly the confirmed business address, with no stray whitespace. Nothing was changed.
+- **Delivery test:**
+  - **Setup:** in the branch preview, on test data, the test settings were set to the same address. Then a phone-only test lead (`ORA-2026-0016`) was submitted, so only the studio alert was sent.
+  - **Result:** **Not delivered.** Base44 refused the send: "Emails to people who aren't registered users of this app need a verified custom domain."
+  - **Inbox check:** nothing arrived in the studio inbox, archive, trash or spam. No Base44 notification has reached it in the last 14 days.
+- **Cause:** the studio address is not a registered app user, and the app has no verified custom domain.
+- **Fix, either of these** (both are settings changes that need your approval):
+  1. Connect and verify a custom domain, the lasting fix. It also unblocks client confirmations; see the `SendEmail` caution in §10.
+  2. Register the studio address as an app user, which unblocks studio alerts only.
+- **Then:** repeat this test and confirm the alert arrives in the inbox.
