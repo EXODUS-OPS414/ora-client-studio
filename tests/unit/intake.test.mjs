@@ -297,10 +297,12 @@ describe("resolveSeasonalNote", async () => {
   });
 });
 
-describe("loadSeasonalNote (server read for the first paint)", async () => {
-  const { loadSeasonalNote } = await import("../../src/lib/seasonal.server.js");
+describe("public settings (server read for visitors)", async () => {
+  const { loadPublicSettings, toPublicSettings, DEFAULT_PUBLIC_SETTINGS } = await import(
+    "../../src/lib/public-settings.server.js"
+  );
   const { SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
-  const clientReturning = (list) => ({ entities: { StudioSetting: { list } } });
+  const serviceRole = (list) => ({ entities: { StudioSetting: { list } } });
   const quiet = (fn) => async () => {
     const warn = console.warn;
     console.warn = () => {};
@@ -311,16 +313,16 @@ describe("loadSeasonalNote (server read for the first paint)", async () => {
     }
   };
 
-  test("greeting switched off in settings: disabled, so the page renders no greeting", async () => {
-    const note = await loadSeasonalNote(
-      clientReturning(async () => [{ seasonal_note_enabled: false, seasonal_note_greeting: "Merry Christmas" }]),
+  test("greeting switched off: disabled and no greeting text sent", async () => {
+    const { seasonal } = await loadPublicSettings(
+      serviceRole(async () => [{ seasonal_note_enabled: false, seasonal_note_greeting: "Merry Christmas" }]),
     );
-    assert.deepEqual(note, { enabled: false, greeting: "", reference: "", verse: "" });
+    assert.deepEqual(seasonal, { enabled: false, greeting: "", reference: "", verse: "" });
   });
 
   test("greeting switched on with edited text: that text", async () => {
-    const note = await loadSeasonalNote(
-      clientReturning(async () => [
+    const { seasonal } = await loadPublicSettings(
+      serviceRole(async () => [
         {
           seasonal_note_enabled: true,
           seasonal_note_greeting: "Happy New Year!",
@@ -329,40 +331,204 @@ describe("loadSeasonalNote (server read for the first paint)", async () => {
         },
       ]),
     );
-    assert.deepEqual(note, { enabled: true, greeting: "Happy New Year!", reference: "Luke 2:10", verse: "Do not be afraid." });
+    assert.deepEqual(seasonal, { enabled: true, greeting: "Happy New Year!", reference: "Luke 2:10", verse: "Do not be afraid." });
   });
 
-  test("no settings record yet: the approved default", async () => {
-    assert.deepEqual(await loadSeasonalNote(clientReturning(async () => [])), SEASONAL_NOTE);
+  test("intake closed in settings: closed, with its message", async () => {
+    const result = await loadPublicSettings(
+      serviceRole(async () => [{ intake_open: false, intake_closed_message: "Back in January." }]),
+    );
+    assert.equal(result.intake_open, false);
+    assert.equal(result.intake_closed_message, "Back in January.");
+  });
+
+  test("no settings record yet: intake open, approved greeting", async () => {
+    assert.deepEqual(await loadPublicSettings(serviceRole(async () => [])), DEFAULT_PUBLIC_SETTINGS);
+    assert.deepEqual(DEFAULT_PUBLIC_SETTINGS.seasonal, SEASONAL_NOTE);
   });
 
   test(
-    "Base44 error: the approved default, no exception",
+    "Base44 error: defaults, no exception",
     quiet(async () => {
-      const note = await loadSeasonalNote(
-        clientReturning(async () => {
+      const result = await loadPublicSettings(
+        serviceRole(async () => {
           throw Object.assign(new Error("Service unavailable"), { status: 503 });
         }),
       );
-      assert.deepEqual(note, SEASONAL_NOTE);
+      assert.deepEqual(result, DEFAULT_PUBLIC_SETTINGS);
     }),
   );
 
   test(
-    "Base44 doesn't answer: the approved default once the timeout passes",
+    "Base44 doesn't answer: defaults once the timeout passes",
     quiet(async () => {
       const started = Date.now();
-      const note = await loadSeasonalNote(clientReturning(() => new Promise(() => {})), { timeoutMs: 40 });
-      assert.deepEqual(note, SEASONAL_NOTE);
+      const result = await loadPublicSettings(serviceRole(() => new Promise(() => {})), { timeoutMs: 40 });
+      assert.deepEqual(result, DEFAULT_PUBLIC_SETTINGS);
       assert.ok(Date.now() - started < 1000);
     }),
   );
 
-  test("never returns other studio settings", async () => {
-    const note = await loadSeasonalNote(
-      clientReturning(async () => [{ studio_email: "studio@example.com", default_owner_email: "owner@example.com" }]),
-    );
-    assert.deepEqual(Object.keys(note).sort(), ["enabled", "greeting", "reference", "verse"]);
-    assert.ok(!JSON.stringify(note).includes("example.com"));
+  test("only allowlisted values are ever returned", () => {
+    assert.deepEqual(Object.keys(toPublicSettings({})).sort(), ["intake_closed_message", "intake_open", "seasonal"]);
+    assert.deepEqual(Object.keys(toPublicSettings({}).seasonal).sort(), ["enabled", "greeting", "reference", "verse"]);
+  });
+});
+
+/* ---------------- security regression: private studio settings ---------------- */
+
+describe("security: anonymous visitors cannot get studio or owner email addresses", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { join, relative } = await import("node:path");
+  const { loadPublicSettings } = await import("../../src/lib/public-settings.server.js");
+  const root = new URL("../../", import.meta.url).pathname;
+  const SECRET_ROW = {
+    id: "s1",
+    studio_email: "studio-alerts@example.test",
+    default_owner_email: "owner@example.test",
+    response_hours: 24,
+    intake_open: true,
+    intake_closed_message: "",
+    seasonal_note_enabled: true,
+  };
+
+  test("StudioSetting is readable by studio admins only (Base44 access rule)", () => {
+    const schema = JSON.parse(readFileSync(join(root, "base44/entities/StudioSetting.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+    assert.deepEqual(schema.rls.read, { user_condition: { role: "admin" } });
+    for (const op of ["create", "update", "delete"]) {
+      assert.deepEqual(schema.rls[op], { user_condition: { role: "admin" } }, `rls.${op}`);
+    }
+  });
+
+  test("the public settings function never returns either address, whatever the record holds", async () => {
+    const result = await loadPublicSettings({ entities: { StudioSetting: { list: async () => [SECRET_ROW] } } });
+    const sent = JSON.stringify(result);
+    assert.ok(!sent.includes("example.test"), sent);
+    assert.ok(!/studio_email|default_owner_email|@/.test(sent), sent);
+  });
+
+  test("no browser code reads StudioSetting directly; only server code and the admin settings page", () => {
+    const allowed = new Set([
+      "src/lib/studio-core.server.js", // loadSettings — service role, server only
+      "src/lib/server-fns.js", // admin-only studioUpdateSettings (requireAdmin)
+      "src/lib/public-settings.server.js", // the public allowlist
+      "src/routes/_authed/studio.settings.jsx", // studio admins, under the sign-in gate
+    ]);
+    const offenders = [];
+    const walk = (dir) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(js|jsx)$/.test(name) && /entities\.StudioSetting\b/.test(readFileSync(path, "utf8"))) {
+          const rel = relative(root, path);
+          if (!allowed.has(rel)) offenders.push(rel);
+        }
+      }
+    };
+    walk(join(root, "src"));
+    assert.deepEqual(offenders, []);
+  });
+
+  test("the public settings server function reads through the allowlist, not the raw record", () => {
+    const source = readFileSync(join(root, "src/lib/public-settings-fns.js"), "utf8");
+    assert.match(source, /loadPublicSettings\(context\.getBase44\(\)\.asServiceRole\)/);
+    assert.doesNotMatch(source, /entities\.StudioSetting/);
+  });
+});
+
+/* ---------------- public submission rate limiting ---------------- */
+
+describe("submission rate limiting (per visitor IP, server side)", async () => {
+  const { checkSubmissionLimit, clientAddress, hashAddress, SUBMISSION_LIMITS } = await import(
+    "../../src/lib/rate-limit.server.js"
+  );
+  const MIN = 60 * 1000;
+  const store = () => {
+    const rows = [];
+    return {
+      rows,
+      entities: {
+        SubmissionThrottle: {
+          filter: async ({ key }, { limit }) =>
+            rows
+              .filter((r) => r.key === key)
+              .sort((a, b) => b.attempt_at.localeCompare(a.attempt_at))
+              .slice(0, limit),
+          create: async (row) => (rows.push(row), row),
+        },
+      },
+    };
+  };
+  const quiet = async (fn) => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      return await fn();
+    } finally {
+      console.warn = warn;
+    }
+  };
+
+  test("limits are 5 per 15 minutes and 20 per 24 hours", () => {
+    assert.deepEqual(SUBMISSION_LIMITS, [
+      { windowMs: 15 * MIN, max: 5 },
+      { windowMs: 24 * 60 * MIN, max: 20 },
+    ]);
+  });
+
+  test("the sixth submission within 15 minutes is refused, with a retry time", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + i * MIN })).allowed, true);
+    }
+    const sixth = await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + 5 * MIN });
+    assert.equal(sixth.allowed, false);
+    assert.equal(sixth.retryAfterSeconds, 10 * 60); // the first attempt leaves the window at t0 + 15 min
+    assert.equal(sr.rows.length, 5, "a refused attempt is not recorded");
+  });
+
+  test("allowed again once the window has passed", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "order", now: t0 + i });
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "order", now: t0 + 16 * MIN })).allowed, true);
+  });
+
+  test("the daily limit holds even when spread out", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T00:00:00Z");
+    for (let i = 0; i < 20; i++) {
+      assert.equal((await checkSubmissionLimit(sr, { ip: "198.51.100.2", form: "inquiry", now: t0 + i * 20 * MIN })).allowed, true);
+    }
+    assert.equal((await checkSubmissionLimit(sr, { ip: "198.51.100.2", form: "inquiry", now: t0 + 20 * 20 * MIN })).allowed, false);
+  });
+
+  test("different visitors are counted separately; the IP itself is never stored", async () => {
+    const sr = store();
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: 1e12 + i });
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.8", form: "landing", now: 1e12 + 10 })).allowed, true);
+    assert.ok(!JSON.stringify(sr.rows).includes("203.0.113"));
+    assert.equal(sr.rows[0].key, await hashAddress("203.0.113.7"));
+  });
+
+  test("uses only Cloudflare's cf-connecting-ip, never a forgeable x-forwarded-for", () => {
+    assert.equal(clientAddress(new Headers({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4" })), "203.0.113.7");
+    assert.equal(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4" })), null);
+  });
+
+  test("fails open: no IP, or a Base44 error, never blocks a genuine lead", async () => {
+    assert.equal((await quiet(() => checkSubmissionLimit(store(), { ip: null, form: "landing" }))).allowed, true);
+    const broken = { entities: { SubmissionThrottle: { filter: async () => { throw new Error("503"); }, create: async () => {} } } };
+    assert.equal((await quiet(() => checkSubmissionLimit(broken, { ip: "203.0.113.7", form: "landing" }))).allowed, true);
+  });
+
+  test("every public submission handler is guarded", async () => {
+    const { readFileSync } = await import("node:fs");
+    const root = new URL("../../", import.meta.url).pathname;
+    assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing"\)/);
+    const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
+    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry"\)[\s\S]*?export const/);
+    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order"\)[\s\S]*?export const/);
   });
 });

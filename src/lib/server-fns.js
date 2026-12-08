@@ -12,6 +12,7 @@ import {
   sendAndLog,
   nextProjectCode,
 } from "@/lib/studio-core.server";
+import { guardSubmission } from "@/lib/submission-guard.server";
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers (run server-side only, inside handlers)              */
@@ -90,6 +91,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
   .validator(inquirySchema)
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
+    await guardSubmission(sr, "inquiry");
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -828,6 +830,7 @@ export const submitOrder = createServerFn({ method: "POST" })
 
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
+    await guardSubmission(sr, "order");
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {

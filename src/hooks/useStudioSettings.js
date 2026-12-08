@@ -1,25 +1,23 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { getPublicSettings } from "@/lib/public-settings-fns";
 
+// Only the public settings: StudioSetting itself is readable by studio admins only.
 const DEFAULTS = {
-  studio_email: "",
-  response_hours: 24,
-  business_hours: "Monday to Friday, 9am – 5pm",
   intake_open: true,
-  default_owner_email: "",
-  delivery_buffer_days: 14,
   intake_closed_message: "",
 };
 
-/** Reads the studio's public operating settings; falls back to defaults. */
+/** The studio's public intake settings, read through the server; falls back to defaults. */
 export function useStudioSettings() {
-  const [settings, setSettings] = useState({ ...DEFAULTS, id: "" });
+  const [settings, setSettings] = useState(DEFAULTS);
 
   useEffect(() => {
     let active = true;
-    base44.entities.StudioSetting.list()
-      .then((rows) => {
-        if (active && rows?.length) setSettings({ ...DEFAULTS, ...rows[0], id: rows[0].id });
+    getPublicSettings()
+      .then((result) => {
+        if (active && result) {
+          setSettings({ intake_open: result.intake_open, intake_closed_message: result.intake_closed_message });
+        }
       })
       .catch(() => {});
     return () => {

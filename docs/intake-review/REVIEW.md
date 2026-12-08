@@ -1,4 +1,4 @@
-# Intake landing (`/`): readiness report, round 3
+# Intake landing (`/`): readiness report, round 4 (security and launch preparation)
 
 PR #1 · branch `claude/new-chat-129r5a` · **Hero design approved. Not merged, not deployed.** Merge and deploy wait for the real Base44 checks in §5.
 
@@ -14,13 +14,16 @@ PR #1 · branch `claude/new-chat-129r5a` · **Hero design approved. Not merged, 
 | Area | Status |
 | --- | --- |
 | Hero design (Frame 06) | ✅ Approved; preserved as approved |
-| Three-chapter intake, validation, uploads, submission | ✅ Unchanged this round; 65/65 browser checks, 31/31 unit tests |
+| Three-chapter intake, validation, uploads, submission | ✅ Intake logic unchanged; 65/65 browser checks, 44/44 unit tests |
+| Private studio settings (`StudioSetting`) | ✅ Admin-only; public pages get an allowlist through the server (§8). Needs deploy |
+| Submission rate limiting | ✅ 5 per 15 min and 20 per 24 h per visitor IP, on all three public forms (§8). Needs deploy |
 | Seasonal greeting on/off from settings | ✅ Built and verified, including first page load and backend failures (§3). Needs `base44 deploy` for the new fields |
 | About us link | ✅ Goes to the "Inside ORA" section on this page until `/explore` exists |
 | Accessibility (axe, WCAG 2.1 AA) | ✅ 0 violations, desktop and mobile |
 | Production build | ✅ Succeeds; no server-only code in the browser bundle |
 | Phone-only leads saved | ⚠️ Code ready; needs `base44 deploy` of the `Project` schema |
-| Real Base44 test (email and phone leads, anonymous uploads, notifications) | ⛔ Not yet run. **Blocks merge and deploy** |
+| Deployment plan | ✅ Written: [`DEPLOYMENT-PLAN.md`](DEPLOYMENT-PLAN.md). **Not executed**; target and scope need your approval |
+| Real Base44 test (email and phone leads, anonymous uploads, notifications) | ⛔ Script ready (`tests/live/live-verify.cjs`); not run. **Blocks merge and deploy** |
 | Signed-in `/studio` workspace | ✅ Unchanged |
 
 ## 2. The approved hero
@@ -51,7 +54,7 @@ Frame 06 (node 46:2) is the visual authority, and the Figma file was not modifie
 | `seasonal_note_reference` | "Luke 2:10" | Empty text shows no reference |
 | `seasonal_note_verse` | The approved Luke 2:10 wording | Typed quotation marks are removed; the page adds its own |
 
-**How it's read.** The `/` route's loader reads the settings on the server, in `src/lib/seasonal-fns.js` and `src/lib/seasonal.server.js`. The greeting is therefore already decided in the first HTML the visitor receives.
+**How it's read.** The `/` route's loader reads the settings on the server, in `src/lib/public-settings-fns.js` and `src/lib/public-settings.server.js`. The greeting is therefore already decided in the first HTML the visitor receives.
 
 **What it returns.** Only the four seasonal fields, never the rest of `StudioSetting`. When the greeting is off, it sends no greeting text at all.
 
@@ -81,50 +84,81 @@ If the settings request itself fails during in-app navigation, the loader also f
 | Figma assets | `src/assets/ora/` | Swap artwork |
 | Presentational components | `src/components/landing/*` (props only) | Re-lay out a screen |
 | Copy | `src/features/intake/content.js` | Change words, options or the default greeting |
-| Seasonal settings read | `src/lib/seasonal-fns.js`, `src/lib/seasonal.server.js` | Change how the greeting is loaded |
+| Public settings read | `src/lib/public-settings-fns.js`, `src/lib/public-settings.server.js` | Change which settings visitors may see |
 | Intake logic and server | `useIntake.js`, `schema.js`, `intake-fns.js`, `intake.server.js` | Not touched by any visual work in this PR |
 
 ## 5. Before merge and deploy
 
-These need the real Base44 app. This environment has no Base44 app ID or login, so none of them can run here.
+See [`DEPLOYMENT-PLAN.md`](DEPLOYMENT-PLAN.md):
+- the exact target;
+- what `base44 deploy` changes (a **full entity sync**, plus publishing the live site);
+- the risks to rule out;
+- staging (recommended) or production procedure, with rollback;
+- the live verification (`tests/live/live-verify.cjs`).
 
-1. **Deploy the schema to a preview.** Run `base44 deploy` with:
-   - `Project.client_email` made optional (for phone-only leads);
-   - the four `StudioSetting` seasonal fields.
-2. **Email-only lead:** submit from `/` on the preview. Confirm:
-   - the project appears in `/studio`;
-   - the studio alert email arrives;
-   - the client confirmation email arrives.
-3. **Phone-only lead:** submit with only a phone number. Confirm:
-   - the project saves and appears in `/studio`;
-   - the studio alert arrives;
-   - no client email is attempted; the reason is logged.
-4. **Anonymous upload:** while signed out, attach a JPG or PDF and submit. Confirm:
-   - `UploadPrivateFile` accepts it;
-   - the file opens from the project in `/studio`;
-   - no `intake_file_check` failure is logged.
-5. **Notifications:** set the studio notification email in Studio settings if it isn't set already.
-6. **Greeting:** in the data dashboard, set `seasonal_note_enabled` to `false`. Reload `/` and confirm there's no greeting and no flash. Then set it back.
-7. **Browser suite against the preview:** `npm run test:e2e -- <preview-url>`. Note: this suite stubs uploads and submission, so items 2–4 are the real checks.
+Merge and deploy stay blocked until that verification passes.
 
 ## 6. Test results (this round)
 
 | Suite | Command | Result |
 | --- | --- | --- |
 | Browser end-to-end, desktop and mobile, including axe WCAG 2.1 AA | `npm run test:e2e` (with `npm run dev` running) | **65/65 pass** |
-| Unit tests: intake rules, submission handler, seasonal settings | `npm test` | **31/31 pass** |
+| Unit tests: intake rules, submission handler, public settings, security regression, rate limiting | `npm test` | **44/44 pass** |
 | Lint | `npm run lint` | Clean |
-| Production build | `npm run build` | Succeeds. No intake or seasonal server code in `dist/client` |
+| Production build | `npm run build` | Succeeds. No intake, settings or rate-limit server code in `dist/client`; only the admin settings page reads `StudioSetting` directly |
 
 ## 7. Notes and open items
 
-- **Settings privacy, recommended before launch:** `StudioSetting` is publicly readable (`rls.read` is open). Any visitor can therefore fetch `studio_email` and `default_owner_email` through the Base44 API.
-  - This predates this PR.
-  - The new greeting read doesn't expose those fields.
-  - Fix in a separate change: restrict reads to admins, then move the intake's own settings read (`useStudioSettings` in `IntakeExperience`) to a server function that returns only public fields.
 - **Explore and About us:** both go to the "Inside ORA" section (`#studio`) on this page. When the public site at `/explore` is built, change `ABOUT_HREF` and `EXPLORE_STUDIO_HREF` in `content.js` to `/explore#about` and `/explore`.
 - **Weight:** Rick's photograph is served lossless (623 KB) and preloaded. A visually identical lossy version would be about 145 KB.
 - **Also open:**
   - per-visitor rate limiting before paid traffic;
   - an `og:image` from approved artwork;
   - an SMS path for phone leads (today the studio is alerted by email only).
+
+## 8. Security (round 4)
+
+### Private studio settings
+**Finding.** `StudioSetting` was readable by anyone (`rls.read: {}`). Any visitor could therefore fetch `studio_email` and `default_owner_email` through the Base44 API. It was the only entity with public read; the other 14 are admin-only already.
+
+**Every place that reads it:**
+
+| Reader | Who | Before | Now |
+| --- | --- | --- | --- |
+| `useStudioSettings` (on `/` and `/begin`) | Anonymous visitors | Read the whole record from the browser | Calls `getPublicSettings`, which returns only `intake_open` and `intake_closed_message` |
+| Greeting loader on `/` | Anonymous visitors | Read the record as the visitor | Calls the same `getPublicSettings`, which returns only the four seasonal values |
+| `loadSettings` in the intake and order handlers and studio functions | Server, service role | Unchanged | Unchanged |
+| `/studio/settings` page | Signed-in admins | Reads from the browser | Unchanged (admin read is allowed) |
+| `studioUpdateSettings` | Admins (`requireAdmin`) | Unchanged | Unchanged; partial update, so the greeting fields survive a save |
+
+**Fix:**
+- `rls.read` is now admin-only. Base44 refuses anonymous and non-admin reads.
+- `getPublicSettings` reads with the service role and copies out an explicit allowlist, in `src/lib/public-settings.server.js`. Nothing else in the record is returned.
+
+**Regression tests,** in `tests/unit/intake.test.mjs`, under *security*:
+- the access rule must stay admin-only;
+- the public function never returns either address, whatever the record holds;
+- no browser code may read `StudioSetting` except the admin page;
+- the server function must go through the allowlist.
+
+I checked that the tests catch the insecure version: with the public read rule restored and a browser read added, the suite fails.
+
+**Live check:** `tests/live/live-verify.cjs` requests `StudioSetting`, `SubmissionThrottle`, `Project`, `ProjectFile` and `ClientProfile` with no token. Each must be refused, and the page HTML must carry neither address.
+
+### Submission rate limiting
+**Coverage.** All three public submission functions: `/` intake (`submitLandingIntake`), `/begin` (`submitInquiry`) and `/order` (`submitOrder`). Each calls `guardSubmission` before anything else.
+
+**Limits:**
+- 5 submissions in any 15 minutes, and 20 in any 24 hours, per visitor IP.
+- Over the limit, the form gets HTTP 429 with `Retry-After` and a polite message, and keeps the visitor's answers.
+
+**How it works:**
+- Hosted Workers get no KV or rate-limit bindings, so attempts are recorded in a new admin-only entity, `SubmissionThrottle`.
+- Only a SHA-256 hash of the IP is stored.
+- The IP is taken only from `cf-connecting-ip`, which Cloudflare sets; Base44's own Worker code uses the same header. `x-forwarded-for` is ignored because a visitor can forge it.
+
+**Fails open.** If the IP header is missing or Base44 errors, the submission goes through and a warning is logged. A broken limiter must never lose a genuine lead.
+
+**Still to confirm live:**
+- `SubmissionThrottle` rows show **different** hashes from two different networks. If every row has the same hash, the platform is hiding real IPs; the limit would then apply site-wide and must be adjusted before ads.
+- Anonymous **uploads** go straight from the browser to Base44's `UploadPrivateFile`, which this app can't rate-limit. Uploaded files are only attached to a project through the guarded submit.
