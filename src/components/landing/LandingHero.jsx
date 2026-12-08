@@ -168,7 +168,7 @@ export function SeasonalNote({ note, className = "" }) {
   return (
     <aside
       aria-label="Seasonal greeting"
-      className={`font-ora-note text-[15px] leading-[1.27] tracking-[0.097em] text-ora-parchment sm:text-[16px] ${className}`}
+      className={`font-ora-note text-[15px] leading-[1.27] tracking-[0.097em] text-ora-parchment/80 sm:text-[16px] ${className}`}
     >
       {note.greeting ? <p className="uppercase">{note.greeting}</p> : null}
       {note.verse ? (

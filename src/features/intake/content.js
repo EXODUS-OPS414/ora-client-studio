@@ -22,18 +22,24 @@ export const HERO = {
 export const SEASONAL_NOTE = {
   enabled: true,
   greeting: "Merry Christmas and Happy New Year!",
-  reference: "Luke 2:10–11",
+  reference: "Luke 2:10",
   verse: "Do not be afraid. I bring you good news that will cause great joy for all the people.",
 };
 
-/** The note to show: studio settings when they define one, otherwise the defaults above. */
+const text = (value, fallback) => (typeof value === "string" ? value.trim() : fallback);
+
+/**
+ * The note to show, from the four optional StudioSetting fields (editable in the Base44 data
+ * dashboard). A field that has never been set falls back to the default above; a field set to
+ * empty text stays empty. The page adds the quotation marks, so any typed around the verse are dropped.
+ */
 export function resolveSeasonalNote(settings) {
-  if (typeof settings?.seasonal_note_enabled !== "boolean") return SEASONAL_NOTE;
   return {
-    enabled: settings.seasonal_note_enabled,
-    greeting: settings.seasonal_note_greeting ?? "",
-    reference: settings.seasonal_note_reference ?? "",
-    verse: settings.seasonal_note_verse ?? "",
+    enabled:
+      typeof settings?.seasonal_note_enabled === "boolean" ? settings.seasonal_note_enabled : SEASONAL_NOTE.enabled,
+    greeting: text(settings?.seasonal_note_greeting, SEASONAL_NOTE.greeting),
+    reference: text(settings?.seasonal_note_reference, SEASONAL_NOTE.reference),
+    verse: text(settings?.seasonal_note_verse, SEASONAL_NOTE.verse).replace(/^["“”']+|["“”']+$/g, ""),
   };
 }
 
@@ -48,6 +54,9 @@ export const INTAKE_PANEL = {
 // workspace, so until the public studio homepage is approved this points at
 // the short studio section on the landing page itself.
 export const EXPLORE_STUDIO_HREF = "#studio";
+
+// About us lives on the public website at /explore (to be built after the intake review).
+export const ABOUT_HREF = "/explore#about";
 
 export const CHAPTERS = [
   { key: "vision", numeral: "I", title: "Your Vision", summary: "What we're making" },

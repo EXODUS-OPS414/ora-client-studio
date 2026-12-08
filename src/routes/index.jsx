@@ -4,10 +4,12 @@ import { useAuth } from "@/lib/AuthContext";
 import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/LandingHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
-import { useStudioSettings } from "@/hooks/useStudioSettings";
-import { EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE, resolveSeasonalNote } from "@/features/intake/content";
+import { getSeasonalNote } from "@/lib/seasonal-fns";
+import { ABOUT_HREF, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
+  // The seasonal greeting is read on the server, so the hero paints with it already decided.
+  loader: () => getSeasonalNote(),
   head: () => ({
     meta: [
       { title: "Begin your project — ORA Collective Studios" },
@@ -55,7 +57,7 @@ function AccountLink() {
 
 function LandingPage() {
   const intakeRef = useRef(null);
-  const settings = useStudioSettings();
+  const seasonal = Route.useLoaderData();
   const begin = () => intakeRef.current?.begin();
 
   return (
@@ -69,12 +71,12 @@ function LandingPage() {
       <main>
         <LandingHero
           copy={HERO}
-          seasonal={resolveSeasonalNote(settings)}
+          seasonal={seasonal}
           exploreHref={EXPLORE_STUDIO_HREF}
           onBegin={begin}
           header={
             <LandingHeader
-              exploreHref={EXPLORE_STUDIO_HREF}
+              exploreHref={ABOUT_HREF}
               exploreLabel={HERO.aboutLabel}
               startLabel={HERO.startCta}
               onStart={begin}

@@ -257,3 +257,42 @@ describe("processLandingIntake", () => {
     assert.ok(db.AutomationLog.some((l) => l.event === "studio_inquiry_alert_email" && l.status === "failed"));
   });
 });
+
+/* ---------------- seasonal greeting settings ---------------- */
+
+describe("resolveSeasonalNote", async () => {
+  const { resolveSeasonalNote, SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
+
+  test("no settings record: the defaults, quoting Luke 2:10", () => {
+    assert.deepEqual(resolveSeasonalNote(undefined), SEASONAL_NOTE);
+    assert.equal(SEASONAL_NOTE.reference, "Luke 2:10");
+    assert.equal(SEASONAL_NOTE.greeting, "Merry Christmas and Happy New Year!");
+  });
+
+  test("a record without the seasonal fields keeps the defaults", () => {
+    assert.deepEqual(resolveSeasonalNote({ studio_email: "x@example.com", intake_open: true }), SEASONAL_NOTE);
+  });
+
+  test("disabled in settings: not shown", () => {
+    assert.equal(resolveSeasonalNote({ seasonal_note_enabled: false }).enabled, false);
+  });
+
+  test("edited text is used, trimmed, and typed quotation marks are dropped", () => {
+    const note = resolveSeasonalNote({
+      seasonal_note_enabled: true,
+      seasonal_note_greeting: " Happy Easter! ",
+      seasonal_note_reference: "",
+      seasonal_note_verse: "“He is risen.”",
+    });
+    assert.deepEqual(note, { enabled: true, greeting: "Happy Easter!", reference: "", verse: "He is risen." });
+  });
+
+  test("returns only the four seasonal fields, never other settings", () => {
+    assert.deepEqual(Object.keys(resolveSeasonalNote({ studio_email: "x@example.com" })).sort(), [
+      "enabled",
+      "greeting",
+      "reference",
+      "verse",
+    ]);
+  });
+});

@@ -28,6 +28,26 @@
     },
     "intake_closed_message": {
       "type": "string"
+    },
+    "seasonal_note_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the seasonal greeting and scripture on the landing page (/)"
+    },
+    "seasonal_note_greeting": {
+      "type": "string",
+      "default": "Merry Christmas and Happy New Year!",
+      "description": "Seasonal greeting, shown in capitals on the landing page"
+    },
+    "seasonal_note_reference": {
+      "type": "string",
+      "default": "Luke 2:10",
+      "description": "Scripture reference shown before the verse, e.g. Luke 2:10"
+    },
+    "seasonal_note_verse": {
+      "type": "string",
+      "default": "Do not be afraid. I bring you good news that will cause great joy for all the people.",
+      "description": "Scripture text, without quotation marks (the page adds them)"
     }
   },
   "required": [],
