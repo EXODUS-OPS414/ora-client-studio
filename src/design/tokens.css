@@ -44,8 +44,11 @@
   /* Type — Frame 06: Cormorant Garamond (display) + Inter (text) */
   --ora-font-display: "Cormorant Garamond", "Cormorant", Garamond, "Times New Roman", serif;
   --ora-font-text: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ora-hero-lead-size: clamp(2.6rem, 5.4vw, 5.1rem); /* "Ideation to" — 91px at 1440 */
-  --ora-hero-key-size: clamp(3.6rem, 7.85vw, 7.1rem); /* "Creation." — 113px at 1440 */
+  --ora-font-note: "Instrument Serif", "Cormorant Garamond", Georgia, serif; /* Frame 06 greeting (46:38) */
+  /* Frame 06 sets "Ideation to" at 91px and "Creation." at 113px (ratio 1.24). The intake headline
+     is longer, so the pair keeps that ratio at a size that holds the right-hand column. */
+  --ora-hero-lead-size: clamp(2.35rem, 4.3vw, 3.9rem); /* 62px at 1440 */
+  --ora-hero-key-size: clamp(2.9rem, 5.35vw, 4.85rem); /* 77px at 1440 */
   --ora-chapter-size: clamp(2.6rem, 5.2vw, 4.6rem); /* "Let's begin." — 74px desktop, 60px mobile */
   --ora-label-tracking: 0.11em; /* Inter 12px, 1.3px tracking — field labels */
   --ora-nav-tracking: 0.08em; /* Inter 12.5px, 1px tracking — navigation */

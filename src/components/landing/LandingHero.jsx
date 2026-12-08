@@ -116,7 +116,7 @@ const navLink =
 export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, account }) {
   return (
     <header className="relative z-10">
-      <div className="mx-auto flex max-w-ora items-center justify-between gap-6 px-[clamp(16px,1.5vw,22px)] pt-4 sm:pt-5">
+      <div className="flex w-full items-center justify-between gap-6 px-[clamp(16px,1.5vw,22px)] pt-4 sm:pt-5">
         <a
           href="/"
           aria-label="ORA Collective Studios — home"
@@ -138,15 +138,59 @@ export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, 
   );
 }
 
+/** Frame 06's CTA (nodes 46:43–45): tracked caps, a fine champagne underline, the champagne arrow. */
+function EditorialAction({ children, onClick, href, className = "" }) {
+  const Tag = href ? "a" : "button";
+  return (
+    <Tag
+      {...(href ? { href } : { type: "button", onClick })}
+      className={`group inline-flex min-h-[48px] items-center gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus ${className}`}
+    >
+      <span className="relative pb-2 text-[16px] uppercase tracking-[0.0625em] text-ora-parchment">
+        {children}
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-ora-champagne transition-transform duration-ora ease-ora group-hover:scale-x-[1.06]"
+        />
+      </span>
+      <ChampagneArrow className="-mt-2 transition-transform duration-ora ease-ora group-hover:translate-x-1" />
+    </Tag>
+  );
+}
+
 /**
- * The opening frame: Frame 06's set and Rick on the left, the intake's own hook on the right,
- * set in Frame 06's type. Props only — copy comes from content.js, actions from the page.
+ * Frame 06's greeting and scripture (node 46:38): Instrument Serif 16px, 1.55px tracking, parchment.
+ * The text comes from studio settings at runtime (see SEASONAL_NOTE in content.js); an empty or
+ * disabled note renders nothing.
  */
-export function LandingHero({ copy, chapters, exploreHref, onBegin, header }) {
+export function SeasonalNote({ note, className = "" }) {
+  if (!note?.enabled || !(note.greeting || note.verse)) return null;
+  return (
+    <aside
+      aria-label="Seasonal greeting"
+      className={`font-ora-note text-[15px] leading-[1.27] tracking-[0.097em] text-ora-parchment sm:text-[16px] ${className}`}
+    >
+      {note.greeting ? <p className="uppercase">{note.greeting}</p> : null}
+      {note.verse ? (
+        <p className={`[text-wrap:pretty] ${note.greeting ? "mt-[1.27em]" : ""}`}>
+          {note.reference ? <span>{note.reference}: </span> : null}
+          <q className="italic">{note.verse}</q>
+        </p>
+      ) : null}
+    </aside>
+  );
+}
+
+/**
+ * The opening frame: Frame 06's set and Rick on the left; on the right, one headline, one line on
+ * what ORA does, one action and a quiet secondary link. Props only — copy comes from content.js,
+ * actions from the page.
+ */
+export function LandingHero({ copy, seasonal, exploreHref, onBegin, header, ctaStyle = "editorial" }) {
   return (
     <section
       aria-labelledby="ora-hook"
-      className="relative isolate overflow-hidden bg-ora-base text-ora-parchment lg:min-h-[max(100svh,720px)]"
+      className="relative isolate overflow-hidden bg-ora-base text-ora-parchment lg:min-h-[max(100svh,760px)]"
     >
       {/* Phones: the set fills the top of the screen; desktop: the whole frame. */}
       <div className="absolute inset-x-0 top-0 h-[min(78svh,640px)] lg:inset-0 lg:h-auto">
@@ -160,110 +204,54 @@ export function LandingHero({ copy, chapters, exploreHref, onBegin, header }) {
       <div className="relative flex min-h-[inherit] flex-col">
         {header}
 
-        <div className="mx-auto grid w-full max-w-ora flex-1 px-ora-gutter lg:grid-cols-[minmax(0,52.6%)_minmax(0,1fr)]">
-          <div aria-hidden="true" className="h-[min(44svh,360px)] lg:h-auto" />
-          <div className="flex flex-col justify-center pb-12 lg:pb-[clamp(96px,14svh,150px)] lg:pt-10">
-            <div className="ora-fade flex items-center gap-4" style={{ "--ora-i": 0 }}>
-              <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
-              <p className="text-[11.5px] font-medium uppercase tracking-ora-wide text-ora-champagne">{copy.overline}</p>
-            </div>
-
-            <h1 id="ora-hook" className="mt-5 flex flex-col font-ora-display font-normal italic text-ora-parchment">
-              {/* Frame 06's staggered pair: a lighter lead line, then the key line larger and set left. */}
-              {copy.hookLines.map((line, i) => (
-                <span key={line}>
-                  <span
-                    className="ora-rise block text-ora-hero-lead lg:pl-[clamp(40px,8vw,150px)]"
-                    style={{ "--ora-i": i }}
-                  >
-                    {line}
-                  </span>{" "}
+        <div className="mx-auto grid w-full max-w-ora flex-1 px-ora-gutter lg:grid-cols-[minmax(0,52.7%)_minmax(0,1fr)]">
+          <div aria-hidden="true" className="h-[min(46svh,380px)] lg:h-auto" />
+          <div className="flex flex-col pb-14 lg:pb-[16svh]">
+            {/* Frame 06 sets the headline block a little above centre; the greeting sits low. */}
+            <div className="flex flex-1 flex-col justify-center lg:pb-[8svh]">
+              <h1 id="ora-hook" className="flex flex-col font-ora-display font-normal italic text-ora-parchment">
+                {/* Frame 06's staggered pair: the lead line indented, the key line larger and set left. */}
+                <span className="ora-rise block text-ora-hero-lead lg:pl-[clamp(40px,12.8vw,184px)]" style={{ "--ora-i": 0 }}>
+                  {copy.headlineLead}
+                </span>{" "}
+                <span className="ora-rise block text-ora-hero-key" style={{ "--ora-i": 1 }}>
+                  {copy.headlineKey}
                 </span>
-              ))}
-              <span className="ora-rise -mt-1 block text-ora-hero-key" style={{ "--ora-i": copy.hookLines.length }}>
-                {copy.hookEmphasis}
-              </span>
-            </h1>
+              </h1>
 
-            <p
-              className="ora-fade mt-6 flex flex-wrap items-center gap-x-[clamp(10px,1.6vw,22px)] gap-y-1 text-[clamp(12px,1.1vw,16px)] uppercase tracking-[0.09em] text-ora-parchment"
-              style={{ "--ora-i": 5 }}
-            >
-              {copy.values.map((value, i) => (
-                <span key={value} className="flex items-center gap-x-[clamp(10px,1.6vw,22px)]">
-                  {i > 0 ? (
-                    <span aria-hidden="true" className="text-ora-parchment/80">
-                      /
-                    </span>
-                  ) : null}
-                  {value}
-                </span>
-              ))}
-            </p>
-
-            <p
-              className="ora-fade mt-6 max-w-[36ch] text-[16px] font-light leading-[1.6] text-ora-cream/85 sm:text-[17px]"
-              style={{ "--ora-i": 6 }}
-            >
-              {copy.subline}
-            </p>
-
-            <div className="ora-fade mt-9 flex flex-wrap items-center gap-x-10 gap-y-6" style={{ "--ora-i": 8 }}>
-              <PrimaryButton onClick={onBegin} className="w-full sm:w-auto sm:min-w-[260px]">
-                {copy.primaryCta}
-                <ArrowDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
-              </PrimaryButton>
-              {/* Frame 06's CTA: tracked caps, a fine champagne underline and arrow. */}
-              <a
-                href={exploreHref}
-                className="group inline-flex min-h-[44px] items-center gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
+              <p
+                className="ora-fade mt-7 max-w-[40ch] text-[16px] font-light leading-[1.65] text-ora-cream/85 sm:text-[17px] lg:mt-8"
+                style={{ "--ora-i": 3 }}
               >
-                <span className="relative pb-2 text-[15px] uppercase tracking-[0.07em] text-ora-parchment">
+                {copy.service}
+              </p>
+
+              <div
+                className="ora-fade mt-9 flex flex-col items-start gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-12"
+                style={{ "--ora-i": 5 }}
+              >
+                {ctaStyle === "button" ? (
+                  <PrimaryButton onClick={onBegin} className="w-full sm:w-auto sm:min-w-[260px]">
+                    {copy.primaryCta}
+                    <ArrowDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
+                  </PrimaryButton>
+                ) : (
+                  <EditorialAction onClick={onBegin}>{copy.primaryCta}</EditorialAction>
+                )}
+                <a
+                  href={exploreHref}
+                  className="inline-flex min-h-[44px] items-center text-[12px] uppercase tracking-ora-nav text-ora-cream/70 transition-colors hover:text-ora-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
+                >
                   {copy.secondaryCta}
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-ora-champagne transition-transform duration-ora ease-ora group-hover:scale-x-[1.08]"
-                  />
-                </span>
-                <ChampagneArrow className="-mt-2 transition-transform duration-ora ease-ora group-hover:translate-x-1" />
-              </a>
+                </a>
+              </div>
             </div>
 
-            <p
-              className="ora-fade mt-7 text-[10.5px] uppercase tracking-[0.12em] text-ora-champagne sm:text-[11px] sm:tracking-ora-wide"
-              style={{ "--ora-i": 9 }}
-            >
-              {copy.promise}
-            </p>
+            <SeasonalNote
+              note={seasonal}
+              className="ora-fade mt-14 max-w-[44ch] lg:absolute lg:bottom-[14.2%] lg:left-[50.07%] lg:right-[1.6%] lg:mt-0 lg:max-w-[760px]"
+            />
           </div>
-        </div>
-
-        {/* Frame 06's lower bar — here, the three chapters ahead, split by champagne rules. */}
-        <div className="relative border-t border-ora-cream/10 bg-ora-base/40 backdrop-blur-[2px] lg:border-0 lg:bg-transparent lg:backdrop-blur-none">
-          <ol className="mx-auto grid max-w-ora grid-cols-3 px-ora-gutter py-5 lg:py-7">
-            {chapters.map((chapter, i) => (
-              <li
-                key={chapter.key}
-                className="ora-fade relative flex items-center justify-center px-2 text-center"
-                style={{ "--ora-i": 10 + i }}
-              >
-                {i > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1/2 h-8 w-[2px] -translate-y-1/2 bg-ora-champagne lg:h-10"
-                  />
-                ) : null}
-                <span className="flex flex-col items-center gap-1 sm:flex-row sm:gap-3">
-                  <span className="font-ora-display text-[18px] italic text-ora-champagne sm:text-[22px]">
-                    {chapter.numeral}
-                  </span>
-                  <span className="text-[10.5px] uppercase tracking-[0.14em] text-ora-parchment sm:text-[clamp(11px,1.25vw,18px)] sm:tracking-[0.16em]">
-                    {chapter.title}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ol>
         </div>
       </div>
     </section>

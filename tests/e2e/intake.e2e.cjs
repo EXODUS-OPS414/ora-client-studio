@@ -79,7 +79,7 @@ async function run(label, contextOptions) {
   await shot("01-hero");
   await page.screenshot({ path: path.join(OUT, `${label}-00-full-page.png`), fullPage: true });
 
-  check(t("hook headline renders"), await page.getByRole("heading", { level: 1 }).textContent().then((s) => /Every creation begins with\s*an idea\./.test(s.replace(/\s+/g, " "))));
+  check(t("hook headline renders"), await page.getByRole("heading", { level: 1 }).textContent().then((s) => /The vision is yours\.\s*The process is ours\./.test(s.replace(/\s+/g, " "))));
   check(t("logo artwork loads"), await page.evaluate(() => [...document.images].some((img) => img.src.includes("ora-logo-cream") && img.naturalWidth > 0)));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(t("no horizontal overflow"), overflow <= 0, `overflow ${overflow}px`);

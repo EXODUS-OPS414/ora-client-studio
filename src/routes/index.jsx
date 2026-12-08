@@ -4,7 +4,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/LandingHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
-import { CHAPTERS, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
+import { useStudioSettings } from "@/hooks/useStudioSettings";
+import { EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE, resolveSeasonalNote } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -13,11 +14,11 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Every creation begins with an idea. Tell us what you envision in three short chapters — about a minute, no budget required — and ORA will guide you through the rest.",
+          "The vision is yours. The process is ours. Apparel design, sourcing and production, guided by one studio from first idea to final delivery.",
       },
       { name: "theme-color", content: "#100C0A" },
-      { property: "og:title", content: "Every creation begins with an idea — ORA Collective Studios" },
-      { property: "og:description", content: "Tell us what you envision. We'll guide you through the rest." },
+      { property: "og:title", content: "The vision is yours. The process is ours. — ORA Collective Studios" },
+      { property: "og:description", content: "Apparel design, sourcing and production, guided by one studio." },
     ],
     links: [
       // Frame 06 type: Cormorant Garamond (display) and Inter (text). Loaded here only, so other pages don't pay for it.
@@ -54,6 +55,7 @@ function AccountLink() {
 
 function LandingPage() {
   const intakeRef = useRef(null);
+  const settings = useStudioSettings();
   const begin = () => intakeRef.current?.begin();
 
   return (
@@ -67,13 +69,13 @@ function LandingPage() {
       <main>
         <LandingHero
           copy={HERO}
-          chapters={CHAPTERS}
+          seasonal={resolveSeasonalNote(settings)}
           exploreHref={EXPLORE_STUDIO_HREF}
           onBegin={begin}
           header={
             <LandingHeader
               exploreHref={EXPLORE_STUDIO_HREF}
-              exploreLabel={HERO.secondaryCta}
+              exploreLabel={HERO.aboutLabel}
               startLabel={HERO.startCta}
               onStart={begin}
               account={<AccountLink />}
@@ -81,7 +83,7 @@ function LandingPage() {
           }
         />
         <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} />
-        <StudioGlimpse copy={STUDIO_GLIMPSE} signature={HERO.signature} onBegin={begin} />
+        <StudioGlimpse copy={STUDIO_GLIMPSE} onBegin={begin} />
       </main>
       <LandingFooter
         links={

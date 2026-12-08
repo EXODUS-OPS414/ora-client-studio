@@ -5,20 +5,37 @@
 import { INVOLVEMENT } from "@/lib/intakeOptions";
 
 export const HERO = {
-  overline: "Ideation to creation",
-  // The headline, set as Frame 06's staggered pair: lead lines, then the key line.
-  hookLines: ["Every creation", "begins with"],
-  hookLead: "Every creation begins with",
-  hookEmphasis: "an idea.",
-  values: ["Design", "Develop", "Source", "Produce"],
-  subline: "Tell us what you envision. We'll guide you through the rest.",
+  // The intake's headline. "Ideation to Creation." stays the signature of the public studio homepage.
+  headlineLead: "The vision is yours.",
+  headlineKey: "The process is ours.",
+  service: "Apparel design, sourcing and production, guided by one studio from first idea to final delivery.",
   primaryCta: "Begin your project",
   secondaryCta: "Explore our studio",
+  aboutLabel: "About us",
   startCta: "Start a project",
-  promise: "Three short chapters · About a minute · No budget required",
-  signature: "The vision is yours. The process is ours.",
   credit: "Featuring Renrick Palmer",
 };
+
+// Frame 06's greeting and scripture (node 46:38), with "Merry" corrected. These are the defaults:
+// the studio can change or switch off the note at runtime through studio settings (fields
+// seasonal_note_enabled / _greeting / _reference / _verse), without rebuilding the page.
+export const SEASONAL_NOTE = {
+  enabled: true,
+  greeting: "Merry Christmas and Happy New Year!",
+  reference: "Luke 2:10–11",
+  verse: "Do not be afraid. I bring you good news that will cause great joy for all the people.",
+};
+
+/** The note to show: studio settings when they define one, otherwise the defaults above. */
+export function resolveSeasonalNote(settings) {
+  if (typeof settings?.seasonal_note_enabled !== "boolean") return SEASONAL_NOTE;
+  return {
+    enabled: settings.seasonal_note_enabled,
+    greeting: settings.seasonal_note_greeting ?? "",
+    reference: settings.seasonal_note_reference ?? "",
+    verse: settings.seasonal_note_verse ?? "",
+  };
+}
 
 // Frame 03's left brand panel and Frame 04's closing note.
 export const INTAKE_PANEL = {

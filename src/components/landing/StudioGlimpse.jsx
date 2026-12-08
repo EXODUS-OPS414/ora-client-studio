@@ -49,7 +49,11 @@ export function StudioGlimpse({ copy, signature, onBegin }) {
           </ol>
         </div>
         <div className="mt-16 flex flex-col gap-6 border-t border-ora-line pt-9 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-ora-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-ora-parchment">{signature}</p>
+          {signature ? (
+            <p className="font-ora-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-ora-parchment">{signature}</p>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onBegin}
