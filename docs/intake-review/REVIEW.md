@@ -22,7 +22,8 @@ PR #1 · branch `claude/new-chat-129r5a` · **Hero design approved. Not merged, 
 | Accessibility (axe, WCAG 2.1 AA) | ✅ 0 violations, desktop and mobile |
 | Production build | ✅ Succeeds; no server-only code in the browser bundle |
 | Phone-only leads saved | ⚠️ Code ready; needs `base44 deploy` of the `Project` schema |
-| Deployment plan | ✅ Written: [`DEPLOYMENT-PLAN.md`](DEPLOYMENT-PLAN.md). **Not executed**; target and scope need your approval |
+| Deployment plan | ✅ Verified against the live app (read-only) and backed up privately: [`DEPLOYMENT-PLAN.md`](DEPLOYMENT-PLAN.md). **Not executed**; each step needs your approval |
+| Emails to people who aren't app users | ⛔ Need a verified custom domain on the app; none is connected (DEPLOYMENT-PLAN §4) |
 | Real Base44 test (email and phone leads, anonymous uploads, notifications) | ⛔ Script ready (`tests/live/live-verify.cjs`); not run. **Blocks merge and deploy** |
 | Signed-in `/studio` workspace | ✅ Unchanged |
 
@@ -90,10 +91,11 @@ If the settings request itself fails during in-app navigation, the loader also f
 ## 5. Before merge and deploy
 
 See [`DEPLOYMENT-PLAN.md`](DEPLOYMENT-PLAN.md):
-- the exact target;
-- what `base44 deploy` changes (a **full entity sync**, plus publishing the live site);
-- the risks to rule out;
-- staging (recommended) or production procedure, with rollback;
+- the exact target app and its live version;
+- what is isolated (test data: records only) and what is not (entity schemas and access rules are shared and apply live);
+- the backup;
+- the launch path: Test Data on, import this branch, test in preview with test data, merge, publish from the editor;
+- rollback;
 - the live verification (`tests/live/live-verify.cjs`).
 
 Merge and deploy stay blocked until that verification passes.
