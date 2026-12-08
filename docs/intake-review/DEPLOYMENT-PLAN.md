@@ -71,7 +71,7 @@ Code rollback points:
 | 2 | Export CSVs (§3) | you | None |
 | 3 | Import `claude/new-chat-129r5a` from GitHub | done | None. Schemas unchanged, so the exposure stays open (§7). |
 | 4a | **Close the exposure:** set `StudioSetting` read to admins only, the one rule change | done (§8) | Exposure closed; no records changed |
-| 4b | Apply the three remaining schema changes (§8) and re-run step 5 on test data, adding the rate limiter and greeting fields | **approve** | Fields and entity added; one required field relaxed. No records change. |
+| 4b | Apply the three remaining schema changes, then test on test data | done (§10) | Fields and entity added; one required field relaxed. No records changed. Production schemas now equal PR #1. |
 | 5 | Branch preview on test data (`?base44_data_env=dev`): email lead with JPG and PDF, phone lead | done | None. Both leads were stored under Test only (§7). After step 4, re-run them to exercise the rate limiter and the greeting fields. Studio pages need your sign-in. |
 | 6 | Merge PR #1 into `main` on GitHub | **approve** | The app's `main` updates. Published site still unchanged. |
 | 7 | **Publish** from the editor, on main | **approve** | The new site goes live. |
@@ -194,7 +194,7 @@ Contacts were reserved test values (`example.com`, a 555 number).
   2. Do the same right after the merge.
   3. If the rule ever reads `{}`, re-apply this section's `PUT` at once.
 
-## 9. Remaining schema changes, for the next testing milestone (not applied)
+## 9. Remaining schema changes (applied 2026-12-08; see §10)
 
 All three are already in PR #1's `base44/entities`. Production matches PR #1 everywhere else.
 
@@ -220,3 +220,73 @@ All three are already in PR #1's `base44/entities`. Production matches PR #1 eve
   - lint is clean and the build succeeds.
 
 **Merging changes the app's `main` at once:** code and all PR schema files. The published site changes only on Publish.
+
+## 10. Schema changes applied and test-data results (2026-12-08)
+
+### Applied in production, one call each
+| # | Call | Change |
+| --- | --- | --- |
+| 1 | `PUT entity-schemas/StudioSetting` | Live definition plus the 4 optional `seasonal_note_*` fields. Access rules unchanged (read stays admin-only). |
+| 2 | `PUT entity-schemas/Project` | `client_email` removed from `required`; description updated |
+| 3 | `POST entity-schemas` | New admin-only `SubmissionThrottle` |
+
+**Before:** the backup was confirmed intact, and production differed from PR #1 by exactly these three changes.
+
+**After each change:**
+- all production records were identical;
+- anonymous `StudioSetting` reads returned `[]`;
+- the read rule stayed admin-only.
+
+**Result:** every live entity now equals PR #1's `base44/entities`. No full entity sync was used.
+
+### Tests in the branch preview, on test data (`?base44_data_env=dev`)
+| Test | Result |
+| --- | --- |
+| Email-only inquiry with real JPG and PDF | **Pass.** `ORA-2026-0001`, `-0003` and `-0009` |
+| Phone-only inquiry | **Pass.** `-0002`, `-0004` and `-0010` saved with no email address |
+| Projects and private files persist | **Pass.** 15 test projects and 6 files, all in Test and none in Production. Files are stored under `private/`, and downloads through signed links match the originals byte for byte. See the note below. |
+| Greeting off, then on with edited text, then back to the approved text | **Pass.** Each state is decided in the first HTML, desktop and iPhone, with 0 changes after first paint. Production settings untouched. |
+| Six submissions from one network; the 6th refused | **Fail in the preview.** All six were accepted and no attempt was recorded, in two runs. See below. |
+| Attempt records hold hashes, not IPs | **Not shown live:** no records were written. Covered by unit tests. |
+| Two separate networks | **Not run.** This environment has one network. |
+| Admin settings and studio operations | **Not run.** The preview isn't signed in; it needs you. |
+| Emails | All attempts refused by Base44: no verified custom domain |
+
+**Why the limiter recorded nothing.** The preview sandbox still runs the code from import time, `11b2eec`; GitHub pulls update the branch record, not the running sandbox. That code records an attempt whenever it gets the visitor's IP and Base44 answers. Two runs with the table in place recorded nothing. The likely cause is that the preview passes no `cf-connecting-ip`. It fails open, so no lead was lost, but **the limit is unproven until it is seen working.**
+
+### Rate limiter hardening (commit `fa22824`, PR #1)
+| Concern | Before | Now |
+| --- | --- | --- |
+| Hash secret | SHA-256 with a constant from this public repository. Anyone with a stored key could recover the IPv4 address by trying all 2³² addresses. | **HMAC-SHA-256 keyed with the app secret `SUBMISSION_HASH_SECRET`**, read with `secrets.get` from `base44:runtime`. The constant is only a fallback until the secret is set. |
+| Concurrent submissions | Read the count, then write: a burst all passed on the same count | Write first, then rank by arrival. 12 simultaneous submissions → exactly 5 allowed, and refused ones remove their record. |
+| Base44 unavailable | An error let the submission through; a hanging call held the lead indefinitely | Error **or** more than 2.5 s → the submission goes through and a warning is logged. Seen live: before `SubmissionThrottle` existed, submissions went through. |
+| Seeing it work | Logs not readable | `X-ORA-Throttle: counted\|limited\|not-counted:<no_ip\|error\|timeout>; hmac\|fallback-hash`. It never contains the address or the key. `live-verify.cjs` now requires `counted; hmac`. |
+
+**Checks:** 49 of 49 unit tests pass; the new HMAC, concurrency and timeout tests fail against the old code. 65 of 65 browser checks pass, including axe. Lint is clean. The build keeps the limiter out of the browser bundle.
+
+### Note on private files
+Base44 issued a working signed link to an **anonymous** caller who supplied a file's storage path. Private files are therefore protected by their unguessable path (a 128-bit random part), which only the uploader and admins ever see: `ProjectFile` is admin-only.
+
+The same means let anonymous callers reach Base44's built-in integrations, possibly `SendEmail` too. That was **not tested**, because a test would send email. **Before connecting the custom domain, confirm with Base44 that anonymous visitors cannot call `SendEmail`;** a verified domain would let it email anyone.
+
+## 11. Remaining before publication
+1. **You:** add the app secret `SUBMISSION_HASH_SECRET` under Dashboard → Secrets. Use a long random value, 32 or more characters; never share it in chat.
+2. **You:** open the imported branch in the Base44 editor, so its sandbox loads `fa22824`. **Me:** re-run the six submissions on test data and read `X-ORA-Throttle`.
+   - If it reads `not-counted:no_ip`, the preview can't prove the limit, and it is checked on production in step 7.
+3. **You,** in the branch preview, signed in, on test data:
+   - save Studio settings;
+   - open a test project, change its stage, add a note;
+   - from a phone on mobile data, submit once through the testing link. Its `SubmissionThrottle` key must differ from this network's.
+4. **You:** connect and verify the custom domain, after checking the `SendEmail` question above. Then test the studio alert and client confirmation with inboxes you control.
+5. **Approve:** merge PR #1. `main` then carries the same entity files as production, which also makes the security rule durable.
+6. **Approve:** Publish from the editor (never `base44 deploy`).
+7. **Me:** run `live-verify.cjs` on production:
+   - anonymous access refused;
+   - greeting with no flash;
+   - email and phone leads;
+   - `X-ORA-Throttle: counted; hmac`;
+   - a 6th submission refused.
+8. Afterwards:
+   - revoke or narrow the "ORA intake" token;
+   - remove the old unused credential from this environment;
+   - optionally clear test data (Data → Test).
