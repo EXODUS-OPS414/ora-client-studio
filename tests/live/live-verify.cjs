@@ -139,7 +139,10 @@ async function submitLead(browser, { label, contact, files }) {
   await page.getByLabel("Your name").fill(`ORA Live Test ${label}`);
   await page.getByLabel("Email or phone").fill(contact);
   await page.waitForTimeout(6500); // the server refuses submissions completed implausibly fast
+  const submitted = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/_serverFn/"), { timeout: 45000 }).catch(() => null);
   await page.getByRole("button", { name: /Send to the studio/i }).click();
+  const throttle = (await submitted)?.headers()["x-ora-throttle"] || "missing";
+  check(`[${label}] rate limiter counted the submission with the secret-keyed hash`, throttle === "counted; hmac", `X-ORA-Throttle: ${throttle}`);
   const confirmed = page.getByText("Your vision is with the studio.");
   await confirmed.waitFor({ timeout: 30000 }).catch(() => {});
   const ok = await confirmed.isVisible();
@@ -177,7 +180,7 @@ async function submitLead(browser, { label, contact, files }) {
 Now confirm by hand (signed in to /studio as an admin):
   [ ] ${codes.email || "email lead"}: in /studio with both files; each file opens (private signed link); studio alert email received; client confirmation received at ${process.env.LIVE_EMAIL}
   [ ] ${codes.phone || "phone lead"}: in /studio with the phone number; studio alert email received; activity log shows no client email was attempted
-  [ ] Base44 dashboard → SubmissionThrottle: rows for this run, key is a 64-character hash (no IP addresses)
+  [ ] Base44 dashboard → SubmissionThrottle: rows for this run, key is a 64-character hash (no IP addresses);\n      a submission from a second network (e.g. a phone on mobile data) has a different key
   [ ] Studio operations: open a project, change its stage, add a note, save Studio settings — all succeed
   [ ] Delete the two ORA LIVE TEST projects afterwards`);
   }

@@ -439,22 +439,39 @@ describe("security: anonymous visitors cannot get studio or owner email addresse
 /* ---------------- public submission rate limiting ---------------- */
 
 describe("submission rate limiting (per visitor IP, server side)", async () => {
-  const { checkSubmissionLimit, clientAddress, hashAddress, SUBMISSION_LIMITS } = await import(
+  const { checkSubmissionLimit, clientAddress, hashAddress, SUBMISSION_LIMITS, LIMIT_TIMEOUT_MS } = await import(
     "../../src/lib/rate-limit.server.js"
   );
   const MIN = 60 * 1000;
+  // In-memory SubmissionThrottle. Every call yields once, like a network round trip, so concurrent
+  // checks interleave the way they would against Base44. Base44 stamps created_date on insert.
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
   const store = () => {
     const rows = [];
+    let seq = 0;
     return {
       rows,
       entities: {
         SubmissionThrottle: {
-          filter: async ({ key }, { limit }) =>
-            rows
+          filter: async ({ key }, { limit }) => {
+            await tick();
+            return rows
               .filter((r) => r.key === key)
               .sort((a, b) => b.attempt_at.localeCompare(a.attempt_at))
-              .slice(0, limit),
-          create: async (row) => (rows.push(row), row),
+              .slice(0, limit)
+              .map((r) => ({ ...r }));
+          },
+          create: async (row) => {
+            await tick();
+            const saved = { ...row, id: `r${String(++seq).padStart(4, "0")}`, created_date: row.attempt_at };
+            rows.push(saved);
+            return { ...saved };
+          },
+          delete: async (id) => {
+            await tick();
+            const i = rows.findIndex((r) => r.id === id);
+            if (i >= 0) rows.splice(i, 1);
+          },
         },
       },
     };
@@ -512,6 +529,49 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     assert.equal(sr.rows[0].key, await hashAddress("203.0.113.7"));
   });
 
+  test("with the hash secret set, keys are HMACs that cannot be recomputed without it", async () => {
+    const sr = store();
+    await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", secret: "s3cret-one", now: 1e12 });
+    const key = sr.rows[0].key;
+    assert.match(key, /^[0-9a-f]{64}$/);
+    assert.equal(key, await hashAddress("203.0.113.7", "s3cret-one"));
+    assert.notEqual(key, await hashAddress("203.0.113.7"), "differs from the public fallback hash");
+    assert.notEqual(key, await hashAddress("203.0.113.7", "s3cret-two"), "depends on the secret");
+    const { createHmac } = await import("node:crypto");
+    assert.equal(key, createHmac("sha256", "s3cret-one").update("203.0.113.7").digest("hex"), "standard HMAC-SHA-256");
+  });
+
+  test("simultaneous submissions cannot slip past the limit", async () => {
+    const sr = store();
+    const now = Date.parse("2026-12-08T10:00:00Z");
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => checkSubmissionLimit(sr, { ip: "203.0.113.9", form: "landing", now })),
+    );
+    assert.equal(results.filter((r) => r.allowed).length, 5);
+    assert.ok(results.filter((r) => !r.allowed).every((r) => r.retryAfterSeconds === 15 * 60));
+    assert.equal(sr.rows.length, 5, "refused attempts remove their own record");
+  });
+
+  test("a refused visitor is allowed again exactly when the stated wait is over", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + i * MIN });
+    const refused = await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + 6 * MIN });
+    assert.equal(refused.allowed, false);
+    const at = t0 + 6 * MIN + refused.retryAfterSeconds * 1000;
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: at - 1000 })).allowed, false);
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: at })).allowed, true);
+  });
+
+  test("a hanging Base44 call lets the submission through after the timeout", async () => {
+    const hanging = { entities: { SubmissionThrottle: { create: () => new Promise(() => {}), filter: () => new Promise(() => {}) } } };
+    const started = Date.now();
+    const result = await quiet(() => checkSubmissionLimit(hanging, { ip: "203.0.113.7", form: "landing", timeoutMs: 50 }));
+    assert.deepEqual(result, { allowed: true, reason: "timeout" });
+    assert.ok(Date.now() - started < 1000);
+    assert.equal(LIMIT_TIMEOUT_MS, 2500);
+  });
+
   test("uses only Cloudflare's cf-connecting-ip, never a forgeable x-forwarded-for", () => {
     assert.equal(clientAddress(new Headers({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4" })), "203.0.113.7");
     assert.equal(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4" })), null);
@@ -519,8 +579,10 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
 
   test("fails open: no IP, or a Base44 error, never blocks a genuine lead", async () => {
     assert.equal((await quiet(() => checkSubmissionLimit(store(), { ip: null, form: "landing" }))).allowed, true);
-    const broken = { entities: { SubmissionThrottle: { filter: async () => { throw new Error("503"); }, create: async () => {} } } };
-    assert.equal((await quiet(() => checkSubmissionLimit(broken, { ip: "203.0.113.7", form: "landing" }))).allowed, true);
+    const broken = { entities: { SubmissionThrottle: { filter: async () => { throw new Error("503"); }, create: async () => { throw new Error("503"); } } } };
+    assert.deepEqual(await quiet(() => checkSubmissionLimit(broken, { ip: "203.0.113.7", form: "landing" })), { allowed: true, reason: "error" });
+    const missing = { entities: {} }; // SubmissionThrottle not in the schema
+    assert.deepEqual(await quiet(() => checkSubmissionLimit(missing, { ip: "203.0.113.7", form: "landing" })), { allowed: true, reason: "error" });
   });
 
   test("every public submission handler is guarded", async () => {
@@ -530,5 +592,15 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
     assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry"\)[\s\S]*?export const/);
     assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order"\)[\s\S]*?export const/);
+  });
+
+  test("the guard reads the hash secret from Base44 secrets and reports its outcome without the address", async () => {
+    const { readFileSync } = await import("node:fs");
+    const root = new URL("../../", import.meta.url).pathname;
+    const guard = readFileSync(root + "src/lib/submission-guard.server.js", "utf8");
+    assert.match(guard, /import \{ secrets \} from "base44:runtime"/);
+    assert.match(guard, /secrets\.get\(HASH_SECRET_NAME\)/);
+    assert.match(guard, /setResponseHeader\("X-ORA-Throttle", `\$\{outcome\}; \$\{secret \? "hmac" : "fallback-hash"\}`\)/);
+    assert.doesNotMatch(guard, /X-ORA-Throttle[^\n]*(ip|key)\b/);
   });
 });
