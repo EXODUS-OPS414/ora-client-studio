@@ -1,46 +1,68 @@
 import { ArrowUp } from "lucide-react";
+import atelierUrl from "@/assets/ora/atelier.webp";
 import { Eyebrow } from "@/components/landing/primitives";
+import { OraLockup } from "@/components/landing/LandingHero";
 
 /**
  * A short look inside ORA — the "Explore our studio" destination until the
- * full /studio homepage is designed and approved.
+ * full public studio homepage is designed and approved.
  */
 export function StudioGlimpse({ copy, signature, onBegin }) {
   return (
-    <section id="studio" aria-labelledby="studio-heading" className="relative scroll-mt-0 bg-ora-ink text-ora-ink-text">
-      <div className="mx-auto max-w-ora px-ora-gutter py-16 sm:py-24">
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+    <section
+      id="studio"
+      aria-labelledby="studio-heading"
+      className="relative isolate scroll-mt-0 overflow-hidden bg-ora-base text-ora-text"
+    >
+      {/* The atelier from Frame 06, dimmed to a backdrop. */}
+      <img
+        src={atelierUrl}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        className="absolute inset-0 -z-10 h-full w-full object-cover object-left opacity-[0.22]"
+      />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-ora-base/40 via-ora-base/80 to-ora-base" />
+
+      <div className="mx-auto max-w-ora px-ora-gutter py-20 sm:py-28">
+        <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
           <div>
             <div className="flex items-center gap-4">
-              <span aria-hidden="true" className="h-px w-10 bg-ora-cream/60" />
-              <Eyebrow className="text-ora-ink-muted">{copy.eyebrow}</Eyebrow>
+              <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
+              <Eyebrow>{copy.eyebrow}</Eyebrow>
             </div>
             <h2
               id="studio-heading"
-              className="mt-6 max-w-[18ch] font-ora-display text-[clamp(2rem,3.6vw,3rem)] font-normal leading-[1.05] tracking-[-0.02em]"
+              className="mt-7 max-w-[17ch] font-ora-display text-[clamp(2.3rem,4.2vw,3.6rem)] font-normal italic leading-[1.05] text-ora-parchment"
             >
               {copy.title}
             </h2>
           </div>
-          <ol className="grid gap-px border border-ora-cream/15 bg-ora-cream/15 sm:grid-cols-2">
+          <ol className="grid gap-px overflow-hidden rounded-ora-field border border-ora-line bg-ora-line sm:grid-cols-2">
             {copy.pillars.map((pillar) => (
-              <li key={pillar.title} className="bg-ora-ink p-6 sm:p-7">
-                <span className="text-[10.5px] uppercase tracking-eyebrow text-ora-ink-muted">{pillar.numeral}</span>
-                <p className="mt-6 font-ora-display text-[28px] leading-none">{pillar.title}</p>
-                <p className="mt-3 text-[13.5px] leading-relaxed text-ora-ink-muted">{pillar.body}</p>
+              <li key={pillar.title} className="bg-ora-surface/95 p-7 sm:p-8">
+                <span className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">{pillar.numeral}</span>
+                <p className="mt-7 font-ora-display text-[32px] font-medium leading-none">{pillar.title}</p>
+                <p className="mt-3 text-[14px] font-light leading-relaxed text-ora-muted">{pillar.body}</p>
               </li>
             ))}
           </ol>
         </div>
-        <div className="mt-14 flex flex-col gap-6 border-t border-ora-cream/15 pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-ora-display text-[24px] italic">{signature}</p>
+        <div className="mt-16 flex flex-col gap-6 border-t border-ora-line pt-9 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-ora-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-ora-parchment">{signature}</p>
           <button
             type="button"
             onClick={onBegin}
-            className="inline-flex min-h-[48px] items-center gap-3 self-start text-[12px] font-medium uppercase tracking-[0.18em] text-ora-ink-text underline decoration-ora-cream/30 underline-offset-[7px] hover:decoration-ora-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-cream sm:self-auto"
+            className="group inline-flex min-h-[48px] items-center gap-4 self-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus sm:self-auto"
           >
-            Begin your project
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+            <span className="relative pb-2 text-[15px] uppercase tracking-[0.07em] text-ora-parchment">
+              Begin your project
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-ora-champagne" />
+            </span>
+            <ArrowUp
+              className="-mt-2 h-5 w-5 text-ora-champagne transition-transform group-hover:-translate-y-0.5"
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>
@@ -50,10 +72,13 @@ export function StudioGlimpse({ copy, signature, onBegin }) {
 
 export function LandingFooter({ links }) {
   return (
-    <footer className="border-t border-ora-cream/15 bg-ora-ink text-ora-ink-muted">
-      <div className="mx-auto flex max-w-ora flex-col gap-4 px-ora-gutter py-8 text-[12px] sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} ORA Collective Studios</p>
-        <nav aria-label="Other ways to start" className="flex flex-wrap gap-x-6 gap-y-2">
+    <footer className="border-t border-ora-line bg-ora-base text-ora-muted">
+      <div className="mx-auto flex max-w-ora flex-col gap-6 px-ora-gutter py-10 text-[12.5px] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4">
+          <OraLockup compact />
+          <p className="font-light">© {new Date().getFullYear()} ORA Collective Studios</p>
+        </div>
+        <nav aria-label="Other ways to start" className="flex flex-wrap gap-x-7 gap-y-1">
           {links}
         </nav>
       </div>

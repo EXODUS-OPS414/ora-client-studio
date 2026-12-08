@@ -99,8 +99,8 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <p id={`${id}-label`} className="text-[13px] font-medium text-ora-text">
-          {copy.label} <span className="font-normal text-ora-muted">— optional</span>
+        <p id={`${id}-label`} className="text-[12px] uppercase tracking-ora-label text-ora-champagne">
+          {copy.label} <span className="ml-1">(optional)</span>
         </p>
         <span className="text-[11.5px] tabular-nums text-ora-muted">
           {files.length}/{maxFiles}
@@ -118,11 +118,11 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
           if (!full) onAdd(event.dataTransfer.files);
         }}
         className={cn(
-          "mt-2 flex flex-col items-center gap-3 border border-dashed px-5 py-7 text-center transition-colors duration-ora-fast sm:flex-row sm:text-left",
-          dragging ? "border-ora-charcoal bg-ora-white" : "border-ora-charcoal/30 bg-ora-white/60",
+          "mt-2.5 flex flex-col items-center gap-4 rounded-ora-field border border-dashed px-5 py-7 text-center transition-colors duration-ora-fast sm:flex-row sm:text-left",
+          dragging ? "border-ora-champagne bg-ora-raised" : "border-ora-line-strong bg-ora-field/60",
         )}
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-ora-sand bg-ora-paper">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ora-champagne/60 text-ora-champagne">
           {busy ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
@@ -130,10 +130,10 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] text-ora-text">
+          <p className="text-[15px] text-ora-text">
             {busy ? `Uploading ${busy} file${busy > 1 ? "s" : ""} privately…` : "Drop files here, or browse."}
           </p>
-          <p id={`${id}-hint`} className="mt-1 text-[12px] leading-relaxed text-ora-muted">
+          <p id={`${id}-hint`} className="mt-1 text-[12.5px] font-light leading-relaxed text-ora-muted">
             {copy.hint} {copy.privacy}
           </p>
         </div>
@@ -143,7 +143,7 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
           disabled={full}
           aria-describedby={`${id}-label ${id}-hint`}
           onClick={() => inputRef.current?.click()}
-          className="inline-flex min-h-[44px] shrink-0 items-center border border-ora-charcoal px-5 text-[12px] font-medium uppercase tracking-[0.16em] text-ora-text transition-colors hover:bg-ora-charcoal hover:text-ora-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus disabled:opacity-40"
+          className="inline-flex min-h-[46px] shrink-0 items-center rounded-ora-button border border-ora-champagne/70 px-6 text-[12.5px] font-medium uppercase tracking-ora-label text-ora-text transition-colors hover:border-ora-champagne hover:bg-ora-champagne/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus disabled:opacity-40"
         >
           Browse
         </button>
@@ -165,11 +165,11 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
         <ErrorText>{error}</ErrorText>
       </div>
       {files.length ? (
-        <ul className="mt-3 divide-y divide-ora-sand border border-ora-sand bg-ora-white" aria-label="Attached files">
+        <ul className="mt-3 divide-y divide-ora-line rounded-ora-field border border-ora-line bg-ora-field" aria-label="Attached files">
           {files.map((file) => (
             <li key={file.file_uri} className="flex items-center justify-between gap-3 py-1.5 pl-4 pr-1.5">
               <span className="flex min-w-0 items-center gap-3">
-                <FileText className="h-4 w-4 shrink-0 text-ora-muted" aria-hidden="true" strokeWidth={1.6} />
+                <FileText className="h-4 w-4 shrink-0 text-ora-champagne" aria-hidden="true" strokeWidth={1.6} />
                 <span className="truncate text-[13px] text-ora-text">{file.file_name}</span>
                 <span className="shrink-0 text-[11.5px] text-ora-muted">{formatBytes(file.size)}</span>
               </span>
@@ -248,6 +248,7 @@ export function ChapterConnect({ draft, errors, copy, contact, review, onChange,
         <TextField
           id="q-name"
           label={copy.nameLabel}
+          placeholder={copy.namePlaceholder}
           autoComplete="name"
           value={draft.name}
           error={errors.name}
@@ -257,6 +258,7 @@ export function ChapterConnect({ draft, errors, copy, contact, review, onChange,
           id="q-contact"
           label={copy.contactLabel}
           hint={copy.contactHint}
+          placeholder={copy.contactPlaceholder}
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
@@ -265,7 +267,7 @@ export function ChapterConnect({ draft, errors, copy, contact, review, onChange,
           onChange={(event) => onChange({ contact: event.target.value })}
           adornment={
             contact.kind ? (
-              <p className="mt-2 flex items-center gap-2 text-[12px] text-ora-muted" aria-live="polite">
+              <p className="mt-2.5 flex items-center gap-2 text-[12.5px] text-ora-champagne" aria-live="polite">
                 <ContactIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 {contact.kind === "email" ? "We'll reply by email." : "We'll call or text you."}
               </p>
@@ -284,7 +286,7 @@ export function ChapterConnect({ draft, errors, copy, contact, review, onChange,
 
       {review}
 
-      <p className="text-[12px] leading-relaxed text-ora-muted">{copy.consent}</p>
+      <p className="max-w-[60ch] text-[13px] font-light leading-relaxed text-ora-text/90">{copy.consent}</p>
     </div>
   );
 }
@@ -292,22 +294,22 @@ export function ChapterConnect({ draft, errors, copy, contact, review, onChange,
 /** A read-back of every answer, grouped by chapter, each with an edit link. */
 export function ReviewPanel({ groups, onEdit }) {
   return (
-    <section aria-labelledby="review-heading" className="border border-ora-sand bg-ora-white">
+    <section aria-labelledby="review-heading" className="rounded-ora-field border border-ora-line bg-ora-panel">
       <h3
         id="review-heading"
-        className="border-b border-ora-sand px-5 py-3.5 text-[11px] font-medium uppercase tracking-eyebrow text-ora-muted"
+        className="border-b border-ora-line px-5 py-4 text-[12px] font-normal uppercase tracking-ora-wide text-ora-champagne"
       >
         Review your project
       </h3>
-      <div className="divide-y divide-ora-sand">
+      <div className="divide-y divide-ora-line">
         {groups.map((group, index) => (
           <div key={group.title} className="grid gap-3 px-5 py-4 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:gap-6">
-            <p className="font-ora-display text-[18px] italic text-ora-text">{group.title}</p>
+            <p className="font-ora-display text-[22px] italic leading-tight text-ora-text">{group.title}</p>
             <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
               {group.rows.map((row) => (
                 <div key={row.label} className="min-w-0">
-                  <dt className="text-[11.5px] text-ora-muted">{row.label}</dt>
-                  <dd className="mt-0.5 break-words text-ora-text">{row.value}</dd>
+                  <dt className="text-[11px] uppercase tracking-ora-label text-ora-muted">{row.label}</dt>
+                  <dd className="mt-1 break-words text-[14px] font-light text-ora-text">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -315,7 +317,7 @@ export function ReviewPanel({ groups, onEdit }) {
               type="button"
               onClick={() => onEdit(index)}
               aria-label={`Edit ${group.title}`}
-              className="self-start text-[11.5px] font-medium uppercase tracking-[0.16em] text-ora-text underline decoration-ora-sand underline-offset-4 hover:decoration-ora-charcoal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus"
+              className="inline-flex min-h-[44px] items-start self-start text-[12px] font-medium uppercase tracking-ora-label text-ora-text underline decoration-ora-champagne decoration-2 underline-offset-[6px] hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus sm:min-h-0"
             >
               Edit
             </button>

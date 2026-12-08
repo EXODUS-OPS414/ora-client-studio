@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
-import { LandingHeader, LandingHero } from "@/components/landing/LandingHero";
+import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/LandingHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
 import { CHAPTERS, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
@@ -15,18 +15,26 @@ export const Route = createFileRoute("/")({
         content:
           "Every creation begins with an idea. Tell us what you envision in three short chapters — about a minute, no budget required — and ORA will guide you through the rest.",
       },
-      { name: "theme-color", content: "#151413" },
+      { name: "theme-color", content: "#100C0A" },
       { property: "og:title", content: "Every creation begins with an idea — ORA Collective Studios" },
       { property: "og:description", content: "Tell us what you envision. We'll guide you through the rest." },
+    ],
+    links: [
+      // Frame 06 type: Cormorant Garamond (display) and Inter (text). Loaded here only, so other pages don't pay for it.
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap",
+      },
+      ...HERO_PRELOAD.map((href) => ({ rel: "preload", as: "image", href })),
     ],
   }),
   component: LandingPage,
 });
 
 const footerLink =
-  "inline-flex min-h-[44px] items-center underline decoration-ora-cream/25 underline-offset-4 hover:text-ora-ink-text";
+  "inline-flex min-h-[44px] items-center font-light underline decoration-ora-line-strong underline-offset-[6px] transition-colors hover:text-ora-text hover:decoration-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 const headerLink =
-  "inline-flex min-h-[44px] items-center text-[11px] font-medium uppercase tracking-[0.2em] text-ora-ink-muted transition-colors hover:text-ora-ink-text";
+  "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 
 function AccountLink() {
   const { isAuthenticated, isLoadingAuth, user } = useAuth();
@@ -49,10 +57,10 @@ function LandingPage() {
   const begin = () => intakeRef.current?.begin();
 
   return (
-    <div className="min-h-screen bg-ora-ink font-ora-text">
+    <div className="min-h-screen bg-ora-base font-ora-text antialiased">
       <a
         href="#begin"
-        className="sr-only z-50 bg-ora-cream px-4 py-3 text-ora-charcoal focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-ora-button bg-ora-champagne px-4 py-3 text-ora-on-champagne focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Skip to the project intake
       </a>
@@ -66,6 +74,8 @@ function LandingPage() {
             <LandingHeader
               exploreHref={EXPLORE_STUDIO_HREF}
               exploreLabel={HERO.secondaryCta}
+              startLabel={HERO.startCta}
+              onStart={begin}
               account={<AccountLink />}
             />
           }

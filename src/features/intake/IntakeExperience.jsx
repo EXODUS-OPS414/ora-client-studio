@@ -17,6 +17,7 @@ import {
   DEVELOPMENT_STAGES,
   GARMENTS,
   INVOLVEMENT_OPTIONS,
+  INTAKE_PANEL,
   INVOLVEMENT_OPTION_LABEL,
   PROJECT_TYPES,
   PROJECT_TYPE_LABEL,
@@ -24,10 +25,17 @@ import {
   QUANTITY_NOTE,
   UPLOAD_COPY,
 } from "./content";
-import { ActionBar, ChapterHeading, ChapterProgress, ChapterRail, IntakeStage } from "@/components/landing/IntakeStage";
+import {
+  ActionBar,
+  BrandPanel,
+  ChapterHeading,
+  ChapterProgress,
+  ChapterRail,
+  IntakeStage,
+} from "@/components/landing/IntakeStage";
 import { ChapterConnect, ChapterPreferences, ChapterVision, ReviewPanel } from "@/components/landing/Chapters";
 import { Confirmation } from "@/components/landing/Confirmation";
-import { PrimaryButton, TextButton } from "@/components/landing/primitives";
+import { PrimaryButton, TextButton, solidAction } from "@/components/landing/primitives";
 
 const OPTIONS = {
   projectTypes: PROJECT_TYPES,
@@ -145,10 +153,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
 
   if (settings.intake_open === false && !status.result) {
     return (
-      <IntakeStage ref={stageRef} status="Intake paused">
-        <div className="max-w-[60ch] lg:col-span-2">
-          <h2 className="font-ora-display text-ora-chapter font-normal">The studio is at capacity.</h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-ora-muted">
+      <IntakeStage ref={stageRef} status="Intake paused" rail={<BrandPanel {...INTAKE_PANEL} />}>
+        <div className="max-w-[60ch]">
+          <h2 className="font-ora-display text-ora-chapter font-medium">The studio is at capacity.</h2>
+          <p className="mt-4 text-[17px] font-light leading-relaxed text-ora-text/90">
             {settings.intake_closed_message ||
               "We're not taking new projects through the intake right now. Please check back soon."}
           </p>
@@ -164,7 +172,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         <Link
           to="/projects/$code"
           params={{ code: status.result.project_code }}
-          className="inline-flex min-h-[52px] items-center justify-between gap-6 bg-ora-charcoal px-5 text-[12px] font-medium uppercase tracking-[0.16em] text-ora-cream hover:opacity-90"
+          className={solidAction}
         >
           Open my project
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -173,14 +181,14 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         <Link
           to="/register"
           search={{ returnTo: "/projects" }}
-          className="inline-flex min-h-[52px] items-center justify-between gap-6 bg-ora-charcoal px-5 text-[12px] font-medium uppercase tracking-[0.16em] text-ora-cream hover:opacity-90"
+          className={solidAction}
         >
           Create an account to follow along
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       );
     return (
-      <IntakeStage ref={stageRef} status={statusLine} rail={<div className="hidden lg:block" />}>
+      <IntakeStage ref={stageRef} status={statusLine} rail={<BrandPanel {...INTAKE_PANEL} />}>
         <Confirmation
           ref={confirmationRef}
           firstName={firstName}
@@ -199,8 +207,17 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     <IntakeStage
       ref={stageRef}
       status={statusLine}
+      timing={INTAKE_PANEL.timing}
       progress={<ChapterProgress chapters={CHAPTERS} current={draft.chapter} />}
-      rail={<ChapterRail chapters={CHAPTERS} current={draft.chapter} onJump={withInteraction(intake.jump)} />}
+      rail={
+        <ChapterRail
+          chapters={CHAPTERS}
+          current={draft.chapter}
+          onJump={withInteraction(intake.jump)}
+          kicker={INTAKE_PANEL.kicker}
+          footer={INTAKE_PANEL.footer}
+        />
+      }
     >
       <form
         noValidate
@@ -252,7 +269,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         </AnimatePresence>
 
         {status.error ? (
-          <p role="alert" className="mt-8 border border-ora-error/40 bg-ora-white p-4 text-[13px] text-ora-error">
+          <p
+            role="alert"
+            className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error"
+          >
             {status.error}
           </p>
         ) : null}
@@ -264,13 +284,15 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
               Back
             </TextButton>
           ) : (
-            <span className="hidden text-[12px] text-ora-muted sm:block">No budget needed. Nothing is binding.</span>
+            <span className="hidden text-[12.5px] font-light text-ora-muted sm:block">
+              No budget needed. Nothing is binding.
+            </span>
           )}
           <PrimaryButton
             type="submit"
             aria-label={isLast ? undefined : `Continue to ${CHAPTERS[draft.chapter + 1].title}`}
             disabled={status.submitting || (isLast && intake.uploads.busy > 0)}
-            className="ml-auto min-w-[200px] sm:min-w-[260px]"
+            className="ml-auto w-full sm:w-auto sm:min-w-[300px]"
           >
             {isLast ? (
               status.submitting ? (

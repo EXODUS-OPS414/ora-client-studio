@@ -5,14 +5,26 @@
 import { INVOLVEMENT } from "@/lib/intakeOptions";
 
 export const HERO = {
-  eyebrow: "ORA Collective Studios — Apparel, from ideation to creation",
+  overline: "Ideation to creation",
+  // The headline, set as Frame 06's staggered pair: lead lines, then the key line.
+  hookLines: ["Every creation", "begins with"],
   hookLead: "Every creation begins with",
   hookEmphasis: "an idea.",
+  values: ["Design", "Develop", "Source", "Produce"],
   subline: "Tell us what you envision. We'll guide you through the rest.",
   primaryCta: "Begin your project",
   secondaryCta: "Explore our studio",
+  startCta: "Start a project",
   promise: "Three short chapters · About a minute · No budget required",
   signature: "The vision is yours. The process is ours.",
+  credit: "Featuring Renrick Palmer",
+};
+
+// Frame 03's left brand panel and Frame 04's closing note.
+export const INTAKE_PANEL = {
+  kicker: "Your idea. Our process.",
+  footer: "Ideation to creation",
+  timing: "Designed for a 60–90 second intake",
 };
 
 // Where "Explore our studio" leads. /studio is currently the signed-in studio
@@ -81,6 +93,8 @@ export const CONNECT_COPY = {
   nameLabel: "Your name",
   contactLabel: "Email or phone",
   contactHint: "Whichever you prefer we reply on.",
+  namePlaceholder: "First and last name",
+  contactPlaceholder: "you@company.com  or  (980) 555-0123",
   consent: "By sending, you agree ORA may contact you about this project. We never share your details.",
   submit: "Send to the studio",
 };

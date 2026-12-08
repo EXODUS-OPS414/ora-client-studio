@@ -1,163 +1,271 @@
-import { Fragment } from "react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { Image } from "@/components/ui/image";
-import { ORA_LOGO_URL } from "@/components/site/Wordmark";
-import { Eyebrow, PrimaryButton } from "@/components/landing/primitives";
+import { ArrowDown } from "lucide-react";
+import atelierUrl from "@/assets/ora/atelier.webp";
+import lightBearersUrl from "@/assets/ora/ora-light-bearers.webp";
+import logoUrl from "@/assets/ora/ora-logo-cream.webp";
+import rickUrl from "@/assets/ora/rick-renrick-palmer.webp";
+import rickMatteUrl from "@/assets/ora/rick-edge-matte.webp";
+import wordmarkUrl from "@/assets/ora/collective-studios-wordmark.svg";
+import { ChampagneArrow, PrimaryButton } from "@/components/landing/primitives";
 
-/** Corner registration marks, like a film frame. */
-function FrameMarks() {
-  const mark = "absolute h-4 w-4 border-ora-cream/40";
+// Assets the route preloads so the opening frame paints at once.
+export const HERO_PRELOAD = [atelierUrl, rickUrl, rickMatteUrl, logoUrl];
+
+/*
+ * Frame 06's set, layer by layer, positioned in percentages of its 1440 × 907 frame
+ * (see .ora-scene in src/design/tokens.css). Nothing here is decorative filler:
+ * each layer maps to a named node in the Figma file.
+ */
+const pct = (x, y, w, h) => ({
+  left: `${(x / 1440) * 100}%`,
+  top: `${(y / 907) * 100}%`,
+  width: `${(w / 1440) * 100}%`,
+  height: `${(h / 907) * 100}%`,
+});
+
+export function HeroScene({ credit }) {
   return (
-    <span aria-hidden="true">
-      <span className={`${mark} left-0 top-0 border-l border-t`} />
-      <span className={`${mark} right-0 top-0 border-r border-t`} />
-      <span className={`${mark} bottom-0 left-0 border-b border-l`} />
-      <span className={`${mark} bottom-0 right-0 border-b border-r`} />
+    <div aria-hidden="true" className="ora-scene-viewport bg-ora-base">
+      <div className="ora-scene ora-settle">
+        {/* 74:7 · Espresso Fashion Atelier with Sunlit Moodboard */}
+        <img src={atelierUrl} alt="" className="absolute max-w-none object-cover" style={pct(-71, -78, 1580, 995)} />
+        {/* 46:23 · ORA Light-Bearers mark, soft-light at 7% */}
+        <img
+          src={lightBearersUrl}
+          alt=""
+          className="ora-lightbearers absolute max-w-none"
+          style={pct(94, -217, 1254, 1254)}
+        />
+        {/* 46:24 · Rick — contact shadows, then the original photograph with reversible lighting */}
+        <span
+          className="ora-rick-shadow"
+          style={{
+            ...pct(410, 788, 312, 73),
+            background:
+              "linear-gradient(90deg, rgb(6 3 2 / 0.63), rgb(6 3 2 / 0.42) 40%, rgb(6 3 2 / 0.05))",
+            filter: "blur(10px)",
+          }}
+        />
+        <span className="ora-rick-shadow" style={{ ...pct(412, 787, 43, 11), background: "rgb(5 2 1 / 0.5)", filter: "blur(2.7px)" }} />
+        <span className="ora-rick-shadow" style={{ ...pct(451, 796, 68, 10), background: "rgb(5 2 1 / 0.63)", filter: "blur(2.7px)" }} />
+        {/* 46:29 · Edge matte — Figma's alpha mask over the photograph and its lighting */}
+        <div
+          className="absolute"
+          style={{
+            ...pct(241, 102, 471, 706),
+            WebkitMaskImage: `url(${rickMatteUrl})`,
+            maskImage: `url(${rickMatteUrl})`,
+            WebkitMaskSize: "100% 100%",
+            maskSize: "100% 100%",
+          }}
+        >
+          <img
+            src={rickUrl}
+            alt=""
+            width={1024}
+            height={1536}
+            fetchPriority="high"
+            className="ora-rick-photo absolute inset-0 h-full w-full max-w-none object-cover"
+          />
+          <span className="ora-rick-key absolute inset-0" />
+          <span className="ora-rick-negative absolute inset-0" />
+          <span className="ora-rick-floor absolute inset-0" />
+        </div>
+        {/* 46:47 · Photograph credit */}
+        {credit ? (
+          <p
+            className="absolute hidden whitespace-nowrap font-ora-display text-[clamp(14px,1.67cqw,24px)] italic text-ora-cream/[0.36] lg:block"
+            style={{ left: `${(99 / 1440) * 100}%`, top: `${(793 / 907) * 100}%` }}
+          >
+            {credit}
+          </p>
+        ) : null}
+      </div>
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="ora-grain" />
+      </div>
+    </div>
+  );
+}
+
+/** The ORA lock-up from Frame 06: logo, hairline divider, "Collective Studios". */
+export function OraLockup({ className = "", compact = false }) {
+  return (
+    <span className={`flex items-center ${className}`}>
+      <img
+        src={logoUrl}
+        alt="ORA"
+        width={175}
+        height={58}
+        className={`w-auto drop-shadow-[0_4px_4px_rgba(0,0,0,0.25)] ${compact ? "h-9" : "h-10 sm:h-[58px]"}`}
+      />
+      <span aria-hidden="true" className={`mx-4 w-px bg-ora-cream sm:mx-5 ${compact ? "h-9" : "h-10 sm:h-[62px]"}`} />
+      <img
+        src={wordmarkUrl}
+        alt="Collective Studios"
+        width={155}
+        height={43}
+        className={`w-auto ${compact ? "h-[26px]" : "h-[30px] sm:h-[42px]"}`}
+      />
     </span>
   );
 }
 
+const navLink =
+  "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
+
+export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, account }) {
+  return (
+    <header className="relative z-10">
+      <div className="mx-auto flex max-w-ora items-center justify-between gap-6 px-[clamp(16px,1.5vw,22px)] pt-4 sm:pt-5">
+        <a
+          href="/"
+          aria-label="ORA Collective Studios — home"
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
+        >
+          <OraLockup />
+        </a>
+        <nav aria-label="Primary" className="flex items-center gap-[clamp(20px,2.6vw,40px)] pr-[clamp(4px,3.5vw,58px)]">
+          <a href={exploreHref} className={`${navLink} hidden md:inline-flex`}>
+            {exploreLabel}
+          </a>
+          {account}
+          <button type="button" onClick={onStart} className={`${navLink} hidden sm:inline-flex`}>
+            {startLabel}
+          </button>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 /**
- * The opening: a cinematic title sequence on the ink surface.
- * Props only — copy comes from content.js, actions from the page.
+ * The opening frame: Frame 06's set and Rick on the left, the intake's own hook on the right,
+ * set in Frame 06's type. Props only — copy comes from content.js, actions from the page.
  */
 export function LandingHero({ copy, chapters, exploreHref, onBegin, header }) {
-  const words = copy.hookLead.split(" ");
-
   return (
-    <section aria-labelledby="ora-hook" className="relative isolate overflow-hidden bg-ora-ink text-ora-ink-text">
-      <div aria-hidden="true" className="ora-projector" />
-      <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-        <div className="ora-grain" />
+    <section
+      aria-labelledby="ora-hook"
+      className="relative isolate overflow-hidden bg-ora-base text-ora-parchment lg:min-h-[max(100svh,720px)]"
+    >
+      {/* Phones: the set fills the top of the screen; desktop: the whole frame. */}
+      <div className="absolute inset-x-0 top-0 h-[min(78svh,640px)] lg:inset-0 lg:h-auto">
+        <HeroScene credit={copy.credit} />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-b from-transparent via-ora-base/80 to-ora-base lg:hidden"
+        />
       </div>
 
-      <div className="relative">
+      <div className="relative flex min-h-[inherit] flex-col">
         {header}
 
-        <div className="mx-auto grid max-w-ora gap-12 px-ora-gutter pb-10 pt-10 sm:pt-14 lg:min-h-[calc(100svh-84px)] lg:grid-cols-[1.25fr_0.75fr] lg:items-center lg:gap-16 lg:pb-14">
-          <div>
+        <div className="mx-auto grid w-full max-w-ora flex-1 px-ora-gutter lg:grid-cols-[minmax(0,52.6%)_minmax(0,1fr)]">
+          <div aria-hidden="true" className="h-[min(44svh,360px)] lg:h-auto" />
+          <div className="flex flex-col justify-center pb-12 lg:pb-[clamp(96px,14svh,150px)] lg:pt-10">
             <div className="ora-fade flex items-center gap-4" style={{ "--ora-i": 0 }}>
-              <span aria-hidden="true" className="h-px w-10 bg-ora-cream/60" />
-              <Eyebrow className="text-ora-ink-muted">{copy.eyebrow}</Eyebrow>
+              <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
+              <p className="text-[11.5px] font-medium uppercase tracking-ora-wide text-ora-champagne">{copy.overline}</p>
             </div>
 
-            <h1
-              id="ora-hook"
-              className="mt-8 max-w-[11ch] font-ora-display text-ora-hook font-normal text-ora-ink-text sm:mt-10"
-            >
-              {/* Real spaces between the animated words, so the heading reads as a sentence. */}
-              {words.map((word, i) => (
-                <Fragment key={`${word}-${i}`}>
-                  <span className="ora-rise" style={{ "--ora-i": i }}>
-                    {word}
+            <h1 id="ora-hook" className="mt-5 flex flex-col font-ora-display font-normal italic text-ora-parchment">
+              {/* Frame 06's staggered pair: a lighter lead line, then the key line larger and set left. */}
+              {copy.hookLines.map((line, i) => (
+                <span key={line}>
+                  <span
+                    className="ora-rise block text-ora-hero-lead lg:pl-[clamp(40px,8vw,150px)]"
+                    style={{ "--ora-i": i }}
+                  >
+                    {line}
                   </span>{" "}
-                </Fragment>
+                </span>
               ))}
-              <span className="ora-rise italic" style={{ "--ora-i": words.length }}>
+              <span className="ora-rise -mt-1 block text-ora-hero-key" style={{ "--ora-i": copy.hookLines.length }}>
                 {copy.hookEmphasis}
               </span>
             </h1>
 
             <p
-              className="ora-fade mt-7 max-w-[34ch] text-[17px] leading-[1.6] text-ora-ink-muted sm:text-[19px]"
+              className="ora-fade mt-6 flex flex-wrap items-center gap-x-[clamp(10px,1.6vw,22px)] gap-y-1 text-[clamp(12px,1.1vw,16px)] uppercase tracking-[0.09em] text-ora-parchment"
+              style={{ "--ora-i": 5 }}
+            >
+              {copy.values.map((value, i) => (
+                <span key={value} className="flex items-center gap-x-[clamp(10px,1.6vw,22px)]">
+                  {i > 0 ? (
+                    <span aria-hidden="true" className="text-ora-parchment/80">
+                      /
+                    </span>
+                  ) : null}
+                  {value}
+                </span>
+              ))}
+            </p>
+
+            <p
+              className="ora-fade mt-6 max-w-[36ch] text-[16px] font-light leading-[1.6] text-ora-cream/85 sm:text-[17px]"
               style={{ "--ora-i": 6 }}
             >
               {copy.subline}
             </p>
 
-            <div className="ora-fade mt-10 flex flex-wrap items-center gap-x-8 gap-y-5" style={{ "--ora-i": 8 }}>
-              <PrimaryButton tone="cream" onClick={onBegin} className="min-w-[240px]">
+            <div className="ora-fade mt-9 flex flex-wrap items-center gap-x-10 gap-y-6" style={{ "--ora-i": 8 }}>
+              <PrimaryButton onClick={onBegin} className="w-full sm:w-auto sm:min-w-[260px]">
                 {copy.primaryCta}
                 <ArrowDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
               </PrimaryButton>
+              {/* Frame 06's CTA: tracked caps, a fine champagne underline and arrow. */}
               <a
                 href={exploreHref}
-                className="group inline-flex min-h-[44px] items-center gap-2 text-[12px] font-medium uppercase tracking-[0.18em] text-ora-ink-text underline decoration-ora-cream/30 decoration-1 underline-offset-[7px] transition-colors hover:decoration-ora-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-cream"
+                className="group inline-flex min-h-[44px] items-center gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
               >
-                {copy.secondaryCta}
-                <ArrowUpRight
-                  className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
+                <span className="relative pb-2 text-[15px] uppercase tracking-[0.07em] text-ora-parchment">
+                  {copy.secondaryCta}
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-ora-champagne transition-transform duration-ora ease-ora group-hover:scale-x-[1.08]"
+                  />
+                </span>
+                <ChampagneArrow className="-mt-2 transition-transform duration-ora ease-ora group-hover:translate-x-1" />
               </a>
             </div>
 
-            <p className="ora-fade mt-6 text-[12.5px] text-ora-ink-muted" style={{ "--ora-i": 9 }}>
+            <p
+              className="ora-fade mt-7 text-[10.5px] uppercase tracking-[0.12em] text-ora-champagne sm:text-[11px] sm:tracking-ora-wide"
+              style={{ "--ora-i": 9 }}
+            >
               {copy.promise}
             </p>
           </div>
-
-          {/* Title card: the approved ORA artwork, shown unmodified on charcoal. */}
-          <div className="ora-fade relative hidden aspect-[4/5] max-h-[620px] w-full lg:block" style={{ "--ora-i": 4 }}>
-            <div className="absolute inset-0 border border-ora-cream/15 bg-ora-charcoal/60 backdrop-blur-[2px]" />
-            <FrameMarks />
-            <div className="relative flex h-full flex-col justify-between p-8">
-              <div className="flex items-center justify-between text-[10px] uppercase tracking-eyebrow text-ora-ink-muted">
-                <span>ORA / 001</span>
-                <span>Ideation to creation</span>
-              </div>
-              <div className="flex flex-1 items-center justify-center">
-                <Image
-                  src={ORA_LOGO_URL}
-                  alt="ORA Collective Studios"
-                  fittingType="fit"
-                  className="h-36 w-auto xl:h-44"
-                />
-              </div>
-              <div className="border-t border-ora-cream/20 pt-5">
-                <p className="font-ora-display text-[26px] leading-[1.1] text-ora-ink-text">{copy.signature}</p>
-                <p className="mt-3 text-[10px] uppercase tracking-eyebrow text-ora-ink-muted">
-                  Design · Source · Produce · Deliver
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
-        {/* Contents strip: the three chapters ahead. */}
-        <div className="border-t border-ora-cream/15">
-          <ol className="mx-auto grid max-w-ora grid-cols-3 px-ora-gutter">
+        {/* Frame 06's lower bar — here, the three chapters ahead, split by champagne rules. */}
+        <div className="relative border-t border-ora-cream/10 bg-ora-base/40 backdrop-blur-[2px] lg:border-0 lg:bg-transparent lg:backdrop-blur-none">
+          <ol className="mx-auto grid max-w-ora grid-cols-3 px-ora-gutter py-5 lg:py-7">
             {chapters.map((chapter, i) => (
               <li
                 key={chapter.key}
-                className="ora-fade border-ora-cream/15 py-5 pr-3 sm:py-6 [&:not(:first-child)]:border-l [&:not(:first-child)]:pl-4 sm:[&:not(:first-child)]:pl-6"
+                className="ora-fade relative flex items-center justify-center px-2 text-center"
                 style={{ "--ora-i": 10 + i }}
               >
-                <span className="font-ora-display text-[20px] italic text-ora-ink-muted sm:text-[22px]">
-                  {chapter.numeral}
+                {i > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 h-8 w-[2px] -translate-y-1/2 bg-ora-champagne lg:h-10"
+                  />
+                ) : null}
+                <span className="flex flex-col items-center gap-1 sm:flex-row sm:gap-3">
+                  <span className="font-ora-display text-[18px] italic text-ora-champagne sm:text-[22px]">
+                    {chapter.numeral}
+                  </span>
+                  <span className="text-[10.5px] uppercase tracking-[0.14em] text-ora-parchment sm:text-[clamp(11px,1.25vw,18px)] sm:tracking-[0.16em]">
+                    {chapter.title}
+                  </span>
                 </span>
-                <p className="mt-1 text-[12.5px] font-medium text-ora-ink-text sm:text-[13.5px]">{chapter.title}</p>
-                <p className="mt-0.5 hidden text-[12px] text-ora-ink-muted sm:block">{chapter.summary}</p>
               </li>
             ))}
           </ol>
         </div>
       </div>
     </section>
-  );
-}
-
-export function LandingHeader({ exploreHref, exploreLabel, account }) {
-  const link =
-    "inline-flex min-h-[44px] items-center text-[11px] font-medium uppercase tracking-[0.2em] text-ora-ink-muted transition-colors hover:text-ora-ink-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-cream";
-  return (
-    <header className="relative z-10">
-      <div className="mx-auto flex h-[84px] max-w-ora items-center justify-between gap-6 px-ora-gutter">
-        <a href="/" aria-label="ORA Collective Studios — home" className="flex items-center gap-3">
-          <Image src={ORA_LOGO_URL} alt="" fittingType="fit" className="h-7 w-auto sm:h-8" />
-          <span className="hidden text-[8.5px] font-medium uppercase leading-[1.5] tracking-eyebrow text-ora-ink-muted sm:block">
-            Collective
-            <br />
-            Studios
-          </span>
-        </a>
-        <nav aria-label="Primary" className="flex items-center gap-6">
-          <a href={exploreHref} className={`${link} hidden sm:inline-flex`}>
-            {exploreLabel}
-          </a>
-          {account}
-        </nav>
-      </div>
-    </header>
   );
 }

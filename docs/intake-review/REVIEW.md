@@ -1,119 +1,95 @@
-# Intake landing (`/`) — first review
+# Intake landing (`/`) — readiness report, round 2
 
-Branch: `claude/ora-intake-landing-246xxa` · Not deployed · Not merged into `main`.
+PR #1 · branch `claude/new-chat-129r5a` · **Not merged, not deployed.** Both wait for your approval.
 
-Previews: [`previews/`](previews/) (desktop 1440×900 and iPhone 13, rendered at 2×). Machine-readable test results: [`previews/e2e-results.json`](previews/e2e-results.json).
+Previews: [`previews/`](previews/) — desktop 1440 × 900 and iPhone 13, rendered at 2×. Start with
+[`compare-frame06-vs-hero.jpg`](previews/compare-frame06-vs-hero.jpg) (Figma above, build below).
+Test results: [`previews/e2e-results.json`](previews/e2e-results.json).
 
-## 1. Assessment before building
+## 1. Readiness at a glance
 
-| Source | What I found | How it shaped the build |
+| Area | Status |
+| --- | --- |
+| Visual design aligned to Frame 06 | ✅ Done — awaiting your review |
+| Three-chapter intake, validation, uploads, submission | ✅ Unchanged and passing (62/62 browser checks, 20/20 unit tests) |
+| Accessibility (axe, WCAG 2.1 AA) | ✅ 0 violations, desktop and mobile |
+| Phone-only leads saved | ⚠️ Code ready; needs `base44 deploy` of the `Project` schema |
+| Real Base44 test (emails, uploads, studio workspace) | ⛔ Not possible from this environment — no Base44 credentials |
+| `/studio` route conflict | ❓ Needs your decision (see §5) |
+
+## 2. Figma sources and how each was used
+
+File: *ORA Collective Studios — Visual Master V1 · Homepage & Fast Intake*. Read through the Figma API; nothing in the file was changed.
+
+| Frame | Role | Used for |
 | --- | --- | --- |
-| GitHub repo | Base44 app on TanStack Start. `/` held a single-page **order form**, `/begin` a 4-step **guided intake**, and a signed-in **studio workspace** at `/studio`. Brand: cream `#F2EBDD`, charcoal `#252525`, Instrument Serif + Plus Jakarta Sans, square corners, the cream ORA logo PNG. | Kept every route working. The order form moved from `/` to `/order`, unchanged. The landing reuses the approved logo file as-is, plus the approved lines "Every creation begins with an idea.", "Tell us what you envision. We'll guide you through the rest." and "The vision is yours. The process is ours." |
-| Base44 | Entities (`Project`, `ProjectFile`, `ProjectLineItem`, `ProjectActivity`, `StudioTask`, `AutomationLog`, `StudioSetting`), email templates (`InquiryConfirmation`, `StudioInquiryAlert`), private uploads via `UploadPrivateFile`, signed URLs, and studio settings (response hours, intake open/closed). | Reused all of these. No new entities, integrations or templates. |
-| Figma | The Figma connector is signed in, but no file link exists in the repo or the conversation, and the connector can't list files. | **Not inspected.** The visuals follow the brand system already in the repo. All visual values sit in one token file, so aligning with Figma is a token edit (see §3). **Please share the ORA Figma file link.** |
+| **06 · ORA HOLIDAY HERO / CINEMATIC BACKGROUND POLISH V3** (46:2) | Primary visual authority | The hero composition, palette, type, logo lock-up, nav, CTA and lower bar. All design tokens. |
+| 03 · QUICK INTAKE / Desktop 1100 (3:48) | Layout context only | Two-panel structure, "01 / 03" step count with champagne progress, espresso fields, champagne CTA, tracked labels. |
+| 04 · QUICK INTAKE / Mobile 390 (3:70) | Layout context only | Single column, full-width CTA, "Designed for a 60–90 second intake" note. |
+| 01, 02, 05 | Historical | Not used. |
 
-## 2. What's implemented
+Frames 03 and 04's *contact-first* form structure was **not** reproduced; the three-chapter intake replaces it.
 
-**Opening.** A cinematic hero on a near-black "ink" surface with a slow projector light and film grain, both CSS-only. The hook animates word by word without needing JavaScript. A framed "title card" shows the ORA artwork. There are two actions: **Begin your project** (scrolls to the intake and focuses Chapter I) and **Explore our studio**. A contents strip lists the three chapters.
+## 3. What changed in this round (presentation only)
 
-**Three chapters** on a cream "paper" surface. Desktop has a sticky chapter rail; mobile has a segmented progress bar and a sticky action bar.
+**Hero — Frame 06, preserved.**
+- **Layers from Figma, at Frame 06's exact positions:** the atelier set (74:7) and **Rick's original photograph** (46:30). The photo is lossless, at its original 1024 × 1536 pixels, with the designer's edge matte (46:29) as its alpha mask. On top of it:
+  - Frame 06's reversible exposure and colour adjustments, as CSS filters;
+  - the key, negative-fill and floor-bounce light (46:31–33);
+  - the contact shadows (46:25–27);
+  - the 7% soft-light "Light-Bearers" mark (46:23).
+- **Logo lock-up:** the official ORA logo, the hairline divider, and "Collective Studios" exported from Figma as SVG.
+- **Type:** Cormorant Garamond italic for the staggered headline (Frame 06's lead line then a larger key line) and Inter for the tracked caps.
+- **Champagne details:** the underline CTA with Figma's own arrow, and the lower bar split by champagne rules, which here lists the three chapters ahead.
+- **Credit:** "Featuring Renrick Palmer".
+- **Differences from Frame 06:**
+  - The intake's own copy and actions: "Every creation begins with an idea.", *Begin your project*, *Explore our studio*.
+  - The holiday elements (lights, elf, greeting and scripture) are left out of the intake page.
+- **Not reproduced:** the five "BACKGROUND FINISH" light passes (46:172–176). They sit beneath the opaque atelier photograph in Figma, so they are not visible in the approved render.
+- **Mobile:** the set is reframed around Rick (a CSS focal-point crop of the same 1440 × 907 composition), with the headline set over a fade to espresso.
 
-1. **Your Vision**: project type (6 tiles), garments (multi-select; "Not sure yet" is exclusive), approximate quantity (minimums start at 20, as the studio already enforces), development stage.
-2. **Your Preferences**: involvement level (the studio's 3 existing options), optional artwork/mockup uploads (up to 6 files, 15 MB each, stored privately), optional details.
-3. **Let's Connect**: name, plus one **email or phone** field that detects which was entered. A review panel with Edit links precedes submission.
+**Intake — its own presentation, same house.**
+- **Desktop:** Frame 03's two panels.
+  - *Left brand panel:* the kicker "Your idea. Our process.", the chapter list (italic numerals, champagne active rule, completed chapters revisitable), a window onto the atelier from Frame 06, and "Ideation to creation".
+  - *Right panel:* "01 / 03" with champagne progress, a Cormorant chapter title, numbered questions, espresso option tiles that turn champagne when chosen, and tracked champagne field labels.
+- **Phones:** Frame 04's single column, with a sticky full-width champagne Continue button and the 60–90 second note.
+- **Confirmation, studio section and footer** restyled to match. The studio section uses the atelier photograph as a dimmed backdrop.
 
-There is **no budget question** anywhere, and no pricing, supplier matching or tracking.
+**Behaviour: unchanged.** No edits to `useIntake.js`, `schema.js`, the server functions or the tests. `IntakeExperience.jsx` only gained class names and props for the new panels.
 
-**Speed.** The minimum path is about 10 interactions: 4 taps, Continue, 1 tap, Continue, name, contact, Send. That fits the 60–90 second target. The server records `intake_seconds` on each project, so the real completion time can be measured once it's live.
+## 4. Design stays separate from function
 
-**Validation** runs on both sides from a single shared schema (`src/features/intake/schema.js`):
-- **In the browser:** errors appear per chapter, focus moves to the first problem, and errors clear as the visitor answers.
-- **On the server:** zod enums for every choice, length limits, the email/phone rule and a file-count limit. Unknown fields such as a budget are dropped.
-
-**Backend submission** goes through the `submitLandingIntake` server function (`src/lib/intake-fns.js` → `src/lib/intake.server.js`). It creates:
-- the `Project`, with project code, owner, next action and a due date from the studio's response hours
-- line items per garment
-- `ProjectFile` records in the artwork review queue
-- a client-visible activity entry
-- a high-priority `StudioTask`
-
-Submissions are idempotent: a retry returns the original project.
-
-**Secure uploads:**
-- Files go to Base44 **private** storage and are never public URLs.
-- An allowlist is enforced in the browser *and* on the server: PNG, JPG, WEBP, PDF, AI, EPS, PSD. **SVG is excluded** because it can carry script.
-- The server reads each stored file's first bytes through a 2-minute signed URL. It refuses files whose bytes don't match their type, files over 15 MB, and file references already attached to another project.
-
-**Lead notifications:**
-- The `StudioInquiryAlert` email goes to the studio for every lead, email or phone.
-- The `InquiryConfirmation` email goes to the client when they gave an email.
-- Every send is written to `AutomationLog`, and a failure is surfaced on the confirmation screen.
-
-**Confirmation** shows a thank-you, the project reference and "what happens next" (with the studio's real response hours). It offers "Create an account to follow along" (email leads only) and "Explore our studio".
-
-**Resilience:**
-- The draft saves to the device and restores after a reload.
-- A failed submission keeps every answer.
-- The "intake paused" studio setting is respected.
-- Bots are filtered by a honeypot field and a minimum completion time of 6 seconds.
-
-**Accessibility:**
-- Native radio/checkbox inputs inside `fieldset`/`legend`, so arrow keys and screen readers work.
-- Visible focus rings, a skip link, at least 44px touch targets, `prefers-reduced-motion` honoured, and focus management on chapter change and on confirmation.
-- The axe WCAG 2.1 AA scan passes with zero violations on desktop and mobile.
-
-## 3. Design is separate from functionality
-
-| Layer | Files | Change it to… |
+| Layer | Files | Edit here to… |
 | --- | --- | --- |
-| **Tokens** | `src/design/tokens.css` → `ora-*` Tailwind utilities (`tailwind.config.js`) | Restyle colour, type, spacing and motion. Maps 1:1 to Figma variables. |
-| **Presentational components** | `src/components/landing/*` (props only; no data or business rules) | Re-lay out or redesign any screen. |
-| **Content** | `src/features/intake/content.js` | Edit copy and options. Labels are free to change; `value`s are stored data. |
-| **Logic** | `src/features/intake/useIntake.js`, `schema.js`, `IntakeExperience.jsx` (wiring) | Usually untouched by a redesign. |
-| **Server** | `src/lib/intake-fns.js` (RPC), `src/lib/intake.server.js`, `src/lib/studio-core.server.js` | Untouched by a redesign. |
+| Tokens | `src/design/tokens.css` (each value noted with its Figma hex and node) → `ora-*` Tailwind utilities | Change colour, type, size, tracking, radii, motion. |
+| Figma assets | `src/assets/ora/` (atelier, Rick, edge matte, logo, wordmark, Light-Bearers mark) | Swap artwork. |
+| Presentational components | `src/components/landing/*` (props only) | Re-lay out a screen. |
+| Copy | `src/features/intake/content.js` | Change words and options (option `value`s are stored data). |
+| Logic / server | `useIntake.js`, `schema.js`, `intake-fns.js`, `intake.server.js` | Untouched by visual work. |
 
-## 4. Test results
+## 5. Backend and deployment blockers
+
+1. **Phone-only leads** — `Project.client_email` is no longer required in `base44/entities/Project.jsonc`, but Base44 only applies that on deploy. Until `base44 deploy` runs, a lead that gives only a phone number fails to save. The same change also unblocks phone-only orders on `/order`, which already accepts them. I checked the studio code: for a phone-only project, client emails are skipped with a logged reason, and the project can't be claimed by a signed-in account (ownership is matched by email). Nothing breaks.
+2. **Real Base44 test** — this environment has no Base44 CLI login or app credentials, so the live backend has never been called. The browser test stubs the upload and submission calls and asserts the exact payload. On a Base44 preview, after deploying:
+   - submit one email lead and one phone lead, and confirm both studio alerts plus the client confirmation arrive and the projects appear in the studio workspace;
+   - upload a real file as a signed-out visitor, and confirm `UploadPrivateFile` allows it and nothing is logged as `intake_file_check`;
+   - set the studio notification email in Studio settings if it isn't set.
+3. **Secure artwork uploads** — implemented and covered by tests: an allowlist in the browser and on the server (no SVG), private storage, a server check of each file's leading bytes and size, and refusal of a file reference already attached to another project. Only the live check in item 2 remains.
+4. **`/studio` route conflict** — `/studio` is the signed-in studio workspace, so "Explore our studio" points to the studio section on this page (`#studio`). **Recommendation:** when the public studio homepage is approved, move the workspace to `/workspace`, keeping a redirect from `/studio/*` for staff bookmarks. The links in studio alert emails need updating at the same time. The other way round (public page at a new path) needs no migration. Your call — nothing is changed until you choose.
+
+## 6. Test results (this round)
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Unit: rules + server handler (against an in-memory Base44 stand-in) | `npm test` | **20/20 pass** |
-| End-to-end browser: desktop + mobile, full flow, validation, keyboard, uploads, draft restore, error and success, axe | `npm run test:e2e` (with `npm run dev` running) | **62/62 pass** |
+| Browser end-to-end, desktop + mobile, incl. axe WCAG 2.1 AA | `npm run test:e2e` (with `npm run dev` running) | **62/62 pass** |
+| Unit: rules + server handler | `npm test` | **20/20 pass** |
 | Lint | `npm run lint` | Clean |
-| Production build | `npm run build` | Succeeds. None of the new intake server code (file-signature checks, service-role writes) appears in the browser bundle. |
-| Existing routes | `/order`, `/begin` | Render with no page errors |
+| Production build | `npm run build` | Succeeds; no intake server code in `dist/client` |
 
-The server unit tests cover:
-- email and phone leads, including which emails are sent
-- honeypot and too-fast bots
-- intake closed (423)
-- duplicate retry
-- a file whose bytes don't match its type
-- a file reference claimed twice
-- storage unreachable (the file is attached and the gap logged)
-- email provider failure
-- no studio email configured
+## 7. Notes and open items
 
-## 5. Not yet verified — needs the live Base44 app
-
-This container has no Base44 credentials, so the real backend was not called. In the browser tests, the private upload and the server-function call were intercepted: the request payload was asserted and the responses were simulated. Before launch, on a Base44 preview:
-
-1. **Deploy the entity change**: `client_email` is no longer *required* on `Project`, so phone-only leads can be saved (`base44 deploy`).
-2. Submit one email lead and one phone lead. Confirm both emails arrive and the project appears in the studio workspace.
-3. Upload a real file as an anonymous visitor. Confirm `UploadPrivateFile` allows anonymous callers (the existing intake already relies on this) and that the server byte check reports `verified` (nothing logged as `intake_file_check`).
-4. Set the studio notification address in Studio settings if it isn't already set.
-
-## 6. Still missing / decisions for you
-
-- **Figma file link**, so I can compare against the approved frames and sync tokens.
-- **`/studio` route conflict.** `/studio` is currently the signed-in studio workspace. "Explore our studio" therefore points at a short studio section on the landing page (`EXPLORE_STUDIO_HREF` in `content.js`, a one-line change). When the public studio homepage is built, the workspace will need a new path (for example `/workspace`) or the homepage a different one. That's your call.
-- **Phone leads** get the studio alert but no automatic SMS; Base44 has no SMS integration in use here.
-- **Rate limiting** beyond the honeypot and timing check, such as per-IP throttling. Recommended before paid traffic.
-- **Social share image** (`og:image`): needs approved artwork.
-- **Not built, as instructed:** the full `/studio` homepage, AI pricing, supplier matching, customer tracking.
-
-## 7. Other changes in this branch
-
-- `/` → the new landing; the previous order form → `/order`, unchanged, and linked from the landing footer.
-- Shared server helpers moved verbatim from `server-fns.js` to `studio-core.server.js`, so the build keeps them out of the browser. Behaviour is unchanged and the build verifies it.
-- `eslint.config.js` now lints `.mjs`/`.cjs` test files; `package.json` gains `test` and `test:e2e` scripts. No new dependencies.
-- Network for this cloud session: a personal environment `ora-client-studio` allowing `base44.app` and `media.base44.com`, so previews load the real ORA logo.
+- **Weight:** Rick's photograph is served lossless (623 KB) so his pixels are exactly the approved original, and the route preloads it. A visually identical lossy version would be about 145 KB — say if you'd prefer it.
+- **Fonts:** Cormorant Garamond and Inter load from Google Fonts on `/` only.
+- **Nav:** Frame 06's *Services* and *About us* pages don't exist yet, so the hero nav reads *Explore our studio · Sign in / My projects · Start a project*.
+- **Still open:** per-visitor rate limiting before paid traffic; an `og:image` from approved artwork; an SMS path for phone leads (the studio is alerted by email today).
+- **Environment:** this cloud environment now allows `s3-alpha-sig.figma.com` (Figma's original-image host) and holds a read-only Figma token for `api.figma.com`.
