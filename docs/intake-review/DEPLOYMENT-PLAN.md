@@ -182,7 +182,17 @@ Contacts were reserved test values (`example.com`, a 555 number).
 | Admin edit | Update rule unchanged. The settings page saves through the server's service role (`studioUpdateSettings`). No test write was made, to keep production records unchanged. **Saving once from `/studio/settings` while signed in is the remaining manual check.** |
 | Published homepage and guided intake (`fe1aa34`), desktop and iPhone | `/` and `/begin` return 200 with no page errors. The page's settings read now returns `[]`, so intake stays open (defaults). Choosing a purpose and pressing Continue reaches step 02 of 04. Nothing was submitted. |
 | Production records | All 15 tables identical: before and after the change, and since before the branch import. |
-| After GitHub/Base44 sync | See §9 |
+| After GitHub/Base44 sync | Still admin-only, and anonymous reads still denied, through 16:49 UTC. That includes after two commits were pushed to the imported branch. **Base44 has not pulled those commits yet:** it pulls automatically only while the editor is open. So a real pull has not yet been observed. See *Durability* below. |
+
+### Durability
+- **Main.** `main` still holds the old `StudioSetting.jsonc` (`read: {}`), and the app's code comes from it.
+  - Base44's docs say a pull "applies only what is new since the last pull, and does nothing when the app is already up to date". So only a new commit to `main` that touches the entity files rebuilds the model. An entity edit made in the editor on main would too.
+  - Merging PR #1 brings the same admin-only rule, so the merge keeps the fix.
+- **Branches.** A branch pull cannot change `rls` (branches can only add).
+- **Checks to repeat:**
+  1. Read `rls.read` and make an anonymous request once someone has opened the editor (which triggers a pull).
+  2. Do the same right after the merge.
+  3. If the rule ever reads `{}`, re-apply this section's `PUT` at once.
 
 ## 9. Remaining schema changes, for the next testing milestone (not applied)
 
