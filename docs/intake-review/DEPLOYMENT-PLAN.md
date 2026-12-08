@@ -303,3 +303,57 @@ The same means let anonymous callers reach Base44's built-in integrations, possi
   1. Connect and verify a custom domain, the lasting fix. It also unblocks client confirmations; see the `SendEmail` caution in §10.
   2. Register the studio address as an app user, which unblocks studio alerts only.
 - **Then:** repeat this test and confirm the alert arrives in the inbox.
+
+## 13. Final launch blockers: investigation and fixes (2026-12-08)
+
+**Preconditions not met yet.** At the time of this check:
+- The app had no secrets: `GET secrets` returned `{}` on main and on the branch.
+- The branch sandbox still served the old limiter, read with `sandbox-bridge/read_file`. It still has `HASH_PEPPER`, no `X-ORA-Throttle`, and no `HASH_SECRET_NAME`.
+
+The six-submission run therefore waits for both steps in §11.
+
+### Client IP on Base44
+- **Production workers.** Base44's own worker runtime source (`functions-compiler/src/worker-entry.ts`) says: "Real client IP is in the `cf-connecting-ip` header."
+- **Proxy chain.** Both the published site and the preview answer through Cloudflare → `uvicorn` → Caddy (`via: 1.1 Caddy`, `x-render-origin-server: uvicorn`).
+- **What is unproven.** That `cf-connecting-ip` reaches the server function unchanged and cannot be forged has not been shown live.
+- **Why the preview recorded nothing.** The preview is a dev server behind that proxy chain. The likely reason is that no `cf-connecting-ip` arrives there.
+- **How it will be proven.** A request sent with `X-ORA-Diagnose: ip` now gets `X-ORA-Seen-Address`. That header lists the forwarding headers the server received for that same request: the caller's own address and the proxies in front of the app, nothing else. It shows directly whether:
+  - the header is present;
+  - it holds the visitor's address or a proxy's;
+  - a forged `CF-Connecting-IP` from the client gets through.
+
+### Limiter: no longer dependent on the IP alone
+Each public submission is now counted in three buckets, and all must have room:
+
+| Bucket | Key | Limit | Stops |
+| --- | --- | --- | --- |
+| ip | HMAC of `cf-connecting-ip` | 5 / 15 min, 20 / day | one visitor repeating |
+| contact | HMAC of the reply-to email or phone | 3 / 15 min, 6 / day | flooding one person's inbox from many addresses |
+| global | `"global"` | 50 / hour | a distributed flood, or a host that passes no IP |
+
+How it behaves:
+- A refused attempt removes its records from every bucket.
+- The limiter still fails open on a Base44 error or after 2.5 s.
+- The studio contact dialog (`sendStudioMessage`) was unguarded and is now guarded.
+- `X-ORA-Throttle` now ends with `buckets=ip,contact,global` or `limited-by=<bucket>`. It still never carries an address, a contact or a key.
+
+### Email safety
+- **Direct sending is blocked.** Anonymous calls to `Core/SendEmail`, `InvokeLLM`, `GenerateImage` and `ExtractDataFromUploadedFile` are refused by Base44: "blocked from direct app-runtime calls". This was checked with empty requests; nothing was sent.
+- **Uploads.** `UploadFile` and `UploadPrivateFile` are open; the intake form needs that.
+- **File links.** `CreateFileSignedUrl` is refused for an unknown path. Every entity is admin-only for read and write. Anonymous `User` reads return 401.
+- **Private files.** Other people's private files are reachable only with their unguessable storage path, which is never returned to anyone but its uploader and admins.
+- **Fixed: forged link host.** Links in emails were built from `X-Forwarded-Host`, which the visitor controls. Links now use only:
+  - the published host;
+  - oracollectivestudios.com;
+  - this app's branch previews.
+
+  Any other host falls back to the published address.
+- **Fixed: links and markup in visitor text.** The visitor-written first name and project title in customer confirmations now have links and markup removed. A name made only of a link becomes "friend": "We have your idea, friend."
+
+### Checks
+- 56 of 56 unit tests pass. That includes new tests for the contact and global buckets, the global ceiling, concurrent submissions to one contact, link hosts, and email text.
+- 65 of 65 browser checks pass, including axe.
+- Lint and build are clean, and none of this code is in the browser bundle.
+
+### PR #1
+Open, `mergeable: true`, `mergeable_state: clean`. It is 16 commits ahead of `main` (`fe1aa34`) and 0 behind.

@@ -14,7 +14,7 @@ export const submitLandingIntake = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try {
       const sr = context.getBase44().asServiceRole;
-      await guardSubmission(sr, "landing");
+      await guardSubmission(sr, "landing", { contact: data.contact });
       return await processLandingIntake(sr, data, {
         origin: resolveOrigin(data.origin),
       });

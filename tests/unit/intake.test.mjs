@@ -439,9 +439,16 @@ describe("security: anonymous visitors cannot get studio or owner email addresse
 /* ---------------- public submission rate limiting ---------------- */
 
 describe("submission rate limiting (per visitor IP, server side)", async () => {
-  const { checkSubmissionLimit, clientAddress, hashAddress, SUBMISSION_LIMITS, LIMIT_TIMEOUT_MS } = await import(
-    "../../src/lib/rate-limit.server.js"
-  );
+  const {
+    checkSubmissionLimit,
+    clientAddress,
+    hashAddress,
+    normalizeContact,
+    SUBMISSION_LIMITS,
+    CONTACT_LIMITS,
+    GLOBAL_LIMITS,
+    LIMIT_TIMEOUT_MS,
+  } = await import("../../src/lib/rate-limit.server.js");
   const MIN = 60 * 1000;
   // In-memory SubmissionThrottle. Every call yields once, like a network round trip, so concurrent
   // checks interleave the way they would against Base44. Base44 stamps created_date on insert.
@@ -585,13 +592,76 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     assert.deepEqual(await quiet(() => checkSubmissionLimit(missing, { ip: "203.0.113.7", form: "landing" })), { allowed: true, reason: "error" });
   });
 
+  test("contact and global limits: 3 per 15 minutes / 6 per day per contact, 50 an hour overall", () => {
+    assert.deepEqual(CONTACT_LIMITS, [
+      { windowMs: 15 * MIN, max: 3 },
+      { windowMs: 24 * 60 * MIN, max: 6 },
+    ]);
+    assert.deepEqual(GLOBAL_LIMITS, [{ windowMs: 60 * MIN, max: 50 }]);
+    assert.equal(normalizeContact("  Client@Example.COM "), "client@example.com");
+    assert.equal(normalizeContact("+1 (704) 555-0199"), "17045550199");
+    assert.equal(normalizeContact("12"), "");
+  });
+
+  const guarded = { contactLimits: CONTACT_LIMITS, globalLimits: GLOBAL_LIMITS };
+
+  test("one inbox cannot be flooded from many addresses", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 3; i++) {
+      const ok = await checkSubmissionLimit(sr, { ...guarded, ip: `203.0.113.${i + 1}`, contact: "victim@example.com", form: "inquiry", now: t0 + i });
+      assert.equal(ok.allowed, true);
+      assert.deepEqual(ok.counted, ["ip", "contact", "global"]);
+    }
+    const fourth = await checkSubmissionLimit(sr, { ...guarded, ip: "203.0.113.50", contact: "victim@example.com", form: "inquiry", now: t0 + 3 });
+    assert.equal(fourth.allowed, false);
+    assert.deepEqual(fourth.limitedBy, ["contact"]);
+    assert.equal(sr.rows.length, 9, "the refused attempt left no record in any bucket");
+    const other = await checkSubmissionLimit(sr, { ...guarded, ip: "203.0.113.50", contact: "someone@example.com", form: "inquiry", now: t0 + 4 });
+    assert.equal(other.allowed, true, "the refused visitor's address was not charged");
+  });
+
+  test("without a visitor address the contact and global limits still apply", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    const first = await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 }));
+    assert.deepEqual([first.allowed, first.reason, first.counted], [true, "no_ip", ["contact", "global"]]);
+    for (let i = 1; i < 3; i++) await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 + i }));
+    const limited = await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 + 3 }));
+    assert.equal(limited.allowed, false);
+  });
+
+  test("a distributed flood stops at the global ceiling, and stored keys hold no raw value", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    const results = [];
+    for (let i = 0; i < 55; i++) {
+      results.push(await checkSubmissionLimit(sr, { ...guarded, secret: "s", ip: `198.51.100.${i}`, contact: `p${i}@example.com`, form: "landing", now: t0 + i * 1000 }));
+    }
+    assert.equal(results.filter((r) => r.allowed).length, 50);
+    assert.deepEqual(results[50].limitedBy, ["global"]);
+    const keys = sr.rows.map((r) => r.key);
+    assert.ok(keys.every((k) => k === "global" || /^[0-9a-f]{64}$/.test(k)));
+    assert.ok(!keys.some((k) => k.includes("198.51.100") || k.includes("@")));
+  });
+
+  test("simultaneous submissions to one contact from different addresses cannot slip past", async () => {
+    const sr = store();
+    const now = Date.parse("2026-12-08T10:00:00Z");
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => checkSubmissionLimit(sr, { ...guarded, ip: `203.0.113.${i}`, contact: "x@example.com", form: "order", now })),
+    );
+    assert.equal(results.filter((r) => r.allowed).length, 3);
+  });
+
   test("every public submission handler is guarded", async () => {
     const { readFileSync } = await import("node:fs");
     const root = new URL("../../", import.meta.url).pathname;
-    assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing"\)/);
+    assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing", \{ contact: data\.contact \}\)/);
     const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
-    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry"\)[\s\S]*?export const/);
-    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order"\)[\s\S]*?export const/);
+    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry", \{ contact: data\.client_email \}\)[\s\S]*?export const/);
+    assert.match(fns, /sendStudioMessage[\s\S]*?guardSubmission\(sr, "message", \{ contact: data\.email \}\)[\s\S]*?StudioMessage\.create/);
+    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order", \{ contact: data\.client_email \|\| data\.client_phone \}\)[\s\S]*?export const/);
   });
 
   test("the guard reads the hash secret from Base44 secrets and reports its outcome without the address", async () => {
@@ -600,7 +670,41 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     const guard = readFileSync(root + "src/lib/submission-guard.server.js", "utf8");
     assert.match(guard, /import \{ secrets \} from "base44:runtime"/);
     assert.match(guard, /secrets\.get\(HASH_SECRET_NAME\)/);
-    assert.match(guard, /setResponseHeader\("X-ORA-Throttle", `\$\{outcome\}; \$\{secret \? "hmac" : "fallback-hash"\}`\)/);
-    assert.doesNotMatch(guard, /X-ORA-Throttle[^\n]*(ip|key)\b/);
+    assert.match(guard, /setResponseHeader\("X-ORA-Throttle", `\$\{outcome\}; \$\{secret \? "hmac" : "fallback-hash"\}; \$\{detail\}`\)/);
+    assert.match(guard, /contactLimits: CONTACT_LIMITS,\s*globalLimits: GLOBAL_LIMITS/);
+    // The header is built only from the outcome, the secret's presence and bucket names.
+    assert.doesNotMatch(guard, /X-ORA-Throttle[^\n]*\b(ip|key|contact|headers)\b/);
+    assert.match(guard, /get\?\.\("x-ora-diagnose"\) === "ip"\) setResponseHeader\("X-ORA-Seen-Address"/);
+  });
+});
+
+/* ---------------- outgoing email safety ---------------- */
+
+describe("outgoing emails", async () => {
+  const { trustedOrigin, resolveOrigin, PUBLISHED_ORIGIN, emailFirstName, emailProjectTitle } = await import(
+    "../../src/lib/studio-core.server.js"
+  );
+
+  test("links use only the studio's own hosts", () => {
+    assert.equal(trustedOrigin("https://uppish-ora-studio-flow.base44.app/x"), "https://uppish-ora-studio-flow.base44.app");
+    assert.equal(trustedOrigin("http://www.oracollectivestudios.com"), "https://www.oracollectivestudios.com");
+    assert.equal(
+      trustedOrigin("https://preview-sandbox--6b10371899fcac0713172fd2--b-993e8e8.base44.app"),
+      "https://preview-sandbox--6b10371899fcac0713172fd2--b-993e8e8.base44.app",
+    );
+    assert.equal(trustedOrigin("https://evil.example"), null);
+    assert.equal(trustedOrigin("https://someone-else.base44.app"), null);
+    assert.equal(trustedOrigin("https://oracollectivestudios.com.evil.example"), null);
+    assert.equal(resolveOrigin("https://evil.example"), PUBLISHED_ORIGIN, "a forged origin falls back to the published site");
+  });
+
+  test("visitor-written text in customer emails carries no links or markup", () => {
+    assert.equal(emailFirstName("Ada Lovelace"), "Ada");
+    assert.equal(emailFirstName("evil.example/claim Smith"), "friend");
+    assert.equal(emailFirstName("https://evil.example"), "friend");
+    assert.equal(emailProjectTitle("Team kits — visit www.evil.example now <b>"), "Team kits — visit now");
+    assert.equal(emailProjectTitle("Acme Inc. — Team uniforms"), "Acme Inc. — Team uniforms");
+    assert.equal(emailProjectTitle(""), "your project");
+    assert.ok(emailProjectTitle("x".repeat(500)).length <= 120);
   });
 });

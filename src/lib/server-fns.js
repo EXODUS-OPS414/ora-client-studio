@@ -11,6 +11,8 @@ import {
   logAutomation,
   sendAndLog,
   nextProjectCode,
+  emailFirstName,
+  emailProjectTitle,
 } from "@/lib/studio-core.server";
 import { guardSubmission } from "@/lib/submission-guard.server";
 
@@ -91,7 +93,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
   .validator(inquirySchema)
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
-    await guardSubmission(sr, "inquiry");
+    await guardSubmission(sr, "inquiry", { contact: data.client_email });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -251,9 +253,9 @@ export const submitInquiry = createServerFn({ method: "POST" })
       to: email,
       template_name: "InquiryConfirmation",
       variables: {
-        first_name: data.client_name.split(" ")[0] || data.client_name,
+        first_name: emailFirstName(data.client_name),
         project_code: projectCode,
-        project_title: title,
+        project_title: emailProjectTitle(title),
         purpose: PURPOSE_LABEL[data.purpose] ?? data.purpose,
         garments: categories.join(", ") || "To be confirmed with the studio",
         quantity: data.quantity_range || "To be confirmed",
@@ -335,6 +337,7 @@ export const sendStudioMessage = createServerFn({ method: "POST" })
       throw Object.assign(new Error("Message rejected"), { status: 400 });
     }
     const sr = context.getBase44().asServiceRole;
+    await guardSubmission(sr, "message", { contact: data.email });
     const settings = await loadSettings(sr);
 
     const record = await sr.entities.StudioMessage.create({
@@ -598,9 +601,9 @@ export const studioRetryNotification = createServerFn({ method: "POST" })
       to: (project.client_email || "").toLowerCase(),
       template_name: "InquiryConfirmation",
       variables: {
-        first_name: (project.client_name || "").split(" ")[0] || project.client_name,
+        first_name: emailFirstName(project.client_name),
         project_code: project.project_code,
-        project_title: project.title,
+        project_title: emailProjectTitle(project.title),
         purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
         garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
         quantity: project.quantity_range || "To be confirmed",
@@ -711,9 +714,9 @@ async function notifyOrder(sr, { project, settings, origin }) {
     to,
     template_name: "InquiryConfirmation",
     variables: {
-      first_name: (project.client_name || "").split(" ")[0] || project.client_name,
+      first_name: emailFirstName(project.client_name),
       project_code: project.project_code,
-      project_title: project.title,
+      project_title: emailProjectTitle(project.title),
       purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
       garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
       quantity: project.quantity_range || "To be confirmed",
@@ -830,7 +833,7 @@ export const submitOrder = createServerFn({ method: "POST" })
 
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
-    await guardSubmission(sr, "order");
+    await guardSubmission(sr, "order", { contact: data.client_email || data.client_phone });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {

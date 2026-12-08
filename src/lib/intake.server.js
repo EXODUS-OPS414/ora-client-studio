@@ -2,6 +2,8 @@
 // Called by the submitLandingIntake server function in intake-fns.js; tested in tests/unit/.
 import {
   addBusinessHours,
+  emailFirstName,
+  emailProjectTitle,
   loadSettings,
   logAutomation,
   nextProjectCode,
@@ -291,9 +293,9 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
       to: contact.value,
       template_name: "InquiryConfirmation",
       variables: {
-        first_name: name.split(" ")[0] || name,
+        first_name: emailFirstName(name),
         project_code: projectCode,
-        project_title: title,
+        project_title: emailProjectTitle(title),
         purpose: typeLabel,
         garments,
         quantity: data.quantity,

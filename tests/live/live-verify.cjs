@@ -142,7 +142,7 @@ async function submitLead(browser, { label, contact, files }) {
   const submitted = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/_serverFn/"), { timeout: 45000 }).catch(() => null);
   await page.getByRole("button", { name: /Send to the studio/i }).click();
   const throttle = (await submitted)?.headers()["x-ora-throttle"] || "missing";
-  check(`[${label}] rate limiter counted the submission with the secret-keyed hash`, throttle === "counted; hmac", `X-ORA-Throttle: ${throttle}`);
+  check(`[${label}] rate limiter counted the submission with the secret-keyed hash`, throttle.startsWith("counted; hmac; buckets=ip,contact,global"), `X-ORA-Throttle: ${throttle}`);
   const confirmed = page.getByText("Your vision is with the studio.");
   await confirmed.waitFor({ timeout: 30000 }).catch(() => {});
   const ok = await confirmed.isVisible();
