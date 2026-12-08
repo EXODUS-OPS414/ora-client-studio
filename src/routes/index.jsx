@@ -5,7 +5,7 @@ import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/L
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
 import { getSeasonalNote } from "@/lib/seasonal-fns";
-import { ABOUT_HREF, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
+import { ABOUT_HREF, CHAPTERS, EXPLORE_STUDIO_HREF, HERO, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   // The seasonal greeting is read on the server, so the hero paints with it already decided.
@@ -72,6 +72,7 @@ function LandingPage() {
         <LandingHero
           copy={HERO}
           seasonal={seasonal}
+          stages={CHAPTERS}
           exploreHref={EXPLORE_STUDIO_HREF}
           onBegin={begin}
           header={

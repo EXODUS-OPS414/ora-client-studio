@@ -168,11 +168,11 @@ export function SeasonalNote({ note, className = "" }) {
   return (
     <aside
       aria-label="Seasonal greeting"
-      className={`font-ora-note text-[15px] leading-[1.27] tracking-[0.097em] text-ora-parchment/80 sm:text-[16px] ${className}`}
+      className={`font-ora-note leading-[1.3] tracking-[0.09em] text-ora-parchment/80 ${className}`}
     >
-      {note.greeting ? <p className="uppercase">{note.greeting}</p> : null}
+      {note.greeting ? <p className="text-[16.5px] uppercase [text-wrap:balance] lg:text-[18px]">{note.greeting}</p> : null}
       {note.verse ? (
-        <p className={`[text-wrap:pretty] ${note.greeting ? "mt-[1.27em]" : ""}`}>
+        <p className={`text-[16px] [text-wrap:pretty] lg:text-[17.5px] lg:[text-wrap:balance] ${note.greeting ? "mt-[1.1em]" : ""}`}>
           {note.reference ? <span>{note.reference}: </span> : null}
           <q className="italic">{note.verse}</q>
         </p>
@@ -182,11 +182,50 @@ export function SeasonalNote({ note, className = "" }) {
 }
 
 /**
+ * Frame 06's lower bar (nodes 46:48–72), carrying the intake's three chapters: tracked caps,
+ * champagne italic numerals, 2px champagne rules between. A quiet footer to the hero, not navigation
+ * chrome: it tells the visitor what the intake holds before they begin.
+ */
+const firstWord = (title) => title.split(" ")[0];
+const restWords = (title) => title.split(" ").slice(1).join(" ");
+
+export function StageBar({ stages }) {
+  if (!stages?.length) return null;
+  return (
+    <div className="relative mt-auto border-t border-ora-cream/10 lg:border-0">
+      <ol aria-label="The three chapters of your project intake" className="grid grid-cols-3 py-5 lg:py-7">
+        {stages.map((stage, i) => (
+          <li
+            key={stage.key}
+            className="ora-fade relative flex justify-center px-2 text-center"
+            style={{ "--ora-i": 9 + i }}
+          >
+            {i > 0 ? (
+              <span aria-hidden="true" className="absolute left-0 top-1/2 h-12 w-[2px] -translate-y-1/2 bg-ora-champagne/90 lg:h-[39px]" />
+            ) : null}
+            <span className="flex flex-col items-center gap-1.5 lg:flex-row lg:gap-4">
+              <span className="font-ora-display text-[20px] italic leading-none text-ora-champagne lg:text-[24px]">
+                {stage.numeral}
+              </span>
+              <span className="text-[12px] uppercase leading-[1.4] tracking-[0.12em] text-ora-cream lg:text-[clamp(13px,1.25vw,18px)] lg:tracking-[0.17em]">
+                {/* Phones set every title on two lines, so the three stages sit level. */}
+                {firstWord(stage.title)} <br className="lg:hidden" />
+                {restWords(stage.title)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
  * The opening frame: Frame 06's set and Rick on the left; on the right, one headline, one line on
  * what ORA does, one action and a quiet secondary link. Props only — copy comes from content.js,
  * actions from the page.
  */
-export function LandingHero({ copy, seasonal, exploreHref, onBegin, header, ctaStyle = "editorial" }) {
+export function LandingHero({ copy, seasonal, stages, exploreHref, onBegin, header, ctaStyle = "editorial" }) {
   return (
     <section
       aria-labelledby="ora-hook"
@@ -205,8 +244,15 @@ export function LandingHero({ copy, seasonal, exploreHref, onBegin, header, ctaS
         {header}
 
         <div className="mx-auto grid w-full max-w-ora flex-1 px-ora-gutter lg:grid-cols-[minmax(0,52.7%)_minmax(0,1fr)]">
-          <div aria-hidden="true" className="h-[min(46svh,380px)] lg:h-auto" />
-          <div className="flex flex-col pb-14 lg:pb-[16svh]">
+          {/* Phones: room for Rick, with his credit at the bottom-left of the photograph. */}
+          <div className="relative h-[min(52svh,420px)] lg:h-auto">
+            {copy.credit ? (
+              <p className="absolute bottom-3 left-0 font-ora-display text-[17px] italic text-ora-cream/60 lg:hidden">
+                {copy.credit}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-col pb-12 lg:pb-[14svh]">
             {/* Frame 06 sets the headline block a little above centre; the greeting sits low. */}
             <div className="flex flex-1 flex-col justify-center lg:pb-[8svh]">
               <h1 id="ora-hook" className="flex flex-col font-ora-display font-normal italic text-ora-parchment">
@@ -249,9 +295,13 @@ export function LandingHero({ copy, seasonal, exploreHref, onBegin, header, ctaS
 
             <SeasonalNote
               note={seasonal}
-              className="ora-fade mt-14 max-w-[44ch] lg:absolute lg:bottom-[14.2%] lg:left-[50.07%] lg:right-[1.6%] lg:mt-0 lg:max-w-[760px]"
+              className="ora-fade mt-12 lg:absolute lg:bottom-[calc(96px+3.2%)] lg:left-[50.07%] lg:right-[1.6%] lg:mt-0 lg:max-w-[760px]"
             />
           </div>
+        </div>
+
+        <div className="mx-auto w-full max-w-ora px-ora-gutter lg:px-0">
+          <StageBar stages={stages} />
         </div>
       </div>
     </section>
