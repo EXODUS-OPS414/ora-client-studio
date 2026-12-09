@@ -29,7 +29,7 @@ export function addBusinessHours(hours) {
 // Links in outgoing emails use only these hosts. A visitor controls X-Forwarded-Host and the
 // origin a form sends, so any other host falls back to the published address; otherwise anyone
 // could make the studio's confirmation emails link to a site of their choosing.
-export const PUBLISHED_ORIGIN = "https://uppish-ora-studio-flow.base44.app";
+export const PUBLISHED_ORIGIN = "https://oracollectivestudios.com";
 const TRUSTED_HOSTS = [
   /^uppish-ora-studio-flow\.base44\.app$/,
   /^(?:[a-z0-9-]+\.)?oracollectivestudios\.com$/, // the domain, www or a studio subdomain
