@@ -1,0 +1,92 @@
+{
+  "name": "ProjectIssue",
+  "type": "object",
+  "description": "Problems reported after production or delivery.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "missing_items",
+        "wrong_items",
+        "quality",
+        "damage",
+        "delivery",
+        "billing",
+        "other"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "resolved"
+      ]
+    },
+    "reported_by_role": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "reported_by_email": {
+      "type": "string"
+    },
+    "resolution": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string"
+    },
+    "resolved_by": {
+      "type": "string"
+    },
+    "file_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created it"
+    }
+  },
+  "required": [
+    "project_id",
+    "category",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

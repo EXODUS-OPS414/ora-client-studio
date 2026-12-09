@@ -69,6 +69,13 @@
     "command_id": {
       "type": "string",
       "description": "Idempotency key of the command that created this record"
+    },
+    "removed_at": {
+      "type": "string",
+      "description": "Set when a client removes their note; replies are kept"
+    },
+    "removed_by": {
+      "type": "string"
     }
   },
   "required": [

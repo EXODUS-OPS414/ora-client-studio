@@ -1,0 +1,104 @@
+{
+  "name": "ProjectFulfillment",
+  "type": "object",
+  "description": "Shipment or local pickup of a finished order.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "shipping",
+        "pickup"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "packed",
+        "shipped",
+        "ready_for_pickup",
+        "delivered"
+      ]
+    },
+    "carrier": {
+      "type": "string"
+    },
+    "tracking_number": {
+      "type": "string"
+    },
+    "tracking_url": {
+      "type": "string"
+    },
+    "shipped_at": {
+      "type": "string"
+    },
+    "pickup_start": {
+      "type": "string"
+    },
+    "pickup_end": {
+      "type": "string"
+    },
+    "pickup_location": {
+      "type": "string"
+    },
+    "pickup_confirmed_at": {
+      "type": "string"
+    },
+    "delivered_at": {
+      "type": "string"
+    },
+    "confirmed_by": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "confirmation_note": {
+      "type": "string"
+    },
+    "packed_at": {
+      "type": "string"
+    },
+    "packages": {
+      "type": "number"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created it"
+    }
+  },
+  "required": [
+    "project_id",
+    "method",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

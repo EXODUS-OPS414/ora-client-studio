@@ -47,6 +47,18 @@
           },
           "amount": {
             "type": "number"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "fixed"
+            ],
+            "description": "unit: quantity \u00d7 unit price; fixed: the line total is set and the unit price is derived"
+          },
+          "line_total": {
+            "type": "number",
+            "description": "Set for fixed-total lines"
           }
         }
       }
@@ -120,6 +132,56 @@
       "type": "string"
     },
     "approval_id": {
+      "type": "string"
+    },
+    "payment_terms": {
+      "type": "string",
+      "enum": [
+        "deposit",
+        "full_upfront",
+        "net15",
+        "net30"
+      ]
+    },
+    "deposit_mode": {
+      "type": "string",
+      "enum": [
+        "percent",
+        "amount"
+      ]
+    },
+    "terms_reason": {
+      "type": "string"
+    },
+    "terms_approved": {
+      "type": "boolean",
+      "description": "Net terms explicitly approved by a studio administrator when sent"
+    },
+    "estimated_costs": {
+      "type": "object",
+      "description": "Internal cost estimate by category",
+      "properties": {
+        "garments": {
+          "type": "number"
+        },
+        "decoration": {
+          "type": "number"
+        },
+        "digitization": {
+          "type": "number"
+        },
+        "shipping": {
+          "type": "number"
+        },
+        "fulfillment": {
+          "type": "number"
+        },
+        "other": {
+          "type": "number"
+        }
+      }
+    },
+    "margin_exception_reason": {
       "type": "string"
     }
   },

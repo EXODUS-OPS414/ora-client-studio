@@ -1,0 +1,70 @@
+{
+  "name": "ProjectClaim",
+  "type": "object",
+  "description": "Single-use links that let the owner of the contact email confirm a project and see it in their portal.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "token_hash": {
+      "type": "string",
+      "description": "SHA-256 of the link token; the token itself is never stored"
+    },
+    "email": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "confirm",
+        "invite"
+      ]
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "used_at": {
+      "type": "string"
+    },
+    "used_by_email": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created it"
+    }
+  },
+  "required": [
+    "project_id",
+    "token_hash"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -32,7 +32,9 @@ import {
   startsFrom,
   formatMoney,
   today,
+  clientConfirmed,
 } from "@/lib/workflow-model";
+import { PAYMENT_METHODS, PAYMENT_TERMS, clientFinance, financeCache, financeSummary, isNetTerms, money, policyFrom, profitability } from "@/lib/finance-model";
 import { STATUS_LABEL } from "@/lib/intakeOptions";
 import { loadSettings, resolveOrigin, logAutomation, emailFirstName, emailProjectTitle } from "@/lib/studio-core.server";
 
@@ -78,7 +80,12 @@ export async function findProject(sr, { project_id, project_code }) {
   return null;
 }
 
-export const isOwner = (user, project) => !!user?.email && lower(project?.client_email) === lower(user.email);
+// A signed-in user owns a project when it carries their (verified) account email AND the owner of
+// that mailbox confirmed the project: by submitting it while signed in, through a claim link sent
+// to that address, or by the studio's recorded attestation. An address typed into a public form
+// by anyone else never puts a project into that person's portal on its own.
+export const isOwner = (user, project) =>
+  !!user?.email && lower(project?.client_email) === lower(user.email) && clientConfirmed(project);
 
 /* ------------------------------------------------------------------ */
 /* Facts: the related records a rule or a view needs                  */
@@ -86,13 +93,23 @@ export const isOwner = (user, project) => !!user?.email && lower(project?.client
 
 export async function loadFacts(sr, project) {
   const project_id = project.id;
-  const [quotes, approvals, rounds, consultations, files] = await Promise.all([
+  const [quotes, approvals, rounds, consultations, files, payments, costs, supplierOrders, qcChecks, fulfillments, issues, settings] = await Promise.all([
     rows(sr.entities.Quote, { project_id }, "-version", 50),
     rows(sr.entities.Approval, { project_id }, "-created_date", 100),
     rows(sr.entities.RevisionRound, { project_id }, "number", 50),
     rows(sr.entities.Consultation, { project_id }, "-created_date", 30),
     rows(sr.entities.ProjectFile, { project_id }, "-created_date", 100),
+    rows(sr.entities.ProjectPayment, { project_id }, "-created_date", 200),
+    rows(sr.entities.ProjectCost, { project_id }, "-created_date", 200),
+    rows(sr.entities.SupplierOrder, { project_id }, "-created_date", 50),
+    rows(sr.entities.QualityCheck, { project_id }, "-created_date", 20),
+    rows(sr.entities.ProjectFulfillment, { project_id }, "-created_date", 5),
+    rows(sr.entities.ProjectIssue, { project_id }, "-created_date", 50),
+    loadSettings(sr),
   ]);
+  const acceptedQuote = quotes.find((q) => q.status === "accepted") ?? null;
+  const sentQuote = quotes.find((q) => q.status === "sent") ?? null;
+  const finance = financeSummary(project, { acceptedQuote, sentQuote, payments }, settings);
   const artworkApprovals = approvals.filter((a) => a.kind === "artwork" || a.kind === "revision");
   const latestArtworkApproval = artworkApprovals.find((a) => !["superseded", "cancelled"].includes(a.status)) ?? null;
   return {
@@ -101,8 +118,16 @@ export async function loadFacts(sr, project) {
     rounds,
     consultations,
     files,
-    acceptedQuote: quotes.find((q) => q.status === "accepted") ?? null,
-    sentQuote: quotes.find((q) => q.status === "sent") ?? null,
+    payments,
+    costs,
+    supplierOrders,
+    qcChecks,
+    fulfillment: fulfillments[0] ?? null,
+    issues,
+    settings,
+    finance,
+    acceptedQuote,
+    sentQuote,
     latestArtworkApproval,
     pendingArtwork: artworkApprovals.find((a) => a.status === "pending") ?? null,
     openRound: rounds.find((r) => ["requested", "in_progress"].includes(r.status)) ?? null,
@@ -173,7 +198,32 @@ function planCommand(command, ctx) {
 
     case "send_quote": {
       const quote = facts.quote;
-      const totals = quoteTotals(quote);
+      const totals = quoteTotals(quote, facts.settings);
+      if (isNetTerms(totals.payment_terms) || quote.terms_reason) {
+        plan.ops.push({
+          op: "create",
+          entity: "Approval",
+          as: "terms",
+          data: {
+            project_id: project.id,
+            project_code: code,
+            kind: "payment_terms",
+            subject_type: "Quote",
+            subject_id: quote.id,
+            subject_label: `Quote v${quote.version} terms: ${PAYMENT_TERMS[totals.payment_terms].label}${totals.payment_terms === "deposit" ? ` (${totals.deposit_percent}% deposit)` : ""}`,
+            status: "approved",
+            decider: "studio",
+            requested_by_email: actor.email,
+            requested_by_name: by,
+            requested_at: at,
+            decided_by_email: actor.email,
+            decided_by_name: by,
+            decided_at: at,
+            decision_note: clip(quote.terms_reason, 1000),
+          },
+        });
+        event(isNetTerms(totals.payment_terms) ? "credit_terms_approved" : "payment_terms_changed", `Non-standard terms on quote v${quote.version}: ${PAYMENT_TERMS[totals.payment_terms].label}${totals.payment_terms === "deposit" ? ` (${totals.deposit_percent}% deposit)` : ""} — ${clip(quote.terms_reason, 300)}`, { subject_type: "Quote", subject_id: quote.id });
+      }
       for (const previous of facts.quotes.filter((q) => q.id !== quote.id && q.status === "sent")) {
         plan.ops.push({ op: "update", entity: "Quote", id: previous.id, data: { status: "superseded" } });
         if (previous.approval_id) {
@@ -225,7 +275,8 @@ function planCommand(command, ctx) {
         rows: [
           ["Project reference", code],
           ["Total", formatMoney(totals.total, quote.currency)],
-          ...(totals.deposit_amount ? [["Deposit", `${formatMoney(totals.deposit_amount, quote.currency)} (${totals.deposit_percent}%)`]] : []),
+          ["Payment terms", PAYMENT_TERMS[totals.payment_terms].label],
+          ...(totals.deposit_amount && totals.payment_terms === "deposit" ? [["Deposit to start", `${formatMoney(totals.deposit_amount, quote.currency)} (${totals.deposit_percent}%)`]] : []),
           ...(quote.valid_until ? [["Valid until", quote.valid_until]] : []),
         ],
         body: quote.client_message ? clip(quote.client_message, 2000) : "",
@@ -258,29 +309,418 @@ function planCommand(command, ctx) {
     }
 
     case "record_payment": {
+      const amount = money(input.amount);
+      const after = money(facts.finance.net_paid + facts.finance.credited + amount);
+      const balance = Math.max(0, money(facts.finance.approved_total - after));
+      plan.ops.push({
+        op: "create",
+        entity: "ProjectPayment",
+        data: {
+          project_id: project.id,
+          project_code: code,
+          kind: "payment",
+          amount,
+          method: input.method,
+          reference: clip(input.reference, 200),
+          received_at: input.received_at || at.slice(0, 10),
+          note: clip(input.note, 1000),
+          status: "recorded",
+          recorded_by: actor.email,
+          provider: "manual",
+        },
+      });
+      plan.refreshFinance = true;
       plan.patch = {
         ...transition,
-        payment_note: clip(input.payment_note, 1000),
+        payment_note: `${formatMoney(amount)} by ${PAYMENT_METHODS[input.method] ?? input.method} (${clip(input.reference, 120)})`,
         payment_recorded_at: at,
-        next_action: "Start creative development",
-        next_action_due: addDays(2, now),
+        ...(to === "payment_satisfied" ? { next_action: "Start creative development", next_action_due: addDays(2, now) } : {}),
       };
-      event("payment_recorded", `Payment recorded: ${clip(input.payment_note, 300)}`, {
-        client_summary: "Payment arrangements are confirmed.",
+      event("payment_recorded", `Payment received: ${formatMoney(amount)} by ${PAYMENT_METHODS[input.method] ?? input.method}, ref ${clip(input.reference, 120)}${input.note ? ` — ${clip(input.note, 200)}` : ""}`, {
+        client_summary: `Payment of ${formatMoney(amount)} received. ${balance > 0 ? `Balance due: ${formatMoney(balance)}.` : "Paid in full."}`,
         visible_to_client: true,
-        details: { amount: input.amount ?? null },
+        subject_type: "ProjectPayment",
+        details: { amount, method: input.method, reference: input.reference, balance_after: balance },
       });
       plan.notify.push({
         audience: "client",
-        kind: "payment_recorded",
-        subject: `Payment confirmed — ${code}`,
-        heading: "Payment confirmed.",
-        intro: `Thank you. Payment arrangements for ${emailProjectTitle(project.title)} are confirmed and creative development is next.`,
+        kind: "payment_received",
+        subject: `Payment received — ${code}`,
+        heading: "Payment received. Thank you.",
+        intro: `We've recorded your payment for ${emailProjectTitle(project.title)}.`,
+        rows: [
+          ["Project reference", code],
+          ["Amount received", formatMoney(amount)],
+          ["Received on", input.received_at || at.slice(0, 10)],
+          ["Paid to date", formatMoney(money(facts.finance.net_paid + amount))],
+          ["Balance due", balance > 0 ? formatMoney(balance) : "Paid in full"],
+        ],
+        cta: { label: "View your project", path: `/projects/${code}?tab=overview#payment` },
+      });
+      break;
+    }
+
+    case "void_payment": {
+      const entry = facts.payments.find((p) => p.id === input.payment_id);
+      plan.ops.push({ op: "update", entity: "ProjectPayment", id: entry.id, data: { status: "voided", void_reason: clip(input.reason, 500), voided_at: at, voided_by: actor.email } });
+      plan.refreshFinance = true;
+      event("payment_voided", `Ledger entry voided (${entry.kind} ${formatMoney(entry.amount)}, ref ${entry.reference || "—"}): ${clip(input.reason, 300)}`, {
+        client_summary: "The studio corrected a payment record.",
+        visible_to_client: entry.kind !== "credit",
+        subject_type: "ProjectPayment",
+        subject_id: entry.id,
+      });
+      break;
+    }
+
+    case "record_refund": {
+      const amount = money(input.amount);
+      plan.ops.push({
+        op: "create",
+        entity: "ProjectPayment",
+        data: { project_id: project.id, project_code: code, kind: "refund", amount, method: input.method, reference: clip(input.reference, 200), received_at: input.received_at || at.slice(0, 10), note: clip(input.reason, 1000), status: "recorded", recorded_by: actor.email, provider: "manual" },
+      });
+      plan.refreshFinance = true;
+      event("refund_recorded", `Refund issued: ${formatMoney(amount)} by ${PAYMENT_METHODS[input.method] ?? input.method}, ref ${clip(input.reference, 120)} — ${clip(input.reason, 300)}`, {
+        client_summary: `Refund of ${formatMoney(amount)} issued.`,
+        visible_to_client: true,
+        subject_type: "ProjectPayment",
+      });
+      plan.notify.push({
+        audience: "client",
+        kind: "refund_issued",
+        subject: `Refund issued — ${code}`,
+        heading: "Your refund has been issued.",
+        intro: `The studio has issued a refund for ${emailProjectTitle(project.title)}.`,
+        rows: [["Project reference", code], ["Refund", formatMoney(amount)], ["Method", PAYMENT_METHODS[input.method] ?? input.method]],
+        body: clip(input.client_message, 1000),
+        cta: { label: "View your project", path: `/projects/${code}?tab=overview#payment` },
+      });
+      break;
+    }
+
+    case "record_credit": {
+      const amount = money(input.amount);
+      plan.ops.push({
+        op: "create",
+        entity: "ProjectPayment",
+        data: { project_id: project.id, project_code: code, kind: "credit", amount, method: "other", reference: "credit", received_at: at.slice(0, 10), note: clip(input.reason, 1000), status: "recorded", recorded_by: actor.email, provider: "manual" },
+      });
+      plan.refreshFinance = true;
+      event("credit_applied", `Credit applied: ${formatMoney(amount)} — ${clip(input.reason, 300)}`, {
+        client_summary: `A credit of ${formatMoney(amount)} was applied to your balance.`,
+        visible_to_client: true,
+        subject_type: "ProjectPayment",
+      });
+      break;
+    }
+
+    case "set_payment_terms": {
+      const net = isNetTerms(input.terms);
+      plan.patch = {
+        ...transition,
+        payment_terms: input.terms,
+        terms_reason: clip(input.reason, 1000),
+        terms_approved_by: actor.email,
+        terms_approved_at: at,
+        ...(to === "payment_satisfied" ? { next_action: "Start creative development", next_action_due: addDays(2, now) } : {}),
+      };
+      plan.refreshFinance = true;
+      plan.ops.push({
+        op: "create",
+        entity: "Approval",
+        data: {
+          project_id: project.id,
+          project_code: code,
+          kind: "payment_terms",
+          subject_type: "Project",
+          subject_id: project.id,
+          subject_label: `Payment terms: ${PAYMENT_TERMS[input.terms].label}`,
+          status: "approved",
+          decider: "studio",
+          requested_by_email: actor.email,
+          requested_by_name: by,
+          requested_at: at,
+          decided_by_email: actor.email,
+          decided_by_name: by,
+          decided_at: at,
+          decision_note: clip(input.reason, 1000),
+        },
+      });
+      event(net ? "credit_terms_approved" : "payment_terms_changed", `Payment terms set to ${PAYMENT_TERMS[input.terms].label} (was ${PAYMENT_TERMS[facts.finance.terms]?.label ?? facts.finance.terms}): ${clip(input.reason, 300)}`, {
+        client_summary: `Payment terms: ${PAYMENT_TERMS[input.terms].label}.`,
+        visible_to_client: true,
+      });
+      break;
+    }
+
+    case "confirm_client_email": {
+      plan.patch = { client_link_status: "confirmed", client_confirmed_at: at, client_confirmed_via: "studio_attestation" };
+      event("client_email_confirmed", `Client email ${project.client_email} confirmed by the studio: ${clip(input.reason, 300)}`);
+      break;
+    }
+
+    case "send_portal_invite": {
+      const email = lower(input.email || project.client_email);
+      plan.patch = email !== lower(project.client_email) ? { client_email: email, client_link_status: "pending" } : {};
+      event("portal_invite_sent", `Portal invitation sent to ${email}`);
+      plan.notify.push({
+        audience: "client",
+        kind: "portal_invite",
+        to: email,
+        claim: "invite",
+        subject: `Your ORA project page — ${code}`,
+        heading: "Your project page is ready.",
+        intro: `Hello ${emailFirstName(project.client_name)}, follow ${emailProjectTitle(project.title)} with the studio: quotes, artwork approvals, payments and delivery, in one place.`,
         rows: [["Project reference", code]],
+        body: clip(input.message, 1000),
         cta: { label: "Open your project", path: `/projects/${code}` },
       });
       break;
     }
+
+    case "set_schedule": {
+      const patch = {};
+      if (input.promised_date) patch.confirmed_delivery = input.promised_date;
+      if (input.expected_ship_date !== undefined) patch.expected_ship_date = input.expected_ship_date || "";
+      if (input.requested_date !== undefined) patch.target_date = input.requested_date || null;
+      if (input.fulfilment_method) patch.fulfilment_method = input.fulfilment_method;
+      if (input.ship_to) patch.ship_to = Object.fromEntries(Object.entries(input.ship_to).map(([k, v]) => [k, clip(v, 160)]));
+      plan.patch = patch;
+      const parts = [
+        input.promised_date ? `promised ${input.promised_date}` : "",
+        input.expected_ship_date ? `expected ready ${input.expected_ship_date}` : "",
+        input.fulfilment_method ? `delivery by ${input.fulfilment_method}` : "",
+        input.ship_to ? "ship-to address updated" : "",
+      ].filter(Boolean);
+      const newPromise = input.promised_date && input.promised_date !== String(project.confirmed_delivery || "").slice(0, 10);
+      event("schedule_set", `Schedule: ${parts.join(", ") || "updated"}`, {
+        client_summary: newPromise ? `Your delivery date is confirmed for ${input.promised_date}.` : input.fulfilment_method && input.fulfilment_method !== project.fulfilment_method ? `Delivery method: ${input.fulfilment_method === "pickup" ? "local pickup" : input.fulfilment_method}.` : "",
+        visible_to_client: !!newPromise || (!!input.fulfilment_method && input.fulfilment_method !== project.fulfilment_method),
+      });
+      if (newPromise && input.notify_client) {
+        plan.notify.push({
+          audience: "client",
+          kind: "delivery_date_confirmed",
+          subject: `Your delivery date — ${code}`,
+          heading: "Your delivery date is confirmed.",
+          intro: `${emailProjectTitle(project.title)} is scheduled for ${input.promised_date}.`,
+          rows: [["Project reference", code], ["Promised date", input.promised_date]],
+          cta: { label: "View your project", path: `/projects/${code}` },
+        });
+      }
+      break;
+    }
+
+    case "record_delay": {
+      const previous = project.confirmed_delivery ? String(project.confirmed_delivery).slice(0, 10) : "not yet set";
+      plan.patch = { confirmed_delivery: input.promised_date, delay_count: Number(project.delay_count || 0) + 1 };
+      event("delay_recorded", `Delay: promised date ${previous} → ${input.promised_date}. ${clip(input.reason, 300)}`, {
+        client_summary: `Updated delivery date: ${input.promised_date}. ${clip(input.client_message, 1000)}`,
+        visible_to_client: true,
+        details: { previous, reason: input.reason },
+      });
+      if (input.notify_client !== false) {
+        plan.notify.push({
+          audience: "client",
+          kind: "delay_notice",
+          subject: `An update on your delivery date — ${code}`,
+          heading: "Your delivery date has changed.",
+          intro: `We're sorry: ${emailProjectTitle(project.title)} needs more time.`,
+          rows: [["Project reference", code], ["Previous date", previous], ["New date", input.promised_date]],
+          body: clip(input.client_message, 2000),
+          cta: { label: "View your project", path: `/projects/${code}` },
+        });
+      }
+      break;
+    }
+
+    case "save_supplier_order": {
+      const data = {
+        role: input.role,
+        supplier_name: clip(input.supplier_name, 160),
+        reference: clip(input.reference, 160),
+        status: input.status,
+        ordered_at: input.ordered_at || "",
+        expected_at: input.expected_at || "",
+        received_at: input.received_at || (input.status === "received" ? at.slice(0, 10) : ""),
+        cost: input.cost === undefined || input.cost === null || input.cost === "" ? null : money(input.cost),
+        notes: clip(input.notes, 1000),
+        recorded_by: actor.email,
+      };
+      if (input.supplier_order_id) plan.ops.push({ op: "update", entity: "SupplierOrder", id: input.supplier_order_id, data });
+      else plan.ops.push({ op: "create", entity: "SupplierOrder", data: { project_id: project.id, project_code: code, ...data } });
+      event("supplier_order_saved", `Supplier order (${input.role}): ${clip(input.supplier_name, 80)}${input.reference ? ` ref ${clip(input.reference, 60)}` : ""} — ${input.status}${input.expected_at ? `, expected ${input.expected_at}` : ""}`, { subject_type: "SupplierOrder", subject_id: input.supplier_order_id || "" });
+      break;
+    }
+
+    case "record_cost": {
+      plan.ops.push({ op: "create", entity: "ProjectCost", data: { project_id: project.id, project_code: code, category: input.category, description: clip(input.description, 300), amount: money(input.amount), incurred_at: input.incurred_at || at.slice(0, 10), recorded_by: actor.email, status: "active" } });
+      event("cost_recorded", `Cost (${input.category}): ${formatMoney(input.amount)} — ${clip(input.description, 200)}`, { subject_type: "ProjectCost" });
+      break;
+    }
+
+    case "remove_cost": {
+      const cost = facts.costs.find((c) => c.id === input.cost_id);
+      plan.ops.push({ op: "update", entity: "ProjectCost", id: cost.id, data: { status: "removed" } });
+      event("cost_removed", `Cost removed (${cost.category} ${formatMoney(cost.amount)}): ${clip(input.reason, 300)}`, { subject_type: "ProjectCost", subject_id: cost.id });
+      break;
+    }
+
+    case "set_margin_exception": {
+      plan.patch = { margin_exception_reason: clip(input.reason, 1000) };
+      event("margin_exception", `Margin exception explained: ${clip(input.reason, 300)}`);
+      break;
+    }
+
+    case "record_qc": {
+      const attempt = (facts.qcChecks?.length ?? 0) + 1;
+      const checklist = (input.checklist ?? []).map((item) => ({ key: clip(item.key, 40), label: clip(item.label, 160), ok: item.ok === true, note: clip(item.note, 300) }));
+      plan.ops.push({ op: "create", entity: "QualityCheck", data: { project_id: project.id, project_code: code, attempt, checklist, result: input.result, notes: clip(input.notes, 2000), inspected_by: by, inspected_at: at } });
+      if (input.result === "passed") {
+        plan.patch = {
+          qc_status: "passed",
+          qc_passed_at: at,
+          next_action: facts.finance.release_allowed
+            ? ["shipping", "pickup"].includes(project.fulfilment_method) ? "Release the order for delivery" : "Choose shipping or pickup, then release"
+            : `Collect the balance (${formatMoney(facts.finance.balance_due)}) before release`,
+          next_action_due: addDays(1, now),
+        };
+        event("qc_passed", `Quality inspection ${attempt} passed${input.notes ? `: ${clip(input.notes, 300)}` : ""}`, { client_summary: "Your order passed quality inspection.", visible_to_client: true, subject_type: "QualityCheck" });
+        if (!facts.finance.release_allowed && facts.finance.approved_total) {
+          plan.notify.push({
+            audience: "client",
+            kind: "balance_due",
+            subject: `Your order is ready — balance due — ${code}`,
+            heading: "Your order passed inspection.",
+            intro: `${emailProjectTitle(project.title)} is finished and inspected. The remaining balance is due before it ships or is picked up.`,
+            rows: [["Project reference", code], ["Balance due", formatMoney(facts.finance.balance_due)]],
+            cta: { label: "View your project", path: `/projects/${code}?tab=overview#payment` },
+          });
+        }
+      } else {
+        plan.patch = { ...transition, qc_status: "failed", next_action: `Rework: ${clip(input.notes, 240)}`, next_action_due: addDays(2, now) };
+        event("qc_failed", `Quality inspection ${attempt} failed — back to production: ${clip(input.notes, 300)}`, { subject_type: "QualityCheck", details: { failed: checklist.filter((i) => !i.ok).map((i) => i.label) } });
+      }
+      break;
+    }
+
+    case "mark_packed": {
+      const data = { method: project.fulfilment_method === "pickup" ? "pickup" : "shipping", status: "packed", packed_at: at, packages: Number(input.packages) || 1 };
+      if (facts.fulfillment) plan.ops.push({ op: "update", entity: "ProjectFulfillment", id: facts.fulfillment.id, data });
+      else plan.ops.push({ op: "create", entity: "ProjectFulfillment", data: { project_id: project.id, project_code: code, ...data } });
+      plan.patch = { fulfilment_status: "packed", next_action: data.method === "pickup" ? "Schedule the pickup" : "Ship and record tracking", next_action_due: addDays(1, now) };
+      event("order_packed", `Packed (${data.packages} package${data.packages === 1 ? "" : "s"})${input.note ? `: ${clip(input.note, 200)}` : ""}`, { client_summary: "Your order is packed.", visible_to_client: true });
+      break;
+    }
+
+    case "record_shipment": {
+      const url = trackingUrl(input.carrier, input.tracking_number, input.tracking_url);
+      const data = { method: "shipping", status: "shipped", carrier: clip(input.carrier, 60), tracking_number: clip(input.tracking_number, 80), tracking_url: url, shipped_at: input.shipped_at || at };
+      if (facts.fulfillment) plan.ops.push({ op: "update", entity: "ProjectFulfillment", id: facts.fulfillment.id, data });
+      else plan.ops.push({ op: "create", entity: "ProjectFulfillment", data: { project_id: project.id, project_code: code, ...data } });
+      plan.patch = { fulfilment_status: "shipped", shipped_at: data.shipped_at, next_action: "Confirm delivery", next_action_due: addDays(5, now) };
+      event("order_shipped", `Shipped with ${data.carrier}, tracking ${data.tracking_number}`, { client_summary: `Shipped with ${data.carrier}. Tracking: ${data.tracking_number}.`, visible_to_client: true });
+      plan.notify.push({
+        audience: "client",
+        kind: "order_shipped",
+        subject: `Your order has shipped — ${code}`,
+        heading: "Your order is on its way.",
+        intro: `${emailProjectTitle(project.title)} has shipped.`,
+        rows: [["Project reference", code], ["Carrier", data.carrier], ["Tracking number", data.tracking_number], ...(url ? [["Track it", url]] : [])],
+        body: clip(input.client_message, 1000),
+        cta: { label: "Track your order", path: `/projects/${code}?tab=overview#delivery` },
+      });
+      break;
+    }
+
+    case "schedule_pickup": {
+      const data = { method: "pickup", status: "ready_for_pickup", pickup_start: input.pickup_start, pickup_end: input.pickup_end || "", pickup_location: clip(input.pickup_location, 300) };
+      if (facts.fulfillment) plan.ops.push({ op: "update", entity: "ProjectFulfillment", id: facts.fulfillment.id, data });
+      else plan.ops.push({ op: "create", entity: "ProjectFulfillment", data: { project_id: project.id, project_code: code, ...data } });
+      const when = formatSlot(input.pickup_start, input.timezone || "America/New_York");
+      plan.patch = { fulfilment_status: "ready_for_pickup", next_action: `Pickup ${when}`, next_action_due: input.pickup_end || input.pickup_start };
+      event("pickup_scheduled", `Ready for pickup ${when} at ${data.pickup_location}`, { client_summary: `Ready for pickup: ${when}, ${data.pickup_location}.`, visible_to_client: true });
+      plan.notify.push({
+        audience: "client",
+        kind: "pickup_ready",
+        subject: `Your order is ready for pickup — ${code}`,
+        heading: "Your order is ready for pickup.",
+        intro: `${emailProjectTitle(project.title)} is packed and waiting for you.`,
+        rows: [["Project reference", code], ["When", when + (input.pickup_end ? ` – ${formatSlot(input.pickup_end, input.timezone || "America/New_York")}` : "")], ["Where", data.pickup_location]],
+        body: clip(input.client_message, 1000),
+        cta: { label: "View pickup details", path: `/projects/${code}?tab=overview#delivery` },
+      });
+      break;
+    }
+
+    case "record_delivery":
+    case "confirm_receipt": {
+      const byClient = command === "confirm_receipt";
+      const data = { status: "delivered", delivered_at: at, confirmed_by: byClient ? "client" : "studio", confirmation_note: clip(input.note, 1000), ...(project.fulfilment_method === "pickup" ? { pickup_confirmed_at: at } : {}) };
+      if (facts.fulfillment) plan.ops.push({ op: "update", entity: "ProjectFulfillment", id: facts.fulfillment.id, data });
+      else plan.ops.push({ op: "create", entity: "ProjectFulfillment", data: { project_id: project.id, project_code: code, method: project.fulfilment_method === "pickup" ? "pickup" : "shipping", ...data } });
+      plan.patch = { ...transition, fulfilment_status: "delivered", delivered_at: at, delivery_confirmed_by: byClient ? "client" : "studio", next_action: "", next_action_due: null };
+      plan.refreshFinance = true;
+      event(byClient ? "receipt_confirmed" : "delivery_recorded", byClient ? `Client confirmed receipt${input.note ? `: ${clip(input.note, 300)}` : ""}` : `Delivery recorded: ${clip(input.note, 300)}`, {
+        client_summary: byClient ? "You confirmed you received your order." : "Your order was delivered.",
+        visible_to_client: true,
+      });
+      if (byClient) plan.notify.push(studioAlert(project, "receipt_confirmed", `Order received — ${code}`, `${project.client_name} confirmed they received the order.${input.note ? ` Note: ${clip(input.note, 1000)}` : ""}`, "production"));
+      plan.notify.push({
+        audience: "client",
+        kind: "status_completed",
+        subject: `Project complete — ${code}`,
+        heading: "Your project is complete.",
+        intro: `Thank you for working with ORA Collective Studios on ${emailProjectTitle(project.title)}.${facts.finance.on_terms && facts.finance.balance_due > 0 ? ` Your balance of ${formatMoney(facts.finance.balance_due)} is due within ${PAYMENT_TERMS[facts.finance.terms].days} days.` : ""} If anything isn't right, report it from your project page. When you're ready for more, you can reorder in one step.`,
+        rows: [["Project reference", code]],
+        cta: { label: "View your project", path: `/projects/${code}` },
+      });
+      break;
+    }
+
+    case "report_issue": {
+      const fromClient = actor.role === "client";
+      plan.ops.push({ op: "create", entity: "ProjectIssue", data: { project_id: project.id, project_code: code, category: input.category, description: clip(input.description, 2000), status: "open", reported_by_role: fromClient ? "client" : "studio", reported_by_email: actor.email } });
+      plan.patch = fromClient ? { next_action: "Respond to the reported issue", next_action_due: addDays(1, now) } : {};
+      event("issue_reported", `${fromClient ? "Client reported" : "Studio logged"} an issue (${input.category.replace(/_/g, " ")}): ${clip(input.description, 300)}`, {
+        client_summary: fromClient ? "You reported an issue. The studio will respond." : "",
+        visible_to_client: fromClient,
+        subject_type: "ProjectIssue",
+      });
+      if (fromClient) plan.notify.push(studioAlert(project, "issue_reported", `Issue reported — ${code}`, `${input.category.replace(/_/g, " ")}: ${clip(input.description, 1500)}`, "production", "issue"));
+      break;
+    }
+
+    case "resolve_issue": {
+      const issue = facts.issues.find((i) => i.id === input.issue_id);
+      plan.ops.push({ op: "update", entity: "ProjectIssue", id: issue.id, data: { status: "resolved", resolution: clip(input.resolution, 2000), resolved_at: at, resolved_by: actor.email } });
+      const told = issue.reported_by_role === "client";
+      event("issue_resolved", `Issue resolved: ${clip(input.resolution, 300)}`, { client_summary: told ? `The studio resolved your issue: ${clip(input.resolution, 1000)}` : "", visible_to_client: told, subject_type: "ProjectIssue", subject_id: issue.id });
+      if (told && input.notify_client !== false) {
+        plan.notify.push({
+          audience: "client",
+          kind: "issue_resolved",
+          subject: `Your reported issue — ${code}`,
+          heading: "An update on the issue you reported.",
+          intro: `About ${emailProjectTitle(project.title)}:`,
+          rows: [["Project reference", code]],
+          body: clip(input.resolution, 2000),
+          cta: { label: "View your project", path: `/projects/${code}` },
+        });
+      }
+      break;
+    }
+
+    case "archive_project":
+      plan.patch = { archived_at: at, archived_by: actor.email };
+      event("project_archived", `Archived${input.note ? `: ${clip(input.note, 300)}` : ""}`);
+      break;
+
+    case "unarchive_project":
+      plan.patch = { archived_at: "", archived_by: "" };
+      event("project_unarchived", "Restored from the archive");
+      break;
 
     case "start_creative": {
       plan.patch = { ...transition, next_action: clip(input.next_action, 300), next_action_due: input.next_action_due };
@@ -395,7 +835,9 @@ function planCommand(command, ctx) {
     }
 
     case "advance_production": {
-      plan.patch = { ...transition, next_action: clip(input.next_action, 300) || `Move to ${statusLabel(to)}`, next_action_due: input.next_action_due || addDays(3, now) };
+      const defaultNext = to === "delivery" ? (project.fulfilment_method === "pickup" ? "Pack and schedule the pickup" : "Pack, ship and record tracking") : to === "quality_inspection" ? "Inspect the order" : `Move to ${statusLabel(nextAfter(to))}`;
+      plan.patch = { ...transition, next_action: clip(input.next_action, 300) || defaultNext, next_action_due: input.next_action_due || addDays(to === "delivery" ? 1 : 3, now) };
+      if (to === "production" && project.qc_status === "failed") plan.patch.qc_status = "pending";
       if (to === "completed") plan.patch = { ...transition, next_action: "", next_action_due: null };
       event("production_advanced", `Moved to ${statusLabel(to)}${input.note ? `: ${clip(input.note, 300)}` : ""}`, {
         client_summary: `Your project moved to ${statusLabel(to).toLowerCase()}.`,
@@ -748,9 +1190,17 @@ function planCommand(command, ctx) {
           data: { status: response === "approved" ? "approved" : response, decided_by_email: actor.email, decided_by_name: by, decided_at: at, decision_note: clip(input.note, 2000) },
         });
       }
+      if (response === "approved") plan.refreshFinance = true;
       plan.patch =
         response === "approved"
-          ? { ...transition, next_action: "Record payment / deposit", next_action_due: addDays(2, now) }
+          ? {
+              ...transition,
+              payment_terms: quote.payment_terms || "deposit",
+              terms_reason: quote.terms_reason || "",
+              ...(isNetTerms(quote.payment_terms) ? { terms_approved_by: quote.sent_by || "", terms_approved_at: quote.sent_at || at } : {}),
+              next_action: to === "payment_satisfied" ? "Start creative development" : `Collect ${quote.payment_terms === "full_upfront" ? "full payment" : "the deposit"} (${formatMoney(quote.payment_terms === "full_upfront" ? quote.total : quote.deposit_amount)})`,
+              next_action_due: addDays(2, now),
+            }
           : { ...transition, next_action: `Client ${response === "declined" ? "declined" : "asked for changes to"} quote v${quote.version}: follow up`, next_action_due: nowIso(now) };
       const verb = { approved: "approved", changes_requested: "requested changes to", declined: "declined" }[response];
       event(response === "approved" ? "quote_approved" : response === "declined" ? "quote_declined" : "quote_changes_requested", `Client ${verb} quote v${quote.version}${input.note ? `: ${clip(input.note, 300)}` : ""}`, {
@@ -853,7 +1303,7 @@ function planCommand(command, ctx) {
   return plan;
 }
 
-function studioAlert(project, kind, subject, body, tab) {
+function studioAlert(project, kind, subject, body, tab, focus = "") {
   return {
     audience: "studio",
     kind,
@@ -862,9 +1312,29 @@ function studioAlert(project, kind, subject, body, tab) {
     intro: `${project.title} · ${project.client_name}`,
     rows: [["Project", project.project_code], ["Status", statusLabel(project.status)]],
     body,
-    cta: { label: "Open in the studio", path: `/studio/projects/${project.project_code}?tab=${tab}` },
+    cta: { label: "Open in the studio", path: `/studio/projects/${project.project_code}?tab=${tab}${focus ? `&focus=${encodeURIComponent(focus)}` : ""}` },
     eyebrow: "ORA COLLECTIVE STUDIOS · STUDIO ALERT",
   };
+}
+
+const nextAfter = (status) => {
+  const order = ["production_authorized", "production", "quality_inspection", "delivery", "completed"];
+  const i = order.indexOf(status);
+  return i >= 0 && i < order.length - 1 ? order[i + 1] : status;
+};
+
+// A tracking link from the carrier's public tracking page; a link the studio typed is used only
+// when it is https.
+export function trackingUrl(carrier, number, given) {
+  const n = encodeURIComponent(String(number ?? "").trim());
+  if (given && /^https:\/\/[^\s<>"]+$/i.test(String(given).trim())) return String(given).trim().slice(0, 500);
+  const c = String(carrier ?? "").toLowerCase();
+  if (!n) return "";
+  if (c.includes("ups")) return `https://www.ups.com/track?tracknum=${n}`;
+  if (c.includes("usps")) return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}`;
+  if (c.includes("fedex")) return `https://www.fedex.com/fedextrack/?trknbr=${n}`;
+  if (c.includes("dhl")) return `https://www.dhl.com/us-en/home/tracking.html?tracking-id=${n}`;
+  return "";
 }
 
 const emailSafeName = (name) => String(name ?? "your file").replace(/[<>]/g, "").slice(0, 120);
@@ -886,6 +1356,9 @@ export async function runCommand(sr, { actor, command, project, input = {}, comm
   const def = COMMANDS[command];
   if (!def || (def.actor !== actor.role && !(def.clientToo && actor.role === "client"))) throw new CommandError(400, "That action is not available.");
   if (!project) throw new CommandError(404, "Project not found");
+  // Defence in depth: the server functions check ownership too, but a client command never runs
+  // on a project whose email the signed-in client hasn't confirmed.
+  if (actor.role === "client" && !isOwner(actor, project)) throw new CommandError(404, "Project not found");
 
   const prior = await rows(sr.entities.ProjectEvent, { command_id }, "occurred_at", 20);
   if (prior.length) {
@@ -916,6 +1389,7 @@ export async function runCommand(sr, { actor, command, project, input = {}, comm
     ops: plan.ops,
     notify: plan.notify,
     effects: plan.effects ?? [],
+    refreshFinance: plan.refreshFinance === true,
   };
   const fromStatus = project.status;
   const toStatus = plan.patch.status ?? project.status;
@@ -966,6 +1440,8 @@ async function finishCommand(sr, { project, command_id, events, origin, replay }
     current = await sr.entities.Project.update(project.id, { last_event_at: head.occurred_at });
   }
 
+  if (journal.refreshFinance) current = await refreshFinanceCache(sr, current);
+
   for (const effect of journal.effects ?? []) {
     if (effect.effect === "calendar") await syncCalendar(sr, effect.consultation_id, { project: current });
     if (effect.effect === "calendar_cancel") await cancelCalendar(sr, effect.consultation_id);
@@ -980,6 +1456,20 @@ async function finishCommand(sr, { project, command_id, events, origin, replay }
     }
   }
   return { project: current, events, deliveries: deliveries.map(deliveryView) };
+}
+
+// Stores the ledger's summary on the project (balance, status) so lists and queues need no
+// ledger reads. Not a state change: state_version is left alone.
+export async function refreshFinanceCache(sr, project) {
+  const [quotes, payments, settings] = await Promise.all([
+    rows(sr.entities.Quote, { project_id: project.id }, "-version", 50),
+    rows(sr.entities.ProjectPayment, { project_id: project.id }, "-created_date", 200),
+    loadSettings(sr),
+  ]);
+  const summary = financeSummary(project, { acceptedQuote: quotes.find((q) => q.status === "accepted") ?? null, sentQuote: quotes.find((q) => q.status === "sent") ?? null, payments }, settings);
+  const cache = financeCache(summary);
+  const changed = Object.entries(cache).some(([k, v]) => (project[k] ?? "") !== (v ?? ""));
+  return changed ? await sr.entities.Project.update(project.id, cache) : project;
 }
 
 function resolveRefs(data, refs) {
@@ -1019,17 +1509,105 @@ export async function reconcileProject(sr, project, events) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Claim links: proving the contact email belongs to the person        */
+/* ------------------------------------------------------------------ */
+
+const CLAIM_DAYS = 30;
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Creates a claim for this project and address and returns the raw token (only its hash is
+// stored). One claim per command: a retried email reuses nothing and simply carries a new token.
+export async function issueClaim(sr, project, { email, purpose = "confirm", command_id = "", created_by = "" }) {
+  const token = randomToken();
+  await sr.entities.ProjectClaim.create({
+    project_id: project.id,
+    project_code: project.project_code,
+    token_hash: await sha256Hex(token),
+    email: lower(email),
+    purpose,
+    expires_at: addDays(CLAIM_DAYS),
+    created_by,
+    command_id,
+  });
+  return token;
+}
+
+// The signed-in user follows a claim link. It works only for the address it was sent to, before
+// it expires; a link that was already used still opens the project for that same address.
+export async function redeemClaim(sr, { token, user, now }) {
+  if (!/^[a-f0-9]{64}$/.test(String(token ?? ""))) return { ok: false, code: "invalid", message: "This link isn't valid." };
+  const claims = await rows(sr.entities.ProjectClaim, { token_hash: await sha256Hex(token) }, undefined, 1);
+  const claim = claims[0];
+  if (!claim) return { ok: false, code: "invalid", message: "This link isn't valid. Ask the studio to send a new one." };
+  const project = await findProject(sr, { project_id: claim.project_id });
+  if (!project) return { ok: false, code: "invalid", message: "This project is no longer available." };
+  const email = lower(user?.email);
+  if (!email || email !== lower(claim.email) || email !== lower(project.client_email)) {
+    return { ok: false, code: "wrong_account", message: "This link was sent to a different email address. Sign in with that address to continue.", sent_to: maskEmail(claim.email) };
+  }
+  if (claim.used_at) {
+    return clientConfirmed(project) ? { ok: true, project_code: project.project_code, already: true } : { ok: false, code: "used", message: "This link was already used." };
+  }
+  if (new Date(claim.expires_at).getTime() < (now ?? Date.now())) return { ok: false, code: "expired", message: "This link has expired. Ask the studio to send a new one." };
+  const at = nowIso(now);
+  await sr.entities.ProjectClaim.update(claim.id, { used_at: at, used_by_email: email });
+  if (!clientConfirmed(project)) {
+    await sr.entities.Project.update(project.id, { client_link_status: "confirmed", client_confirmed_at: at, client_confirmed_via: "claim_link" });
+    await sr.entities.ProjectEvent.create({
+      project_id: project.id,
+      project_code: project.project_code,
+      type: "client_email_confirmed",
+      from_status: project.status,
+      to_status: project.status,
+      summary: `Client confirmed ${email} with the emailed link`,
+      client_summary: "You confirmed your email. This project is now in your account.",
+      visible_to_client: true,
+      actor_email: email,
+      actor_name: project.client_name,
+      actor_role: "client",
+      command_id: `claim-${claim.id}`,
+      occurred_at: at,
+    });
+  }
+  return { ok: true, project_code: project.project_code };
+}
+
+export const maskEmail = (email) => {
+  const [user, domain] = String(email ?? "").split("@");
+  if (!domain) return "";
+  return `${user.slice(0, 2)}${"•".repeat(Math.max(1, Math.min(6, user.length - 2)))}@${domain}`;
+};
+
+/* ------------------------------------------------------------------ */
 /* Notification deliveries                                             */
 /* ------------------------------------------------------------------ */
 
 async function ensureDelivery(sr, { note, project, command_id, event_id, settings, origin }) {
-  const recipient = note.audience === "studio" ? lower(settings.studio_email) : lower(project.client_email);
+  const recipient = note.audience === "studio" ? lower(settings.studio_email) : lower(note.to || project.client_email);
   const existing = await rows(sr.entities.NotificationDelivery, { command_id, kind: note.kind }, undefined, 1);
   if (existing[0]) return existing[0];
+  // A client whose email is not yet confirmed gets a single-use claim link in place of the plain
+  // project link: following it (signed in as that address) confirms the project and opens the
+  // same page. Nobody else's portal ever shows the project.
+  let href = note.cta ? `${origin}${note.cta.path}` : "";
+  if (note.audience === "client" && recipient && note.cta && (note.claim || !clientConfirmed(project))) {
+    const token = await issueClaim(sr, project, { email: recipient, purpose: note.claim === "invite" ? "invite" : "confirm", command_id, created_by: "workflow" });
+    href = `${origin}/projects/claim?t=${token}&next=${encodeURIComponent(note.cta.path)}`;
+  }
   const payload = {
     to: recipient,
     subject: note.subject,
-    body: renderEmail({ ...note, href: note.cta ? `${origin}${note.cta.path}` : "" }),
+    body: renderEmail({ ...note, href }),
   };
   const delivery = await sr.entities.NotificationDelivery.create({
     project_id: project.id,
@@ -1241,7 +1819,7 @@ const projectRef = (p) => ({
 });
 
 export async function computeWorkload(sr, { now } = {}) {
-  const [projectPage, quotes, approvals, files, consultations, deliveries, messages] = await Promise.all([
+  const [projectPage, quotes, approvals, files, consultations, deliveries, messages, issues] = await Promise.all([
     sr.entities.Project.list({ sort: "-created_date", limit: 500 }),
     rows(sr.entities.Quote, { status: "sent" }, "-sent_at", 200),
     rows(sr.entities.Approval, { status: "pending", decider: "client" }, "-requested_at", 200),
@@ -1249,8 +1827,10 @@ export async function computeWorkload(sr, { now } = {}) {
     rows(sr.entities.Consultation, { status: { $in: ["required", "proposed", "scheduled"] } }, "-created_date", 200),
     rows(sr.entities.NotificationDelivery, { status: { $in: ["failed", "held"] } }, "-created_date", 200),
     rows(sr.entities.StudioMessage, { status: "new" }, "-created_date", 200),
+    rows(sr.entities.ProjectIssue, { status: "open" }, "-created_date", 200),
   ]);
-  const projects = Array.isArray(projectPage) ? projectPage : (projectPage?.items ?? []);
+  // Archived projects leave every queue (they stay findable in the register's archive filter).
+  const projects = (Array.isArray(projectPage) ? projectPage : (projectPage?.items ?? [])).filter((p) => !p.archived_at);
   const byId = new Map(projects.map((p) => [p.id, p]));
   const byCode = new Map(projects.map((p) => [p.project_code, p]));
   const open = projects.filter((p) => !isClosed(p.status));
@@ -1314,6 +1894,31 @@ export async function computeWorkload(sr, { now } = {}) {
       };
     }),
     in_production: open.filter((p) => ["production_authorized", "production", "quality_inspection"].includes(p.status)).map((p) => ({ ...projectRef(p), id: p.id, at: p.production_authorized_at || p.last_event_at, reason: statusLabel(p.status) })),
+    payments_due: projects
+      .filter((p) => p.status !== "cancelled")
+      .filter((p) => (p.payment_status === "deposit_due" && p.status !== "on_hold") || (p.payment_status === "deposit_paid" && ["quality_inspection", "delivery"].includes(p.status)) || (p.payment_status === "on_terms" && p.invoice_due_date && p.invoice_due_date < today(t)))
+      .map((p) => ({
+        ...projectRef(p),
+        id: p.id,
+        at: p.last_event_at || p.updated_date,
+        reason:
+          p.payment_status === "deposit_due"
+            ? `${p.payment_terms === "full_upfront" ? "Full payment" : "Deposit"} due: ${formatMoney(Math.max(0, money((p.deposit_required ?? 0) - (p.paid_total ?? 0) - (p.credit_total ?? 0))))} of ${formatMoney(p.approved_total)}`
+            : p.payment_status === "on_terms"
+              ? `Overdue (${PAYMENT_TERMS[p.payment_terms]?.short ?? "terms"}, due ${p.invoice_due_date}): ${formatMoney(p.balance_due)}`
+              : `Balance blocking release: ${formatMoney(p.balance_due)}`,
+        anchor: "finance",
+      })),
+    late: open
+      .filter((p) => p.status !== "on_hold" && p.confirmed_delivery && new Date(String(p.confirmed_delivery).slice(0, 10) + "T23:59:59Z").getTime() < t + 2 * 86400000)
+      .sort((a, b) => String(a.confirmed_delivery).localeCompare(String(b.confirmed_delivery)))
+      .map((p) => {
+        const overdue = new Date(String(p.confirmed_delivery).slice(0, 10) + "T23:59:59Z").getTime() < t;
+        return { ...projectRef(p), id: p.id, at: p.confirmed_delivery, reason: `${overdue ? "Promised date passed" : "Due soon"}: ${String(p.confirmed_delivery).slice(0, 10)} · ${statusLabel(p.status)}`, overdue, anchor: "schedule" };
+      }),
+    issues: issues
+      .map((i) => withProject(i.project_id, { id: i.id, at: i.created_date, reason: `${i.category.replace(/_/g, " ")} · ${String(i.description ?? "").slice(0, 120)}`, anchor: `issue-${i.id}` }))
+      .filter(Boolean),
   };
 
   const counts = Object.fromEntries(Object.keys(QUEUES).map((key) => [key, queues[key].length]));
@@ -1404,13 +2009,24 @@ export async function studioProjectView(sr, project) {
       url: await signedUrl(sr, f.file_uri),
     })),
   );
-  const board = await Promise.all(notes.map(async (n) => ({ ...boardNoteView(n), imageUrl: await signedUrl(sr, n.image_uri) })));
+  const board = await Promise.all(notes.map(async (n) => ({ ...boardNoteView(n), legacy_code_match: n.project_id !== project.id, imageUrl: await signedUrl(sr, n.image_uri) })));
   const revision = nextRevision(project, facts.rounds);
   return {
     project,
     version: project.state_version ?? 0,
     allowed: allowedCommands(project, "studio"),
     production_gaps: productionGaps(project, facts),
+    client_link: { status: clientConfirmed(project) ? "confirmed" : "pending", email: project.client_email || "", phone: project.client_phone || "", confirmed_at: project.client_confirmed_at || "", via: project.client_confirmed_via || "" },
+    finance: facts.finance,
+    profit: profitability({ project, acceptedQuote: facts.acceptedQuote, payments: facts.payments, costs: facts.costs, supplierOrders: facts.supplierOrders }, facts.settings),
+    policy: policyFrom(facts.settings),
+    payments: facts.payments,
+    costs: facts.costs.filter((c) => c.status !== "removed"),
+    supplier_orders: facts.supplierOrders,
+    qc_checks: facts.qcChecks,
+    fulfillment: facts.fulfillment,
+    issues: facts.issues,
+    reorder_of: project.reorder_of_code || "",
     revision: { allowance: revisionAllowance(project), used: revision.includedUsed, remaining: revision.remaining, next_number: revision.number },
     quotes: facts.quotes,
     approvals: facts.approvals,
@@ -1427,7 +2043,9 @@ export async function studioProjectView(sr, project) {
   };
 }
 
-// Notes made on this project's board, plus older notes that named the project by code only.
+// Notes made on this project's board, plus older notes that named the project by code only. Those
+// legacy code-matched notes come from the general studio whiteboard (a free-text code field) and
+// are shown to the studio only: a typed code is never a decision to share with a client.
 async function projectNotes(sr, project) {
   const [byId, byCode] = await Promise.all([
     rows(sr.entities.StudioBoardNote, { project_id: project.id }, "-created_date", 200),
@@ -1480,7 +2098,9 @@ export async function clientProjectView(sr, project) {
       version: q.version,
       status: q.status,
       currency: q.currency || "USD",
-      line_items: (q.line_items ?? []).map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unit_price, amount: l.amount })),
+      line_items: (q.line_items ?? []).map((l) => ({ description: l.description, quantity: l.quantity, pricing: l.pricing || "unit", unit_price: l.unit_price, amount: l.amount })),
+      payment_terms: q.payment_terms || "deposit",
+      payment_terms_label: PAYMENT_TERMS[q.payment_terms || "deposit"]?.label ?? "",
       subtotal: q.subtotal,
       discount: q.discount,
       shipping: q.shipping,
@@ -1527,7 +2147,7 @@ export async function clientProjectView(sr, project) {
     }));
   const board = await Promise.all(
     notes
-      .filter((n) => (n.visibility || (n.shared ? "client" : "internal")) === "client")
+      .filter((n) => n.project_id === project.id && n.visibility === "client" && !n.removed_at)
       .map(async (n) => ({
         id: n.id,
         kind: n.kind,
@@ -1549,6 +2169,30 @@ export async function clientProjectView(sr, project) {
   const pendingArtwork = approvals.find((a) => (a.kind === "artwork" || a.kind === "revision") && a.status === "pending") ?? null;
   const proposedConsultation = consultations.find((c) => c.status === "proposed" && c.proposed_slots.length) ?? null;
   const revision = nextRevision(project, facts.rounds);
+  const finance = clientFinance(facts.finance, project);
+  const f = facts.fulfillment;
+  const fulfillment = f
+    ? {
+        method: f.method,
+        status: f.status,
+        carrier: f.carrier || "",
+        tracking_number: f.tracking_number || "",
+        tracking_url: f.tracking_url || "",
+        shipped_at: f.shipped_at || "",
+        pickup_start: f.pickup_start || "",
+        pickup_end: f.pickup_end || "",
+        pickup_location: f.pickup_location || "",
+        delivered_at: f.delivered_at || "",
+        confirmed_by: f.confirmed_by === "client" ? "you" : f.confirmed_by ? "studio" : "",
+      }
+    : null;
+  const replaceFiles = facts.files.filter((x) => (x.uploaded_by_role || "client") === "client" && x.review_status === "reviewed" && x.note);
+  const payments = facts.payments
+    .filter((x) => x.status !== "voided")
+    .map((x) => ({ id: x.id, kind: x.kind, amount: x.amount, method: PAYMENT_METHODS[x.method] ?? "", date: x.received_at || String(x.created_date).slice(0, 10) }));
+  const issues = facts.issues
+    .filter((i) => i.reported_by_role === "client")
+    .map((i) => ({ id: i.id, category: i.category, description: i.description, status: i.status, resolution: i.resolution || "", created_date: i.created_date, resolved_at: i.resolved_at || "" }));
   return {
     project: {
       id: project.id,
@@ -1560,12 +2204,28 @@ export async function clientProjectView(sr, project) {
       organization_name: project.organization_name || "",
       target_date: project.target_date || "",
       quantity_range: project.quantity_range || "",
+      quantity_label: quantityLabel(project),
+      order_type: project.order_type || "",
+      decoration_methods: project.decoration_methods ?? [],
       garment_categories: project.garment_categories ?? [],
       submitted_at: project.submitted_at || project.created_date,
       confirmed_delivery: project.confirmed_delivery || "",
       brief: project.client_summary || "",
     },
-    stage: clientStage(project, { pendingQuote, pendingArtwork, proposedConsultation }),
+    stage: clientStage(project, { pendingQuote, pendingArtwork, proposedConsultation, finance, fulfillment, replaceFiles }),
+    finance,
+    payments,
+    fulfillment,
+    delivery: {
+      method: project.fulfilment_method || "",
+      promised_date: project.confirmed_delivery ? String(project.confirmed_delivery).slice(0, 10) : "",
+      requested_date: project.target_date || "",
+      ship_to: project.fulfilment_method === "shipping" ? project.ship_to || null : null,
+    },
+    issues,
+    can_report_issue: ["production", "quality_inspection", "delivery", "completed"].includes(project.status),
+    can_reorder: project.status === "completed",
+    reorder_of: project.reorder_of_code || "",
     stages: CLIENT_STAGES.map(({ key, label, copy }) => ({ key, label, copy })),
     revision: { allowance: revisionAllowance(project), used: revision.includedUsed, remaining: revision.remaining, next_number: revision.number, next_included: revision.included },
     items: items.map((i) => ({ id: i.id, garment_category: i.garment_category, quantity: i.quantity })),
@@ -1588,7 +2248,35 @@ export const clientProjectSummary = (project) => ({
   organization_name: project.organization_name || "",
   target_date: project.target_date || "",
   quantity_range: project.quantity_range || "",
+  quantity_label: quantityLabel(project),
   garment_categories: project.garment_categories ?? [],
   submitted_at: project.submitted_at || project.created_date,
   confirmed_delivery: project.confirmed_delivery || "",
+  payment_status: project.payment_status || "",
+  balance_due: project.balance_due ?? 0,
+  archived: !!project.archived_at,
 });
+
+export function quantityLabel(project) {
+  const n = Number(project?.quantity_exact);
+  if (Number.isFinite(n) && n > 0) return `${n} piece${n === 1 ? "" : "s"}`;
+  if (project?.quantity_undecided) return "Not sure yet";
+  return project?.quantity_range || "";
+}
+
+// Assigns a team member to a project once. The SDK's filter() returns an array without page options
+// and a page with them; the original code read `.items` off the array, never found the existing row
+// and created a duplicate on every repeat. rows() handles both shapes.
+export async function ensureAssignment(sr, project, { email, name = "", by = "" }) {
+  const address = String(email ?? "").trim().toLowerCase();
+  const found = await rows(sr.entities.ProjectAssignment, { project_id: project.id, email: address }, undefined, 5);
+  if (found.length) return { assignment: found[0], existing: true };
+  const assignment = await sr.entities.ProjectAssignment.create({
+    project_id: project.id,
+    project_code: project.project_code,
+    email: address,
+    name,
+    assigned_by: by,
+  });
+  return { assignment, existing: false };
+}

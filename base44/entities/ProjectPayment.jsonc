@@ -1,0 +1,109 @@
+{
+  "name": "ProjectPayment",
+  "type": "object",
+  "description": "Financial ledger: payments received, refunds and credits.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "payment",
+        "refund",
+        "credit"
+      ]
+    },
+    "amount": {
+      "type": "number",
+      "description": "Always positive; kind gives the direction"
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "square",
+        "card",
+        "cash",
+        "check",
+        "bank_transfer",
+        "other"
+      ]
+    },
+    "reference": {
+      "type": "string",
+      "description": "Receipt, check or transfer reference"
+    },
+    "received_at": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "recorded",
+        "voided"
+      ]
+    },
+    "void_reason": {
+      "type": "string"
+    },
+    "voided_at": {
+      "type": "string"
+    },
+    "voided_by": {
+      "type": "string"
+    },
+    "recorded_by": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "square"
+      ]
+    },
+    "provider_payment_id": {
+      "type": "string",
+      "description": "Reserved for a future Square integration"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created it"
+    }
+  },
+  "required": [
+    "project_id",
+    "kind",
+    "amount",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
