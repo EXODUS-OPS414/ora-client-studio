@@ -18,7 +18,9 @@ import {
  * without logs: `counted`, `limited`, or `not-counted:<no_ip|error|timeout>`, then `; hmac` or
  * `; fallback-hash` for whether the hash secret is set, then the buckets that counted it
  * (`; buckets=ip,contact,global`) or refused it (`; limited-by=contact`). It never contains an
- * address, a contact or a key.
+ * address, a contact or a key. TanStack Start rebuilds the response when a server function
+ * throws, keeping the 429 status but dropping these headers, so a refusal arrives as HTTP 429
+ * with RATE_LIMIT_MESSAGE and no X-ORA-Throttle or Retry-After.
  *
  * A request sent with `X-ORA-Diagnose: ip` also gets `X-ORA-Seen-Address`: the forwarding headers
  * of that same request as this server received them. It only tells callers about themselves (and

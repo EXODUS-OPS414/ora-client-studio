@@ -357,3 +357,46 @@ How it behaves:
 
 ### PR #1
 Open, `mergeable: true`, `mergeable_state: clean`. It is 16 commits ahead of `main` (`fe1aa34`) and 0 behind.
+
+## 14. Live rate-limit test on test data (2026-12-09)
+
+**Setup**
+- `SUBMISSION_HASH_SECRET` is set on main and on the branch.
+- The branch sandbox's four server files matched `39635bf` exactly.
+
+**Run 1:** six submissions, each with a different contact. All six were accepted, and every response read `X-ORA-Throttle: not-counted:error; hmac; buckets=none`.
+- **Bug:** with an options object, `filter()` returns `{ items, has_more, next_cursor }`, not an array. Every attempt was recorded, then the ranking failed, and the limiter failed open.
+- **Fixed** in `e21645d`. The unit-test store now returns the SDK's page shape, and 8 tests fail against the old code.
+- The fix was pulled into the branch with `github/sync?branch_id=…` and confirmed in the sandbox.
+- The 19 orphaned test-data rows were removed.
+
+**Client address, seen live** (`X-ORA-Diagnose: ip`):
+- Example: `cf-connecting-ip=160.79.106.228; x-forwarded-for=160.79.106.228, 172.71.147.52, 10.194.217.125; true-client-ip=160.79.106.228`.
+- Cloudflare's edge sets it, and it matches the first `x-forwarded-for` hop.
+- A request with forged `CF-Connecting-IP`, `True-Client-IP`, `X-Forwarded-For` and `X-Real-IP` was refused with HTTP 403 before reaching the app.
+- This test environment's outbound address changes on every request (`160.79.106.x`), so the per-IP limit cannot be triggered from here. It needs one real network.
+
+**Run 2:** six submissions to one contact.
+
+| # | Result | Headers |
+| --- | --- | --- |
+| 1 | HTTP 403 at the edge (forged IP headers) | none from the app |
+| 2–4 | accepted, ORA-2026-0023…0025 | `counted; hmac; buckets=ip,contact,global` |
+| 5–6 | **HTTP 429**, rate-limit message | none (see below) |
+
+Records: 9 rows = 3 accepted × 3 buckets:
+- one contact key ×3;
+- 3 different IP keys;
+- `global` ×3.
+
+**Run 3:** global ceiling. With 46 synthetic `global` rows added (test data, removed afterwards) on top of 3 real ones, the 50th submission was accepted (ORA-2026-0026) and the 51st was refused with **HTTP 429**. The bucket held exactly 50 rows, and the refused attempt left none.
+
+**Records**
+- Every key is 64-hex or `global`.
+- No raw IP and no email appears in any record.
+- No key equals an unkeyed SHA-256 or the fallback hash of the addresses or contact used, so the secret is in effect.
+- Production `SubmissionThrottle` holds 0 rows, and the production fingerprint is unchanged.
+
+**Refused responses carry no `X-ORA-Throttle` or `Retry-After`.** TanStack Start rebuilds the response when a server function throws: it keeps the status and drops custom headers. The refusal reason above was read from the records.
+
+**Still to prove:** the 6th submission refused by the per-IP limit, from one real network such as a home connection or phone. It cannot be done from this environment.
