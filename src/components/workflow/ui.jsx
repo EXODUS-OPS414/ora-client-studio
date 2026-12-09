@@ -294,3 +294,18 @@ export function KeyValue({ label, children }) {
     </div>
   );
 }
+
+// Brings the element a link points at (#anchor or ?focus=) into view and outlines it briefly, so
+// an email, alert or queue link lands on the exact item rather than the top of the page.
+export function useLandOn(target, deps = []) {
+  useEffect(() => {
+    if (!target) return undefined;
+    const el = document.getElementById(target);
+    if (!el) return undefined;
+    el.scrollIntoView({ block: "start" });
+    el.classList.add("ring-1", "ring-foreground");
+    const timer = setTimeout(() => el.classList.remove("ring-1", "ring-foreground"), 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, ...deps]);
+}

@@ -1,11 +1,11 @@
 import { useCallback } from "react";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { getClientProject } from "@/lib/workflow-fns";
 import { CLIENT_TAB_KEYS } from "@/lib/workflow-model";
 import { describeError } from "@/lib/useCommand";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { ClientProject } from "@/components/portal/ClientProject";
-import { Button, ErrorNotice } from "@/components/workflow/ui";
+import { Button, ErrorNotice, useLandOn } from "@/components/workflow/ui";
 
 export const Route = createFileRoute("/_authed/projects/$code")({
   validateSearch: (search) => ({ tab: CLIENT_TAB_KEYS.includes(search.tab) ? search.tab : undefined }),
@@ -42,6 +42,8 @@ function ProjectPage() {
   const { tab } = Route.useSearch();
   const router = useRouter();
   const reload = useCallback(() => router.invalidate(), [router]);
+  const hash = useRouterState({ select: (s) => s.location.hash });
+  useLandOn(hash, [tab, view]);
 
   if (!view) {
     return (

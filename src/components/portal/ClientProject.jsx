@@ -13,6 +13,7 @@ import { Breadcrumbs, Button, Empty, ErrorNotice, KeyValue, Panel, TabLinks } fr
 import { FileUploader } from "@/components/workflow/FileUploader";
 import { ProjectBoard } from "@/components/workflow/ProjectBoard";
 import { QuoteLines } from "@/components/workflow/QuoteLines";
+import { DeliveryCard, IssuesCard, PaymentCard, ReorderCard } from "@/components/portal/ClientOrderCards";
 import { cn } from "@/lib/utils";
 
 export function ClientProject({ view, user, tab, reload }) {
@@ -44,7 +45,7 @@ export function ClientProject({ view, user, tab, reload }) {
           <ul className="mt-2 flex flex-wrap gap-2">
             {stage.actions.map((action) => (
               <li key={action.key}>
-                <Link {...tabLink(action.tab)} hash={action.key === "consultation" ? "consultation" : action.key === "quote" ? `quote-${action.id}` : `approval-${action.id}`} className="inline-flex min-h-[44px] items-center gap-2 bg-foreground px-4 text-[12.5px] text-primary-foreground">
+                <Link {...tabLink(action.tab)} hash={action.anchor ? action.anchor : action.key === "consultation" ? "consultation" : action.key === "quote" ? `quote-${action.id}` : action.key === "files" ? `file-${action.id}` : `approval-${action.id}`} className="inline-flex min-h-[44px] items-center gap-2 bg-foreground px-4 text-[12.5px] text-primary-foreground">
                   {action.label}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
@@ -95,38 +96,47 @@ function StageTracker({ view }) {
   );
 }
 
-function Overview({ view }) {
+function Overview({ view, cmd, draftPrefix }) {
   const { project } = view;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Panel title="Updates">
-        {view.events.length ? (
-          <ol className="divide-y divide-border">
-            {view.events.slice(0, 12).map((e) => (
-              <li key={e.id} className="px-4 py-3">
-                <p className="whitespace-pre-line text-[13px] leading-relaxed">{e.summary}</p>
-                {e.body ? <p className="mt-1 whitespace-pre-line text-[12px] text-muted-foreground">{e.body}</p> : null}
-                <p className="mt-1 text-[10.5px] text-muted-foreground">
-                  {formatDateTime(e.occurred_at)} · {e.by === "you" ? "You" : "ORA studio"}
-                </p>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>No updates yet.</Empty>
-        )}
-      </Panel>
-      <Panel title="Your request">
-        <dl className="px-4 py-2">
-          <KeyValue label="Submitted">{formatDate(project.submitted_at)}</KeyValue>
-          <KeyValue label="Requested date">{formatDate(project.target_date) || "Flexible"}</KeyValue>
-          {project.confirmed_delivery ? <KeyValue label="Confirmed delivery">{formatDate(project.confirmed_delivery)}</KeyValue> : null}
-          <KeyValue label="Quantity">{project.quantity_range}</KeyValue>
-          <KeyValue label="Garments">{view.items.map((i) => i.garment_category).join(", ") || project.garment_categories.join(", ")}</KeyValue>
-          <KeyValue label="Revisions included">{`${view.revision.allowance} (${view.revision.remaining} left)`}</KeyValue>
-        </dl>
-        {project.brief ? <p className="whitespace-pre-line border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted-foreground">{project.brief}</p> : null}
-      </Panel>
+      <div className="space-y-5">
+        <PaymentCard view={view} />
+        <DeliveryCard view={view} cmd={cmd} draftPrefix={draftPrefix} />
+        <IssuesCard view={view} cmd={cmd} draftPrefix={draftPrefix} />
+        <Panel title="Updates">
+          {view.events.length ? (
+            <ol className="divide-y divide-border">
+              {view.events.slice(0, 12).map((e) => (
+                <li key={e.id} className="px-4 py-3">
+                  <p className="whitespace-pre-line text-[13px] leading-relaxed">{e.summary}</p>
+                  {e.body ? <p className="mt-1 whitespace-pre-line text-[12px] text-muted-foreground">{e.body}</p> : null}
+                  <p className="mt-1 text-[10.5px] text-muted-foreground">
+                    {formatDateTime(e.occurred_at)} · {e.by === "you" ? "You" : "ORA studio"}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty>No updates yet.</Empty>
+          )}
+        </Panel>
+      </div>
+      <div className="space-y-5">
+        <ReorderCard view={view} />
+        <Panel title="Your request">
+          <dl className="px-4 py-2">
+            <KeyValue label="Submitted">{formatDate(project.submitted_at)}</KeyValue>
+            <KeyValue label="Requested date">{formatDate(project.target_date) || "Flexible"}</KeyValue>
+            {project.confirmed_delivery ? <KeyValue label="Confirmed delivery">{formatDate(project.confirmed_delivery)}</KeyValue> : null}
+            {project.organization_name ? <KeyValue label="Organization">{project.organization_name}</KeyValue> : null}
+            <KeyValue label="Quantity">{project.quantity_label || project.quantity_range}</KeyValue>
+            <KeyValue label="Garments">{view.items.map((i) => i.garment_category).join(", ") || project.garment_categories.join(", ")}</KeyValue>
+            <KeyValue label="Revisions included">{`${view.revision.allowance} (${view.revision.remaining} left)`}</KeyValue>
+          </dl>
+          {project.brief ? <p className="whitespace-pre-line border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted-foreground">{project.brief}</p> : null}
+        </Panel>
+      </div>
     </div>
   );
 }

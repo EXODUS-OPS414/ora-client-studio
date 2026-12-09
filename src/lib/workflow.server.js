@@ -688,7 +688,7 @@ function planCommand(command, ctx) {
         visible_to_client: fromClient,
         subject_type: "ProjectIssue",
       });
-      if (fromClient) plan.notify.push(studioAlert(project, "issue_reported", `Issue reported — ${code}`, `${input.category.replace(/_/g, " ")}: ${clip(input.description, 1500)}`, "production", "issue"));
+      if (fromClient) plan.notify.push(studioAlert(project, "issue_reported", `Issue reported — ${code}`, `${input.category.replace(/_/g, " ")}: ${clip(input.description, 1500)}`, "production", "issues"));
       break;
     }
 

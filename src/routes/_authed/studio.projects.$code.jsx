@@ -7,7 +7,7 @@ import { describeError } from "@/lib/useCommand";
 import { formatDate, isOverdue } from "@/lib/format";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { Breadcrumbs, Button, ErrorNotice, TabLinks } from "@/components/workflow/ui";
+import { Breadcrumbs, Button, ErrorNotice, TabLinks, useLandOn } from "@/components/workflow/ui";
 import { ProjectProvider } from "@/components/studio/project/context";
 import { primaryAction } from "@/components/studio/project/actions";
 import { ActivityTab, OverviewTab } from "@/components/studio/project/OverviewTab";
@@ -24,6 +24,8 @@ export const Route = createFileRoute("/_authed/studio/projects/$code")({
     tab: PROJECT_TAB_KEYS.includes(search.tab) ? search.tab : undefined,
     from: safeStudioReturn(search.from) || undefined,
     action: typeof search.action === "string" && /^[a-z_:0-9-]{1,90}$/i.test(search.action) ? search.action : undefined,
+    // An element id to land on (from studio alert emails): e.g. issues, ledger, payment-<id>.
+    focus: typeof search.focus === "string" && /^[a-z0-9-]{1,90}$/i.test(search.focus) ? search.focus : undefined,
   }),
   loaderDeps: () => ({}),
   loader: ({ params }) => getStudioProject({ data: { code: params.code } }),
@@ -101,16 +103,8 @@ export function StudioProjectPage() {
     [navigate],
   );
 
-  // A link with #anchor (from a queue) lands on that item.
-  useEffect(() => {
-    if (!hash) return undefined;
-    const el = document.getElementById(hash);
-    if (!el) return undefined;
-    el.scrollIntoView({ block: "start" });
-    el.classList.add("ring-1", "ring-foreground");
-    const timer = setTimeout(() => el.classList.remove("ring-1", "ring-foreground"), 2500);
-    return () => clearTimeout(timer);
-  }, [hash, tab, view]);
+  // A link with #anchor (from a queue) or ?focus= (from an alert email) lands on that item.
+  useLandOn(hash || search.focus, [tab, view]);
 
   // An open action form scrolls into view (deep link or the mobile action bar).
   useEffect(() => {
