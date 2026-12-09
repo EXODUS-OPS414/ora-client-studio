@@ -5,7 +5,8 @@ Prepared 2026-12-09 for approval. **Nothing here has been changed yet.**
 Sources:
 - the domain's public DNS, read through dns.google;
 - registry data from Verisign RDAP;
-- Base44's guides "Connecting an external domain" and "Sending emails".
+- Base44's guides "Connecting an external domain" and "Sending emails";
+- Squarespace's help articles "Edit your domain's DNS records" and "DNS records for web hosting" (last updated 2026-12-07), read 2026-12-09.
 
 ## 1. Where the domain is today
 
@@ -13,7 +14,7 @@ Sources:
 | --- | --- |
 | Registrar | **Squarespace Domains II LLC** (IANA 895). Squarespace took over Google Domains. Registered 2025-11-26, expires **2027-11-26**. Status: client delete and transfer prohibited (normal locks). |
 | DNS host | Squarespace Domains, on Google Cloud DNS nameservers `ns-cloud-a1` to `ns-cloud-a4.googledomains.com`. **Change records in the Squarespace Domains panel. Do not change nameservers.** |
-| DNSSEC | Off, no DS record. Nothing to adjust. |
+| DNSSEC | Off: no DS or DNSKEY record (checked 2026-12-09). It must stay off, because Squarespace allows an ALIAS record only with DNSSEC off. |
 
 **Current records**, all names that answer publicly:
 
@@ -47,28 +48,33 @@ In Squarespace Domains → `oracollectivestudios.com` → **DNS** (DNS settings)
 
    They usually sit together in a **"Squarespace Defaults"** preset; deleting that preset removes them. **Do not delete the "Google Workspace" preset**, or any MX or TXT record.
 3. **Turn off** any domain forwarding or parking for the domain, if shown. It can add hidden records.
-4. **Add** (leave TTL at its default; host is `@` or `www` only):
+4. **Check DNSSEC:** DNS → **DNSSEC**. "DNS Security Extensions" must be **off**, which it is today. Squarespace requires this for an ALIAS record.
+5. **Add**, under DNS Settings → **Custom Records** → **Add record** (leave TTL at its default; Name is `@` or `www` only):
 
-   | Type | Host | Value |
-   | --- | --- | --- |
-   | A | `@` | `216.24.57.1` |
-   | CNAME | `www` | `base44.onrender.com` |
+   | Type | Name | Data | |
+   | --- | --- | --- | --- |
+   | **ALIAS** | `@` | `base44.onrender.com` | Base44's preferred root record |
+   | CNAME | `www` | `base44.onrender.com` | |
 
-   Base44 prefers ANAME/ALIAS at the root. Squarespace Domains offers no ALIAS type, so the A record is Base44's documented fallback. `base44.onrender.com` currently resolves into the same `216.24.57.x` block.
-5. **In Base44**, Dashboard → **Domains** → **Connect domain** → `oracollectivestudios.com`:
-   - Choose **Connect a different way → Set up manually**, since steps 2–4 are done by hand.
+   - Squarespace supports ALIAS for `@`. Its guide: Type **ALIAS**, Name `@`, Data the target domain.
+   - An ALIAS sits beside the MX and TXT records at `@` without affecting them.
+   - **Fallback only if Squarespace refuses the ALIAS:** use A, `@`, `216.24.57.1` instead. This is Base44's documented alternative. Never add both.
+   - Squarespace asks for your password or 2FA when you add each record.
+6. **In Base44**, Dashboard → **Domains** → **Connect domain** → `oracollectivestudios.com`:
+   - Choose **Connect a different way → Set up manually**, since steps 2–5 are done by hand.
+   - On the DNS instructions, pick the **ANAME/ALIAS** tab. Use the **A record** tab only if you used the fallback.
    - Then click **Verify domain**.
    - Connecting the root also connects `www`, which redirects to `oracollectivestudios.com`.
    - Base44 issues the HTTPS certificate itself; with no CAA record, nothing blocks it.
-6. **Wait for Verified.** It usually takes minutes; allow up to 48 hours.
+7. **Wait for Verified.** It usually takes minutes; allow up to 48 hours.
 
-**The alternative:** let Base44 do steps 2–4 itself ("Set up DNS for me", by signing in to Squarespace through `_domainconnect`). Base44 says this replaces only the root and `www` records and leaves MX and TXT alone. The manual route is recommended so every change can be checked against the backup.
+**The alternative:** let Base44 do steps 2–5 itself ("Set up DNS for me", by signing in to Squarespace through `_domainconnect`). Base44 says this replaces only the root and `www` records and leaves MX and TXT alone. The automatic route adds an **A** record, not an ALIAS. The manual route is recommended, so the root gets the ALIAS and every change can be checked against the backup.
 
 ## 3. What this does and doesn't touch
 
 - **info@ mail keeps working.** The MX, SPF and DKIM records are untouched, and nameservers stay the same.
 - **No visitor downtime.** The old Squarespace site isn't active.
-- **Rollback:** delete the two new records and restore the Squarespace ones from the backup. They are also listed above.
+- **Rollback:** delete the two new records (the ALIAS, or the fallback A, and the `www` CNAME) and restore the Squarespace ones from the backup. They are also listed above.
 
 ## 4. Order of steps: publish first
 
@@ -78,7 +84,7 @@ The custom domain serves whatever is **published**. No Base44 page redirects are
 
 1. Approve: merge PR #1, then **Publish** from the Base44 editor.
 2. Claude runs `live-verify.cjs` on `uppish-ora-studio-flow.base44.app`. It checks that the homepage is the approved intake, that the greeting causes no flash, that leads and limits work, and that anonymous `StudioSetting` reads are refused.
-3. Make the DNS changes (§2) and verify the domain in Base44.
+3. Make the DNS changes (§2) and verify the domain in Base44. Only after explicit approval.
 4. Claude checks:
    - `https://oracollectivestudios.com` shows the approved intake over HTTPS;
    - `www` redirects to the root;

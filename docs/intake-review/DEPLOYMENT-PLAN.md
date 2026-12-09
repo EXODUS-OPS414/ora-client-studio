@@ -95,9 +95,10 @@ Pro limits for unregistered recipients: 2,000 emails per hour and 2,000 differen
 ## 5. Rollback
 
 - **Never re-apply the old `StudioSetting` read rule (`{}`).** Since §8 it is admin-only in production, and every rollback must keep it that way.
-- **Site:** in Version history, restore code checkpoint `6b10ac42df48c2e211c6e777` and publish. Or revert the merge commit on GitHub and publish.
-  - **Either way, keep `base44/entities/StudioSetting.jsonc` at the PR version.** Restoring the old file re-opens the exposure, because schema files apply live.
-  - Restore the site code but keep `base44/entities` from the PR.
+- **Site: use the GitHub revert below, not a checkpoint restore.**
+  - Base44's checkpoint restore brings back code, functions **and schemas**. Checkpoint `6b10ac42df48c2e211c6e777`, the version live today, predates the §8 lockdown, so restoring it would re-open `StudioSetting`.
+  - Use a checkpoint restore only if GitHub is unavailable. Then immediately confirm `StudioSetting` read is admin-only (§16).
+  - The tested procedure (§16) reverts the merge but keeps `base44/entities` from the PR, then publishes from the editor.
 - **Schema:** nothing to undo. The changes delete no data. Removing `SubmissionThrottle` is harmless.
 - **Data:** none of these steps changes existing records. If records are ever damaged, restore from the CSV exports or the private snapshot.
 - **Branch:** deleting the imported branch discards its page code but **not** its schema changes, which are already live (intended).
@@ -413,3 +414,79 @@ Records: 9 rows = 3 accepted × 3 buckets:
 | Production | Records unchanged: 15 tables and 16 entities match the fingerprint. `StudioSetting` is admin-only for every operation. Anonymous list returns `[]`; by id returns 404. Production `SubmissionThrottle` holds 0 rows. `main` is still `fe1aa34`. |
 
 Checks: 59/59 unit tests (new: email hold, IPv6 /64, refusal message, diagnostic removed), 65/65 browser checks including axe, lint and build clean. The branch sandbox serves `f943777`, confirmed file by file.
+
+## 16. Final launch preparation (2026-12-09, PR head `06f06b4`)
+
+### State checked today
+
+- **PR #1:** open and mergeable ("clean"); 22 commits; no CI configured.
+  - `main` has moved to `062cf18`, Base44's bot commit "Update base44 packages". It raises `@base44/sdk` to 0.8.65, which the PR already has.
+  - A local trial merge into `062cf18` succeeds, and the merged tree is identical to the PR head.
+  - At the PR head: `npm test` passes 59/59, and `npm run build` succeeds.
+- **Live today:**
+  - checkpoint `6b10ac42df48c2e211c6e777`, git `fe1aa34`;
+  - the homepage still says "Order custom apparel".
+- **Production permissions:**
+  - `StudioSetting` and `SubmissionThrottle` are admin-only for read, create, update and delete. The PR's `.jsonc` files match.
+  - Anonymous list returns `[]`; anonymous read by id returns 404.
+  - Production `SubmissionThrottle` has 0 rows.
+- **Production data:** the fingerprint of all 15 entities and the schema list is unchanged from the baseline, before and after today's tests.
+- **IP diagnostic:** there is no `X-ORA-Diagnose` or `X-ORA-Seen-Address` anywhere in `src/` at the PR head. Live responses confirmed this in §15.
+
+### Studio acceptance test: 14 of 14 pass
+
+Run on the branch preview, on test data, signed in as the app owner through Base44's one-time sign-in (`embed-url`). All 9 server calls in the run carried the test-data pin.
+
+| # | Result |
+| --- | --- |
+| 1 | Command centre: New inquiries 30 |
+| 2 | Search `ORA-2026-0030` shows only that row. *Inquiry received* lists 30; *Scope review* lists 0. |
+| 3 | 0017 shows T-shirts, 50–99 and Artwork ready in the brief and line items |
+| 4 | JPG: HTTP 200, `image/jpeg`, JPEG signature. PDF: HTTP 200, `application/pdf`, `%PDF` signature. |
+| 5 | Status *Scope review* and next action kept after a reload. New 30→29, Scope review 0→1. |
+| 6 | The internal note is kept, marked "Internal", and stored with `visible_to_client` false |
+| 7 | "Update from the studio" appears, marked "Client visible" |
+| 8 | Task added, then marked done; still done after a reload |
+| 9 | File review: Reviewed → Reopen after a reload → Reviewed after a reload |
+| 10 | The Failed filter lists the "verified custom domain" and "held" email failures. Retry was not pressed. |
+| 11 | Studio email and default owner both read `info@oracollectivestudios.com` |
+| 12 | Response target 25, then 24; each kept after a reload |
+| 13 | With intake closed, a fresh visit shows "The studio is at capacity". A visitor who already had the form open and pressed Send got HTTP 423 with "The studio is not accepting new projects right now.", and the answers were kept. After reopening, the next submission was accepted (`ORA-2026-0031`). |
+| 14 | After sign-out, `/studio` redirects to `/login?returnTo=/studio`; no token is left |
+
+Test data afterwards: response target 24, intake open.
+
+### Release procedure, after approval only
+
+1. **Back up:** create a production data checkpoint (Base44 data versions). Note the current code checkpoint `6b10ac42df48c2e211c6e777`.
+2. **Merge** PR #1 into `main` on GitHub with a merge commit (not squash), so the rollback below stays a single `git revert -m 1`.
+3. **Publish** from the Base44 editor on `main`. Never `base44 deploy`.
+4. **Verify** on `https://uppish-ora-studio-flow.base44.app`:
+   - run `tests/live/live-verify.cjs`;
+   - the homepage is the approved intake;
+   - the throttle header reads `counted; hmac; buckets=ip,contact,global`;
+   - anonymous `StudioSetting` reads still return nothing;
+   - production data is unchanged apart from the labelled test leads, which are then deleted.
+5. **Domain:** DOMAIN-SETUP.md §2, then the delivery tests in DOMAIN-SETUP.md §5. After that, the one-line `PUBLISHED_ORIGIN` change.
+
+### Rollback procedure (rehearsed locally 2026-12-09)
+
+```sh
+git checkout main && git pull
+git revert -m 1 --no-edit <merge-commit>
+git checkout <merge-commit> -- base44/entities   # keep admin-only entity files
+git commit -m "Roll back site code; keep admin-only entity files"
+git push origin main
+```
+
+Then **Publish** from the editor and confirm anonymous `StudioSetting` reads still return `[]`.
+
+In the rehearsal:
+- the result matched `062cf18` exactly outside `base44/entities`, so it is the code live today;
+- it matched the PR exactly inside `base44/entities`;
+- it built.
+
+Data needs no rollback: the release changes no existing records. If records are ever damaged, use the data checkpoint from step 1.
+
+If the domain is already connected, rollback leaves DNS as it is, and the domain serves the restored site.
+

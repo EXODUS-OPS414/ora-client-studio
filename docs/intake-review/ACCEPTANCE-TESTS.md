@@ -54,6 +54,11 @@ Open that exact link once per browser before testing. The `base44_data_env=dev` 
 
 ## B. Studio acceptance test (signed in as a studio admin)
 
+> **Run 2026-12-09: 14 of 14 pass** on the branch preview with test data. Claude signed in as the app owner through Base44's one-time sign-in link. Results are in DEPLOYMENT-PLAN.md §16.
+>
+> - When intake is closed, the public page shows "The studio is at capacity" instead of the form.
+> - A visitor whose form was already open gets the closed message when they send, and their answers are kept.
+
 1. Open the preview link above first, so Test Data is pinned.
 2. Click **Sign in** (top right) and use your **app** admin account.
 3. Everything below then reads and writes Test Data only.
