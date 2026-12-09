@@ -154,3 +154,26 @@ Public DNS afterwards:
   - About 2 credits per email.
   - Replies then reach info@.
 
+## 8. Custom sending address (prepared 2026-12-09, awaiting DNS approval)
+
+**Base44 setup:** started through the API.
+- Sender name `ORA Collective Studios`, from address `info@oracollectivestudios.com`.
+- Status: `pending_user_dns_configuration`; email domain id `6b194f967530d832182ab6aa`.
+- Until the records verify, Base44 keeps sending from its default address, so the live site is unaffected.
+
+**Records Base44 issued.** Add them in Squarespace as Custom Records, with Name only (Squarespace adds the domain) and TTL at its default:
+
+| # | Type | Name | Data |
+| --- | --- | --- | --- |
+| 1 | CNAME | `em` | `u120439145.wl146.sendgrid.net` |
+| 2 | CNAME | `s1._domainkey` | `s1.domainkey.u120439145.wl146.sendgrid.net` |
+| 3 | CNAME | `s2._domainkey` | `s2.domainkey.u120439145.wl146.sendgrid.net` |
+| 4 (recommended) | TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r; pct=100` |
+
+**Safety:**
+- `em`, `s1._domainkey`, `s2._domainkey` and `_dmarc` do not exist today, so nothing is overwritten.
+- Google Workspace stays as it is: MX, SPF at `@`, and `google._domainkey`. The Base44 records sit beside them, and Base44 needs no SPF or DKIM TXT change.
+- DMARC with `p=none` only reports; it never blocks mail. Workspace DKIM (`d=oracollectivestudios.com`) already aligns.
+
+**Rollback:** delete the added records. Mail falls back to Base44's default address once sending is disabled.
+
