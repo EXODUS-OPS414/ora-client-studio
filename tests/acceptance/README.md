@@ -42,3 +42,18 @@ Results are written to `tests/acceptance/.out/results.json` and screenshots to
 
 The sandbox preview runs in development mode, so pages take 10–15 s to become interactive. The
 helpers wait for hydration and for the expected content rather than using fixed delays.
+
+## Simulated customer scenario
+
+`scenario-little-harvard.cjs` runs one realistic order end to end on Test Data: "Little Harvard
+Academy (SIMULATED)" orders 11 embroidered quarter-zips for $350, using client A's test account.
+It books no consultation, so no calendar event is created, and it processes no payment. Besides
+pass/fail checks it records **observations** (what the business would have to work around).
+
+```sh
+cp tests/acceptance/.out/results.json /tmp/results-backup.json   # the scenario overwrites it
+node tests/acceptance/scenario-little-harvard.cjs                 # new project from the intake
+node tests/acceptance/scenario-little-harvard.cjs ORA-2026-0042   # resume an existing project at the quote
+```
+
+Results and findings: `docs/operations/PRE-LAUNCH-AUDIT.md`, appendix H.
