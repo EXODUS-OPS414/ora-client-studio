@@ -1,6 +1,6 @@
 # Connecting oracollectivestudios.com to ORA Client Studio
 
-Prepared 2026-12-09 for approval. **Nothing here has been changed yet.**
+Prepared 2026-12-09 for approval. **Nothing here has been changed yet.** The site was published on 2026-12-09 (DEPLOYMENT-PLAN.md §17), so §4 step 1 is done. DNS was rechecked after publishing and still matches §1 exactly. The DNS cutover waits for your approval.
 
 Sources:
 - the domain's public DNS, read through dns.google;

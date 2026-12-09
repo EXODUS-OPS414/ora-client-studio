@@ -1,6 +1,6 @@
 # Deployment plan: PR #1 → ORA Client Studio (Base44)
 
-**Status (2026-12-08):** Steps 1 to 5 are done, and the `StudioSetting` exposure is **closed in production** (§8). Nothing has been merged or published. Each remaining step marked **approve** waits for you.
+**Status (2026-12-09): released.** PR #1 was merged (`2e49e3e`) and published to production at 05:55 UTC. Live verification passed (§17). The custom domain is the next step and waits for your approval (DOMAIN-SETUP.md).
 
 **Evidence (read-only, 2026-12-08):**
 - the Base44 Apps API, read with your access token (GET requests only);
@@ -489,4 +489,19 @@ In the rehearsal:
 Data needs no rollback: the release changes no existing records. If records are ever damaged, use the data checkpoint from step 1.
 
 If the domain is already connected, rollback leaves DNS as it is, and the domain serves the restored site.
+
+## 17. Production release (2026-12-09)
+
+| Step | Result |
+| --- | --- |
+| 1. Backup | Base44 data checkpoints are **not available** on this plan: the API answers "Version history is not enabled for this workspace" (403). A full export was made instead and stored privately in Google Drive, owner-only: "ORA Client Studio backup 2026-12-09 pre-release (private - production records).tar.gz". It holds all 16 entities (11 records), the schemas, the app configuration, the email templates and the code checkpoints. The Drive copy was downloaded again and matches: SHA-256 `1aeb6d22bc63134a63ca8694d08d55ef7d6f5e3826b4046b3395bbd0db2ac80b`, and all 27 file checksums. |
+| 2. Merge | Rechecked first: mergeable and "clean". Both `.jsonc` files are admin-only. Merged with a merge commit: **`2e49e3e`**. Base44 pulled `main` (24 commits) and built saved version **`6b18ed063e1638d6d370887e`**. Afterwards, production rules are still admin-only and anonymous `StudioSetting` reads still return `[]`. |
+| 3. Publish | That saved version was published with Base44's publish endpoint, the editor's Publish action, at 05:55:02 UTC. This was not the CLI deploy. Live: `2e49e3e`. `SUBMISSION_HASH_SECRET` is present on main. |
+| 4. Live verification | `live-verify.cjs`: **14/14**. Anonymous reads of `StudioSetting`, `SubmissionThrottle`, `Project`, `ProjectFile` and `ClientProfile` are all refused. The page carries no private settings or studio address. No greeting flash. Anonymous JPG and PDF uploads work. Rate-limit header: `counted; hmac; buckets=ip,contact,global`. Email lead and phone lead were both saved. |
+| | Signed in, on the live site: **9/9**. The homepage is the intake ("Begin your project"; the old "Order custom apparel" is gone). Anonymous `/studio` → `/login`. The dashboard lists the test leads. Both private files open through signed links with the correct JPG and PDF signatures. Status, next action and internal note are kept after a reload. The phone lead shows its number. The Failed automations show "verified custom domain". Settings read correctly and were not saved. Sign-out works. |
+| | Live rate limit: the 4th submission in 15 minutes for one contact was refused with HTTP 429 and "Please try again in about 12 minutes. Your answers are still here."; the answers were kept. Throttle keys are 64-character hashes (plus `global`), with no IP or email. |
+| 5. Records | The four labelled test leads (`ORA-2026-0002` to `0005`) and their 35 related rows were deleted, along with 12 throttle rows: 39 deletions, all HTTP 200. **Every production record now equals the backup.** The only difference is the owner's `User.updated_date`, from the admin sign-in. The two uploaded test files remain in private storage, unreferenced. |
+| 6. Rollback | Not needed. The procedure in §16 stands. The merge commit to revert is `2e49e3e`. |
+
+Not yet working, as expected: email to anyone who is not a registered user (customers and info@). It starts once `oracollectivestudios.com` is verified (DOMAIN-SETUP.md §5). **Do not advertise until both deliveries are confirmed.**
 
