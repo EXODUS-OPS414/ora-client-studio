@@ -38,6 +38,7 @@ Results are written to `tests/acceptance/.out/results.json` and screenshots to
 | p10 | client B, admin (desktop and phone) | Expired session mid-save (draft kept, sign-in link returns). Signed-out deep link → sign-in with return. Invalid links. Keyboard tabs. Phone action bar. |
 | p11 | admin | Failed notification (simulated in Test Data by `make-failed-delivery.py`) → Failed queue → Resend once (double click) → delivered. Business state unchanged. |
 | p12 | admin, client B (Android) | Whiteboard visibility (internal and shared). Quote changes requested → v2 replaces v1 → accepted. Client A can't see B's notes. |
+| p13 | client B (phone), admin | Client upload → Artwork to review → the exact file → needs replacement (note required) → the client sees the note. The Follow-up due KPI matches its queue, and items return to it. |
 
 The sandbox preview runs in development mode, so pages take 10–15 s to become interactive. The
 helpers wait for hydration and for the expected content rather than using fixed delays.
