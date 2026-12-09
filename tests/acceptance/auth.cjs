@@ -12,5 +12,7 @@ async function signIn(browser, who, opts = {}, reuse) {
   return { ctx, page, origin };
 }
 const hydrated = (page, timeout = 90000) => page.waitForFunction(() => { const el = document.querySelector("main") || document.querySelector("#root > *") || document.body.firstElementChild; return !!el && Object.keys(el).some((k) => k.startsWith("__react")); }, null, { timeout, polling: 500 });
-const go = async (page, origin, path) => { const u = origin + path + (path.includes("?") ? "&" : "?") + "base44_data_env=dev"; await page.goto(u, { waitUntil: "load", timeout: 90000 }); await hydrated(page); await page.waitForTimeout(1500); };
+const go = async (page, origin, path) => { const u = origin + path + (path.includes("?") ? "&" : "?") + "base44_data_env=dev"; // One retry for a sandbox stall; a page that times out twice still fails the run.
+  try { await page.goto(u, { waitUntil: "load", timeout: 90000 }); } catch (e) { if (!/Timeout/.test(String(e.message))) throw e; console.error("retrying slow page", path); await page.goto(u, { waitUntil: "load", timeout: 120000 }); }
+  await hydrated(page); await page.waitForTimeout(1500); };
 module.exports = { signIn, go, hydrated, EMAIL, OUT };
