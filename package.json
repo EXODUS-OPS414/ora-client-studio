@@ -9,7 +9,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test": "node --import ./tests/unit/alias-loader.mjs --test tests/unit/intake.test.mjs tests/unit/workflow.test.mjs",
+    "test": "node --import ./tests/unit/alias-loader.mjs --test tests/unit/intake.test.mjs tests/unit/workflow.test.mjs tests/unit/scenarios.test.mjs",
     "test:e2e": "node tests/e2e/intake.e2e.cjs"
   },
   "dependencies": {

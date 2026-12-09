@@ -36,7 +36,7 @@ import {
 } from "@/lib/workflow-model";
 import { PAYMENT_METHODS, PAYMENT_TERMS, clientFinance, financeCache, financeSummary, isNetTerms, money, policyFrom, profitability } from "@/lib/finance-model";
 import { STATUS_LABEL } from "@/lib/intakeOptions";
-import { loadSettings, resolveOrigin, logAutomation, emailFirstName, emailProjectTitle } from "@/lib/studio-core.server";
+import { loadSettings, resolveOrigin, logAutomation, emailFirstName, emailProjectTitle, nextProjectCode, sendAndLog } from "@/lib/studio-core.server";
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -2279,4 +2279,126 @@ export async function ensureAssignment(sr, project, { email, name = "", by = "" 
     assigned_by: by,
   });
   return { assignment, existing: false };
+}
+
+// A new project from a completed one: the same garments, decoration, delivery preference and the
+// approved artwork, at today's pricing (it starts at "inquiry received" and is quoted afresh).
+// The caller has already checked who may reorder (the studio, or the project's confirmed owner).
+export async function reorderProject(sr, { source, user, studio, data, origin = "", now = Date.now() }) {
+  if (source.status !== "completed") return { ok: false, code: "invalid_state", message: "Only a completed project can be reordered." };
+  const existing = await rows(sr.entities.Project, { idempotency_key: `reorder-${data.command_id}` }, undefined, 1);
+  if (existing[0]) return { ok: true, replayed: true, project_code: existing[0].project_code };
+
+  const settings = await loadSettings(sr);
+  const at = new Date(now).toISOString();
+  const code = await nextProjectCode(sr);
+  const by = String(user.email ?? "").toLowerCase();
+  const qty = data.quantity ?? (Number(source.quantity_exact) || null);
+  const project = await sr.entities.Project.create({
+    project_code: code,
+    title: source.title.startsWith("Reorder · ") ? source.title : `Reorder · ${source.title}`.slice(0, 160),
+    purpose: "reorder",
+    involvement: source.involvement || "decided",
+    status: "inquiry_received",
+    priority: "normal",
+    organization_id: source.organization_id || "",
+    organization_name: source.organization_name || "",
+    order_type: source.order_type || (source.organization_name ? "organization" : "individual"),
+    client_name: source.client_name,
+    client_email: source.client_email || "",
+    client_phone: source.client_phone || "",
+    preferred_contact: source.preferred_contact || "",
+    client_link_status: clientConfirmed(source) ? "confirmed" : "pending",
+    client_confirmed_at: clientConfirmed(source) ? at : "",
+    client_confirmed_via: clientConfirmed(source) ? "reorder_of_confirmed_project" : "",
+    garment_categories: source.garment_categories ?? [],
+    decoration_methods: source.decoration_methods ?? [],
+    quantity_exact: qty,
+    quantity_undecided: !qty,
+    quantity_range: qty ? quantityLabel({ quantity_exact: qty }) : source.quantity_range || "",
+    fulfilment_method: source.fulfilment_method || "undecided",
+    ship_to: source.ship_to || null,
+    target_date: data.requested_date || null,
+    description: data.note || "",
+    artwork_status: "Approved artwork from the previous order",
+    client_summary: [
+      `Reorder of ${source.project_code}`,
+      `Garments — ${(source.garment_categories ?? []).join(", ") || "as before"}`,
+      `Quantity — ${qty ? `${qty} pieces` : "to confirm"}`,
+      (source.decoration_methods ?? []).length ? `Decoration — ${source.decoration_methods.join(", ")}` : "",
+      data.requested_date ? `Requested date — ${data.requested_date}` : "",
+      data.note ? `Notes — ${data.note}` : "",
+      "Pricing and garment availability to be reconfirmed by the studio.",
+    ].filter(Boolean).join("\n"),
+    reorder_of_project_id: source.id,
+    reorder_of_code: source.project_code,
+    reorder_reference: source.project_code,
+    owner_email: settings.default_owner_email || settings.studio_email || "",
+    next_action: "Confirm current pricing and availability for the reorder",
+    next_action_due: new Date(now + 86400000).toISOString(),
+    submitted_at: at,
+    email_status: "pending",
+    idempotency_key: `reorder-${data.command_id}`,
+    state_version: 0,
+  });
+  // Line items and the approved artwork travel with the reorder.
+  const [items, files, approvals] = await Promise.all([
+    rows(sr.entities.ProjectLineItem, { project_id: source.id }, "sort_order", 60),
+    rows(sr.entities.ProjectFile, { project_id: source.id }, "-created_date", 100),
+    rows(sr.entities.Approval, { project_id: source.id, status: "approved" }, "-decided_at", 50),
+  ]);
+  if (items.length) {
+    await sr.entities.ProjectLineItem.bulkCreate(items.map((i, n) => ({ project_id: project.id, project_code: code, garment_category: i.garment_category, quantity: qty ? String(qty) : i.quantity, notes: i.notes || "", sort_order: n })));
+  }
+  const approvedIds = new Set(approvals.filter((a) => ["artwork", "revision"].includes(a.kind)).flatMap((a) => a.file_ids ?? []));
+  const carry = files.filter((f) => approvedIds.has(f.id));
+  if (carry.length) {
+    await sr.entities.ProjectFile.bulkCreate(
+      carry.map((f) => ({ project_id: project.id, project_code: code, file_uri: f.file_uri, file_name: f.file_name, file_type: f.file_type, kind: f.kind || "proof", uploaded_by_name: "ORA studio", uploaded_by_role: "studio", visible_to_client: true, review_status: "reviewed", note: `Approved artwork from ${source.project_code}` })),
+    );
+  }
+  const actorRole = studio ? "studio" : "client";
+  for (const [target, summary, clientText] of [
+    [project, `Reorder of ${source.project_code} started by the ${actorRole}${qty ? ` (${qty} pieces)` : ""}`, `Reorder of ${source.project_code} received. The studio will confirm current pricing and availability.`],
+    [source, `Reordered as ${code}`, `You reordered this project as ${code}.`],
+  ]) {
+    await sr.entities.ProjectEvent.create({
+      project_id: target.id,
+      project_code: target.project_code,
+      type: target.id === project.id ? "reorder_created" : "reordered",
+      from_status: target.status,
+      to_status: target.status,
+      summary,
+      client_summary: clientText,
+      visible_to_client: true,
+      actor_email: by,
+      actor_name: studio ? user.full_name || "ORA studio" : source.client_name,
+      actor_role: actorRole,
+      command_id: `${data.command_id}-${target.id === project.id ? "new" : "source"}`,
+      subject_type: "Project",
+      subject_id: target.id === project.id ? source.id : project.id,
+      occurred_at: at,
+    });
+  }
+  await sr.entities.StudioTask.create({
+    project_id: project.id,
+    project_code: code,
+    title: `Reorder — confirm pricing and availability (${source.project_code})`,
+    notes: `${qty ? `${qty} pieces. ` : ""}${data.note || ""}`.trim(),
+    assignee_email: settings.default_owner_email || settings.studio_email || "",
+    due_date: new Date(now + 86400000).toISOString(),
+    priority: "high",
+    status: "open",
+  });
+  if (!studio) {
+    await sendAndLog(sr, {
+      to: settings.studio_email,
+      subject: `Reorder requested — ${code}`,
+      body: `${source.client_name} asked to reorder ${source.project_code}${qty ? ` (${qty} pieces)` : ""}. Open: ${origin}/studio/projects/${code}?tab=overview`,
+      event: "studio_reorder_alert",
+      project,
+      audience: "studio",
+    });
+  }
+  return { ok: true, project_code: code };
 }
