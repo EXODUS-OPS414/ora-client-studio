@@ -315,7 +315,7 @@ async function boardNotes(sr, { sharedOnly }) {
   // marked shared: nothing tied to a project, nothing internal, no project codes.
   const notes = (page.items ?? []).filter((note) =>
     sharedOnly
-      ? note.shared === true && !note.project_id && !note.project_code && note.visibility !== "internal" && !note.parent_id
+      ? note.shared === true && !!note.shared_confirmed_at && !note.project_id && !note.project_code && note.visibility !== "internal" && !note.parent_id
       : true,
   );
   return Promise.all(
@@ -336,6 +336,8 @@ async function boardNotes(sr, { sharedOnly }) {
         body: note.body || "",
         project_code: sharedOnly ? "" : note.project_code || "",
         shared: note.shared === true,
+        // Shared under the old default (before confirmation existed): hidden from clients until re-shared.
+        needs_share_confirmation: note.shared === true && !note.shared_confirmed_at,
         author_name: note.author_name || "",
         created_date: note.created_date,
         imageUrl,
@@ -386,6 +388,8 @@ export const addBoardNote = createServerFn({ method: "POST" })
       image_uri: data.image_uri || "",
       project_code: "", // project notes belong on the project's own board
       shared: data.shared === true,
+      shared_confirmed_at: data.shared === true ? new Date().toISOString() : "",
+      shared_confirmed_by: data.shared === true ? context.user.email || "" : "",
       author_name: context.user.full_name || context.user.email || "Studio",
     });
     return { note: { id: note.id } };
@@ -410,7 +414,11 @@ export const updateBoardNote = createServerFn({ method: "POST" })
     }
     const sr = context.getBase44().asServiceRole;
     const patch = {};
-    if (data.shared !== undefined) patch.shared = data.shared;
+    if (data.shared !== undefined) {
+      patch.shared = data.shared;
+      patch.shared_confirmed_at = data.shared ? new Date().toISOString() : "";
+      patch.shared_confirmed_by = data.shared ? context.user.email || "" : "";
+    }
     if (data.title) patch.title = data.title;
     if (data.body !== undefined) patch.body = data.body;
     if (data.kind) patch.kind = data.kind;

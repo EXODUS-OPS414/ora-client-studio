@@ -28,7 +28,7 @@ export function PortalShell({ children, email }) {
               Studio live
             </Link>
             <Link
-              to="/begin"
+              to="/" hash="begin"
               className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
             >
               New project

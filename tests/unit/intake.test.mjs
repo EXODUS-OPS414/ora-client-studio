@@ -21,6 +21,7 @@ function fakeBase44({ settings = {}, emailFails = false, existingFiles = [], exi
     ProjectActivity: [],
     StudioTask: [],
     AutomationLog: [],
+    ProjectClaim: [],
     StudioSetting: [{ studio_email: "studio@example.test", response_hours: 24, ...settings }],
   };
   const emails = [];
@@ -184,6 +185,41 @@ describe("processLandingIntake", () => {
     ]);
     assert.equal(emails[0].variables.studio_url, `https://ora.test/studio/projects/${result.project_code}`);
     assert.equal(db.AutomationLog.filter((l) => l.status === "failed").length, 0);
+  });
+
+  test("an anonymous lead stays unlinked and its confirmation carries a single-use claim link", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const result = await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}) });
+    assert.equal(db.Project[0].client_link_status, "pending");
+    const url = emails.find((e) => e.template_name === "InquiryConfirmation").variables.portal_url;
+    assert.match(url, new RegExp(`^https://ora\\.test/projects/claim\\?t=[a-f0-9]{64}&next=%2Fprojects%2F${result.project_code}$`));
+    assert.equal(db.ProjectClaim.length, 1);
+    assert.equal(db.ProjectClaim[0].email, "jordan@example.com");
+    assert.equal(url.includes(db.ProjectClaim[0].token_hash), false, "the stored value is a hash, not the token");
+  });
+
+  test("signed in as the same address: linked at once, direct link; a different account: not linked", async () => {
+    let { sr, db, emails } = fakeBase44();
+    await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "Jordan@Example.com" } });
+    assert.equal(db.Project[0].client_link_status, "confirmed");
+    assert.equal(db.Project[0].client_confirmed_via, "signed_in_submission");
+    assert.match(emails.at(-1).variables.portal_url, /^https:\/\/ora\.test\/projects\/ORA-\d{4}-\d{4}$/);
+    ({ sr, db } = fakeBase44());
+    await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "someone-else@example.com" } });
+    assert.equal(db.Project[0].client_link_status, "pending");
+  });
+
+  test("the same request from the same contact within minutes is one project, not two", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const now = Date.parse("2026-12-09T15:00:00Z");
+    const first = await processLandingIntake(sr, submission(), { fetchImpl: fakeStorage({}), now });
+    const second = await processLandingIntake(sr, submission({ idempotency_key: "key-other-999" }), { fetchImpl: fakeStorage({}), now: now + 60_000 });
+    assert.equal(second.duplicate, true);
+    assert.equal(second.project_code, first.project_code);
+    assert.equal(db.Project.length, 1);
+    assert.equal(emails.length, 2, "no second round of emails");
+    const later = await processLandingIntake(sr, submission({ idempotency_key: "key-later-999" }), { fetchImpl: fakeStorage({}), now: now + 11 * 60_000 });
+    assert.equal(later.duplicate, false);
   });
 
   test("past the hourly ceiling the lead is saved and its emails are held, not sent", async () => {
@@ -689,9 +725,11 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     const root = new URL("../../", import.meta.url).pathname;
     assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing", \{ contact: data\.contact \}\)/);
     const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
-    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry", \{ contact: data\.client_email \}\)[\s\S]*?export const/);
     assert.match(fns, /sendStudioMessage[\s\S]*?guardSubmission\(sr, "message", \{ contact: data\.email \}\)[\s\S]*?StudioMessage\.create/);
-    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order", \{ contact: data\.client_email \|\| data\.client_phone \}\)[\s\S]*?export const/);
+    // The retired intakes (/begin, /order) have no server handlers left to abuse.
+    for (const retired of ["submitInquiry", "submitOrder", "getOrderDefaults", "reorderLastOrder"]) {
+      assert.equal(new RegExp(`export const ${retired}\\b`).test(fns), false, retired);
+    }
   });
 
   test("the guard reads the hash secret from Base44 secrets and reports its outcome without the address", async () => {

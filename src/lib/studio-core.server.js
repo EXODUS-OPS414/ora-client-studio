@@ -40,7 +40,8 @@ const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 export function trustedOrigin(candidate) {
   try {
     const host = new URL(candidate).host.toLowerCase();
-    if (LOCAL_HOST.test(host)) return `http://${host}`;
+    // Local development only: a production build never puts a localhost link in an email.
+    if (LOCAL_HOST.test(host)) return process.env.NODE_ENV === "production" ? null : `http://${host}`;
     return TRUSTED_HOSTS.some((pattern) => pattern.test(host)) ? `https://${host}` : null;
   } catch {
     return null;

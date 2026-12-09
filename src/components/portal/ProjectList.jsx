@@ -16,7 +16,7 @@ export function ProjectList({ projects, email }) {
           {email ? <p className="mt-2 text-[12.5px] text-muted-foreground">Projects submitted with {email}</p> : null}
         </div>
         <Link
-          to="/begin"
+          to="/" hash="begin"
           className="inline-flex min-h-[48px] items-center gap-2 bg-foreground px-5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
         >
           Begin a project
@@ -33,7 +33,7 @@ export function ProjectList({ projects, email }) {
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link
-              to="/begin"
+              to="/" hash="begin"
               className="inline-flex min-h-[46px] items-center bg-foreground px-5 text-[12.5px] text-primary-foreground"
             >
               Begin a project

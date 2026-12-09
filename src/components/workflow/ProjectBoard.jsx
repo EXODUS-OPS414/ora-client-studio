@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/format";
 import { checkUploadCandidate } from "@/features/intake/schema";
 import { TextArea, TextInput } from "@/components/intake/fields";
 import { Button, Empty, ErrorNotice } from "@/components/workflow/ui";
+import { ConfirmShare } from "@/components/workflow/ConfirmShare";
 
 const KINDS = [
   { value: "idea", label: "Idea" },
@@ -44,19 +45,25 @@ export function ProjectBoard({ projectId, notes, studio, draftPrefix, reload, cl
   );
 }
 
+// Runs a board save. When the server asks for the recipient to be confirmed (the studio is about to
+// show a note to a client), the save waits for the dialog and is repeated with the project code
+// echoed back; nothing is shared before that. `fn(code)` receives the confirmed code on the repeat.
 function useSaver() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const run = async (fn) => {
+  const [confirm, setConfirm] = useState(null);
+  const run = async (fn, onDone) => {
     if (busy) return null;
     setBusy(true);
     setError(null);
     try {
       const result = await fn();
       if (result && result.ok === false) {
-        setError(result);
+        if (result.code === "confirm_recipient" && result.recipient) setConfirm({ recipient: result.recipient, fn, onDone });
+        else setError(result);
         return null;
       }
+      if (onDone) await onDone(result);
       return result;
     } catch (err) {
       setError(describeError(err));
@@ -65,7 +72,27 @@ function useSaver() {
       setBusy(false);
     }
   };
-  return { busy, error, run, setError };
+  const proceed = async () => {
+    const pending = confirm;
+    setConfirm(null);
+    if (pending) await run(() => pending.fn(pending.recipient.project_code), pending.onDone);
+  };
+  return { busy, error, run, setError, confirm, setConfirm, proceed };
+}
+
+function ShareDialog({ saver, title }) {
+  const r = saver.confirm?.recipient;
+  return (
+    <ConfirmShare
+      open={!!saver.confirm}
+      onOpenChange={(open) => (open ? null : saver.setConfirm(null))}
+      title={title}
+      recipient={r ? `${r.name || "The client"}, on project ${r.project_code}` : ""}
+      detail={r?.sent_to ? `Their portal account: ${r.sent_to}.` : "Only this project's confirmed client sees it, on their project page."}
+      confirmLabel="Show to this client"
+      onConfirm={saver.proceed}
+    />
+  );
 }
 
 function Composer({ projectId, studio, draftKey, reload }) {
@@ -101,16 +128,27 @@ function Composer({ projectId, studio, draftKey, reload }) {
     // The id is kept with the draft, so a retry after a lost response cannot post twice.
     const command_id = form.command_id || newId();
     if (!form.command_id) setForm((p) => ({ ...p, command_id }));
-    const result = await saver.run(() =>
-      addProjectNote({
-        data: { project_id: projectId, command_id, kind: form.kind, title: form.title.trim(), body: form.body.trim(), image_uri: form.image_uri, ...(studio ? { visibility: form.visibility } : {}) },
-      }),
+    const visibility = form.visibility;
+    await saver.run(
+      (confirm_project_code) =>
+        addProjectNote({
+          data: {
+            project_id: projectId,
+            command_id,
+            kind: form.kind,
+            title: form.title.trim(),
+            body: form.body.trim(),
+            image_uri: form.image_uri,
+            ...(studio ? { visibility } : {}),
+            ...(confirm_project_code ? { confirm_project_code } : {}),
+          },
+        }),
+      async () => {
+        clear(initial);
+        toast.success(studio && visibility === "internal" ? "Added to the board (studio only)." : "Added to the board.");
+        await reload();
+      },
     );
-    if (result) {
-      clear(initial);
-      toast.success(studio && form.visibility === "internal" ? "Added to the board (studio only)." : "Added to the board.");
-      await reload();
-    }
   };
 
   return (
@@ -156,6 +194,7 @@ function Composer({ projectId, studio, draftKey, reload }) {
         ) : null}
       </div>
       <ErrorNotice error={saver.error} onRetry={() => submit({ preventDefault() {} })} />
+      <ShareDialog saver={saver} title={form.title.trim()} />
       <Button type="submit" pending={saver.busy} disabled={uploading}>
         Add to board
       </Button>
@@ -181,11 +220,13 @@ function NoteCard({ note, replies, projectId, studio, draftPrefix, reload, close
   };
   const toggleVisibility = async () => {
     const next = note.visibility === "client" ? "internal" : "client";
-    const result = await saver.run(() => updateProjectNote({ data: { id: note.id, visibility: next } }));
-    if (result) {
-      toast.success(next === "client" ? "Now visible to the client." : "Now studio only.");
-      await reload();
-    }
+    await saver.run(
+      (confirm_project_code) => updateProjectNote({ data: { id: note.id, visibility: next, ...(confirm_project_code ? { confirm_project_code } : {}) } }),
+      async () => {
+        toast.success(next === "client" ? "Now visible to the client." : "Now studio only.");
+        await reload();
+      },
+    );
   };
   const remove = async () => {
     if (!window.confirm(`Delete “${note.title}” and its comments?`)) return;
@@ -238,6 +279,7 @@ function NoteCard({ note, replies, projectId, studio, draftPrefix, reload, close
         )}
         <p className="text-[10.5px] text-muted-foreground">{formatDateTime(note.created_date)}</p>
         <ErrorNotice error={saver.error} onReload={reload} />
+        <ShareDialog saver={saver} title={note.title} />
         {!closed && mine && !editing ? (
           <div className="flex flex-wrap gap-1">
             <Button variant="quiet" onClick={() => setEditing(true)}>

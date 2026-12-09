@@ -58,3 +58,11 @@ export const requireUserRoute = createMiddleware({ type: "request" }).server(asy
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   return next({ context: { user } });
 });
+
+// For public server functions that behave differently for a signed-in visitor (intake, studio
+// messages): sets `context.user` to the visitor or null, never rejects. Only an auth rejection
+// counts as anonymous; a Base44 outage still fails the call rather than silently downgrading.
+export const optionalUser = createMiddleware({ type: "function" }).server(async ({ next, context }) => {
+  const user = await currentUser(context);
+  return next({ context: { user: user ?? null } });
+});

@@ -15,6 +15,7 @@ import {
   computeWorkload,
   findProject,
   isOwner,
+  maskEmail,
   redeemClaim,
   retryDelivery,
   rows,
@@ -449,6 +450,12 @@ async function boardAccess(sr, user, project_id) {
   return { project, studio };
 }
 
+const shareRecipient = (project) => ({
+  name: project.client_name || "",
+  project_code: project.project_code,
+  sent_to: clientConfirmed(project) ? maskEmail(project.client_email) : "",
+});
+
 export const addProjectNote = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -474,7 +481,7 @@ export const addProjectNote = createServerFn({ method: "POST" })
     if (existing[0]) return { ok: true, replayed: true, note: { id: existing[0].id } };
     let visibility = studio ? data.visibility || "internal" : "client";
     if (studio && visibility === "client" && !data.parent_id && data.confirm_project_code !== project.project_code) {
-      return { ok: false, code: "confirm_recipient", message: `Confirm sharing with ${project.client_name} (${project.project_code}).`, recipient: { name: project.client_name, project_code: project.project_code } };
+      return { ok: false, code: "confirm_recipient", message: `Confirm sharing with ${project.client_name} (${project.project_code}).`, recipient: shareRecipient(project) };
     }
     if (data.parent_id) {
       const parent = await sr.entities.StudioBoardNote.get(data.parent_id).catch(() => null);
@@ -526,7 +533,7 @@ export const updateProjectNote = createServerFn({ method: "POST" })
     const mine = String(note.author_email ?? "").toLowerCase() === String(context.user.email ?? "").toLowerCase();
     if (!studio && !(mine && note.author_role === "client")) fail(404, "Note not found");
     if (studio && data.visibility === "client" && note.visibility !== "client" && !note.parent_id && data.confirm_project_code !== project.project_code) {
-      return { ok: false, code: "confirm_recipient", message: `Confirm sharing with ${project.client_name} (${project.project_code}).`, recipient: { name: project.client_name, project_code: project.project_code } };
+      return { ok: false, code: "confirm_recipient", message: `Confirm sharing with ${project.client_name} (${project.project_code}).`, recipient: shareRecipient(project) };
     }
     // Someone else saved this note after it was loaded here: keep their text, report the clash.
     if (data.updated_date && note.updated_date && data.updated_date !== note.updated_date) {

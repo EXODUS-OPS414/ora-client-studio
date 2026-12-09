@@ -26,7 +26,7 @@ export function Hero() {
 
             <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4">
               <Link
-                to="/begin"
+                to="/" hash="begin"
                 className="group inline-flex min-h-[54px] items-center gap-10 bg-foreground px-5 text-[10px] uppercase tracking-[0.2em] text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Begin a project

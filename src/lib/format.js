@@ -38,7 +38,13 @@ export function relativeDays(value) {
 }
 
 export function toCsv(rows, columns) {
-  const escape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  // A cell a spreadsheet would read as a formula (=, +, -, @, tab, CR) is prefixed with ' so
+  // customer-typed text can't run as one when the export is opened.
+  const escape = (value) => {
+    const text = String(value ?? "");
+    const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const header = columns.map((column) => escape(column.label)).join(",");
   const body = rows.map((row) => columns.map((column) => escape(column.value(row))).join(",")).join("\n");
   return `${header}\n${body}`;

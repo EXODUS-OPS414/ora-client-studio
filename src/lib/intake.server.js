@@ -17,6 +17,23 @@ import {
   parseContact,
 } from "@/features/intake/schema";
 import { INVOLVEMENT_OPTION_LABEL, PROJECT_TYPE_LABEL } from "@/features/intake/content";
+import { issueClaim } from "@/lib/workflow.server";
+
+// A second submission from the same contact with the same request inside this window is treated
+// as a double send (a re-tap, a second tab, a back-button resubmit), not a new project.
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+
+const sameRequest = (row, data) =>
+  row.purpose === data.project_type &&
+  String(row.quantity_range ?? "") === String(data.quantity ?? "") &&
+  [...(row.garment_categories ?? [])].sort().join("|") === [...(data.garments ?? [])].sort().join("|");
+
+async function recentTwin(sr, contact, data, now) {
+  const query = contact.kind === "email" ? { client_email: contact.value } : { client_phone: contact.value };
+  const found = await sr.entities.Project.filter(query, { sort: "-created_date", limit: 5 });
+  const list = Array.isArray(found) ? found : (found?.items ?? []);
+  return list.find((row) => now - new Date(row.created_date ?? row.submitted_at ?? 0).getTime() < DUPLICATE_WINDOW_MS && sameRequest(row, data));
+}
 
 /* ------------------------------------------------------------------ */
 /* Upload verification                                                  */
@@ -132,7 +149,7 @@ function buildLandingBrief(data, contact) {
  * The submission itself, independent of the HTTP layer so it can be tested with a
  * stand-in Base44 client. `sr` is the service-role client; `data` is already validated.
  */
-export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch, holdEmails = false } = {}) {
+export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch, holdEmails = false, user = null, now = Date.now() } = {}) {
   if (data.honeypot) throw refusal(400, "Submission rejected");
   if (data.intake_seconds < MIN_HUMAN_SECONDS) throw refusal(400, "Submission rejected");
 
@@ -154,7 +171,22 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   }
 
   const contact = parseContact(data.contact);
+  const twin = await recentTwin(sr, contact, data, now);
+  if (twin) {
+    return {
+      project_code: twin.project_code,
+      contact_kind: contact.kind,
+      email_status: twin.email_status,
+      response_hours: settings.response_hours,
+      business_hours: settings.business_hours,
+      duplicate: true,
+    };
+  }
   const files = await verifyFiles(sr, data.files, fetchImpl);
+  // The project joins a portal account only when ownership of the address is shown: here, by
+  // submitting while signed in as that same address. Otherwise the confirmation email carries a
+  // single-use claim link, and until it is used the project appears in nobody's portal.
+  const signedInMatch = contact.kind === "email" && !!user?.email && String(user.email).toLowerCase() === contact.value;
   const name = data.name.trim();
   const typeLabel = PROJECT_TYPE_LABEL[data.project_type] ?? "Project";
   const projectCode = await nextProjectCode(sr);
@@ -184,11 +216,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     owner_email: owner,
     next_action: "Review inquiry and confirm scope",
     next_action_due: dueDate,
-    submitted_at: new Date().toISOString(),
+    submitted_at: new Date(now).toISOString(),
     intake_seconds: data.intake_seconds,
     file_count: files.length,
     email_status: "pending",
     idempotency_key: data.idempotency_key,
+    client_link_status: signedInMatch ? "confirmed" : "pending",
+    ...(signedInMatch ? { client_confirmed_at: new Date(now).toISOString(), client_confirmed_via: "signed_in_submission" } : {}),
   });
 
   await sr.entities.ProjectLineItem.bulkCreate(
@@ -290,6 +324,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   // Confirmation to the client — by email when they gave one.
   let emailStatus = "not_applicable";
   if (contact.kind === "email") {
+    const projectPath = `/projects/${projectCode}`;
+    let portalUrl = "";
+    if (origin) {
+      portalUrl = signedInMatch
+        ? `${origin}${projectPath}`
+        : `${origin}/projects/claim?t=${await issueClaim(sr, project, { email: contact.value, purpose: "confirm", command_id: `intake-${data.idempotency_key}`, created_by: "intake" })}&next=${encodeURIComponent(projectPath)}`;
+    }
     const sent = await sendAndLog(sr, {
       hold: holdEmails,
       to: contact.value,
@@ -304,7 +345,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         timeline: "To be confirmed with the studio",
         response_window: `within ${settings.response_hours} business hours`,
         business_hours: settings.business_hours,
-        portal_url: origin ? `${origin}/projects` : "",
+        portal_url: portalUrl,
         app_name: "ORA Collective Studios",
       },
       event: "inquiry_confirmation_email",

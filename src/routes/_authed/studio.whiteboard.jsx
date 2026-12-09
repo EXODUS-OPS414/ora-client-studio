@@ -5,6 +5,7 @@ import { addBoardNote, deleteBoardNote, getStudioBoard, updateBoardNote } from "
 import { StudioShell } from "@/components/studio/StudioShell";
 import { BoardGrid } from "@/components/studio/whiteboard/BoardGrid";
 import { BoardComposer } from "@/components/studio/whiteboard/BoardComposer";
+import { ConfirmShare } from "@/components/workflow/ConfirmShare";
 
 export const Route = createFileRoute("/_authed/studio/whiteboard")({
   head: () => ({ meta: [{ title: "Whiteboard — ORA Collective Studios" }] }),
@@ -16,6 +17,7 @@ function StudioWhiteboardPage() {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sharing, setSharing] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,8 +55,8 @@ function StudioWhiteboardPage() {
               Where concepts get worked out.
             </h1>
             <p className="mt-2 max-w-[60ch] text-[12.5px] leading-relaxed text-muted-foreground">
-              Brain-dump concepts, sketches, mockups and notes. Anything shared appears on the client-facing studio
-              board in real time.
+              Brain-dump concepts, sketches, mockups and notes. Notes stay inside the studio unless you share one, which
+              asks you to confirm first. Work for a single client belongs on that project's own board.
             </p>
           </div>
           <button
@@ -83,12 +85,21 @@ function StudioWhiteboardPage() {
                 empty="Nothing pinned yet. Add the first concept on the right."
                 renderActions={(note) => (
                   <>
+                    {note.needs_share_confirmation ? (
+                      <span className="inline-flex min-h-[32px] items-center px-1 text-[11px] text-muted-foreground">
+                        Hidden from clients until you confirm sharing
+                      </span>
+                    ) : null}
                     <button
                       type="button"
-                      onClick={() => run(() => updateBoardNote({ data: { id: note.id, shared: !note.shared } }))}
+                      onClick={() =>
+                        note.shared && !note.needs_share_confirmation
+                          ? run(() => updateBoardNote({ data: { id: note.id, shared: false } }))
+                          : setSharing(note)
+                      }
                       className="inline-flex min-h-[32px] items-center border border-border px-2.5 text-[11px] transition-colors hover:border-foreground"
                     >
-                      {note.shared ? "Make internal" : "Share with clients"}
+                      {note.shared && !note.needs_share_confirmation ? "Make internal" : "Share with clients…"}
                     </button>
                     <button
                       type="button"
@@ -102,6 +113,20 @@ function StudioWhiteboardPage() {
               />
             )}
           </div>
+
+          <ConfirmShare
+            open={!!sharing}
+            onOpenChange={(open) => (open ? null : setSharing(null))}
+            title={sharing?.title}
+            recipient="Every signed-in client account on the ORA portal"
+            detail="It is not tied to any project. You can make it internal again at any time."
+            confirmLabel="Share with every client"
+            onConfirm={() => {
+              const note = sharing;
+              setSharing(null);
+              run(() => updateBoardNote({ data: { id: note.id, shared: true, confirm_audience: "all_clients" } }));
+            }}
+          />
 
           <BoardComposer
             onAdd={async (values) => {

@@ -41,6 +41,14 @@
       "default": false,
       "description": "Only shared notes appear on the client-facing studio board"
     },
+    "shared_confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When a studio admin confirmed sharing with every signed-in client. Notes shared before this field existed stay hidden until re-confirmed."
+    },
+    "shared_confirmed_by": {
+      "type": "string"
+    },
     "author_name": {
       "type": "string"
     },
