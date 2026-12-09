@@ -460,13 +460,15 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
       rows,
       entities: {
         SubmissionThrottle: {
-          filter: async ({ key }, { limit }) => {
+          // Like @base44/sdk: filter(query, options) returns one page, not an array.
+          filter: async ({ key }, { sort, limit }) => {
             await tick();
-            return rows
+            assert.equal(sort, "-attempt_at");
+            const items = rows
               .filter((r) => r.key === key)
               .sort((a, b) => b.attempt_at.localeCompare(a.attempt_at))
-              .slice(0, limit)
               .map((r) => ({ ...r }));
+            return { items: items.slice(0, limit), has_more: items.length > limit, next_cursor: null };
           },
           create: async (row) => {
             await tick();

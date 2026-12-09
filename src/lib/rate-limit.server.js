@@ -82,7 +82,10 @@ const byArrival = (a, b) => timeOf(a) - timeOf(b) || String(a.id).localeCompare(
 async function rankAttempt(table, { key, form, now, limits }) {
   const mine = await table.create({ key, form, attempt_at: new Date(now).toISOString() });
   if (!mine?.id) throw new Error("attempt was not recorded");
-  const recent = (await table.filter({ key }, { sort: "-attempt_at", limit: fetchSize(limits) })) ?? [];
+  // With an options object the SDK returns one page, { items, has_more, next_cursor }.
+  const page = await table.filter({ key }, { sort: "-attempt_at", limit: fetchSize(limits) });
+  const recent = Array.isArray(page) ? page : page?.items;
+  if (!Array.isArray(recent)) throw new Error("unexpected filter result");
   const me = recent.find((row) => row.id === mine.id) ?? mine;
   const myTime = Number.isFinite(timeOf(me)) ? timeOf(me) : now;
 
