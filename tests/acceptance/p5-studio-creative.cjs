@@ -4,10 +4,16 @@ const { chromium } = require("playwright"); const L = require("./lib.cjs"); cons
   const b = await chromium.launch(); const A = L.codes().a; const vp = { viewport: { width: 1440, height: 900 } };
   const { page, origin } = await L.signIn(b, "admin", vp); const log = L.watch(page);
   const { page: p2 } = await L.signIn(b, "admin", vp);
-  await L.go(page, origin, `/studio/projects/${A}`); await L.go(p2, origin, `/studio/projects/${A}`);
-  const pay = await L.act(page, "Record payment", { "Payment details": "QA: 50% deposit by bank transfer, received today", "Amount received": "555" });
-  L.check(P, "Payment recorded", pay.ok, pay.error);
+  await L.go(page, origin, `/studio/projects/${A}?tab=payments`);
+  L.check(P, "Payments tab shows the $175 deposit due", /175\.00/.test(await L.text(page, "#balance")), (await L.text(page, "#balance")).slice(0, 200));
+  const pay = await L.act(page, "Record payment received", { "Amount received (USD)": "175", "Reference": `QA-DEP-${A}` });
+  L.check(P, "Deposit recorded in the ledger", pay.ok, pay.error);
   const st = await L.until(page, /PAYMENT REQUIREMENTS SATISFIED/i); L.check(P, "Status shows payment satisfied", st >= 0, st);
+  L.check(P, "Ledger lists the deposit with its reference", new RegExp(`QA-DEP-${A}`).test(await L.text(page, "#ledger")));
+  const dup = await L.act(page, "Record payment received", { "Amount received (USD)": "175", "Reference": `qa-dep-${A}` });
+  L.check(P, "Same amount and reference again is stopped as a possible duplicate", !dup.ok && /already recorded/i.test(dup.error), dup.error.replace(/\s+/g, " ").slice(0, 160));
+  await page.keyboard.press("Escape").catch(() => {});
+  await L.go(page, origin, `/studio/projects/${A}`); await L.go(p2, origin, `/studio/projects/${A}`);
   const cr = await L.act(page, "Start creative development", { "Next action": "First concepts to the client" });
   L.check(P, "Creative started", cr.ok, cr.error); const cs = await L.until(page, /Next: First concepts to the client/); L.check(P, "Page shows creative stage", cs >= 0);
   // Second tab still has the old version: its action must be refused as stale, not silently overwrite.

@@ -12,4 +12,7 @@ python3 make-failed-delivery.py
 node p11-resend.cjs
 node p12-client-b.cjs
 node p13-artwork-followup.cjs
+node p14-security.cjs
+node p15-client-phone.cjs
+node p16-studio-finance.cjs
 node -e 'const r=require("./.out/results.json");const f=r.filter(x=>!x.ok);console.log(`\n${r.length-f.length}/${r.length} passed`);f.forEach(x=>console.log("FAIL",x.phase,"·",x.name,"—",x.detail));process.exit(f.length?1:0)'

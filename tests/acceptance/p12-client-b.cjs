@@ -15,7 +15,12 @@ async function quote(page, origin, B, desc, qty, price) {
   await L.go(ad.page, origin, `/studio/projects/${B}?tab=whiteboard`); await L.until(ad.page, /Add to the board/i);
   const f = ad.page.getByRole("form", { name: "Add to the board" });
   await f.getByLabel("Title").fill("QA internal: supplier lead time risk"); await f.getByRole("button", { name: "Add to board" }).click(); await L.until(ad.page, /QA internal: supplier/);
-  await ad.page.waitForTimeout(1500); await f.getByLabel("Title").fill("QA shared: thread colour options"); await f.getByLabel("Show to the client").check(); await f.getByRole("button", { name: "Add to board" }).click(); await L.until(ad.page, /QA shared: thread colour/);
+  await ad.page.waitForTimeout(1500); await f.getByLabel("Title").fill("QA shared: thread colour options"); await f.getByLabel("Show to the client").check(); await f.getByRole("button", { name: "Add to board" }).click();
+  // Sharing asks for confirmation naming the exact recipient and project before anything is shown.
+  const dlg = ad.page.getByRole("alertdialog"); await dlg.waitFor({ timeout: 30000 }).catch(() => {});
+  const dt = (await dlg.innerText().catch(() => "")).replace(/\s+/g, " ");
+  L.check(P, "Share confirmation names the client and project", /Share outside the studio/.test(dt) && new RegExp(B).test(dt) && /ORA Test Client B/.test(dt), dt.slice(0, 200));
+  await dlg.getByRole("button", { name: "Show to this client", exact: true }).click(); await L.until(ad.page, /QA shared: thread colour/);
   const c = await L.signIn(b, "b", { ...devices["Pixel 7"] }); const lc = L.watch(c.page);
   await L.go(c.page, origin, `/projects/${B}?tab=board`); await L.until(c.page, /Add to the board/i); const bt = await L.text(c.page);
   L.check(P, "Client B sees the shared studio note but not the internal one", /QA shared: thread colour/.test(bt) && !/supplier lead time/.test(bt) && /navy and silver/.test(bt));

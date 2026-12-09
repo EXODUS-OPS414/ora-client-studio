@@ -3,13 +3,19 @@ const { chromium } = require("playwright"); const fs = require("fs"); const L = 
 async function lead(page, origin, who) {
   await go(page, origin, "/"); await page.evaluate(() => localStorage.clear()); await go(page, origin, "/"); await page.waitForTimeout(3000);
   await page.getByRole("button", { name: /Begin your project/i }).first().click(); await page.waitForTimeout(800);
-  await page.getByText("Uniforms & team apparel").click(); await page.getByText("T-shirts", { exact: true }).click();
-  await page.getByText("50–99", { exact: true }).click(); await page.getByText("Artwork ready").click();
+  await page.getByText("Uniforms & team apparel").click();
+  await page.getByText("An organization or business", { exact: true }).click(); await page.locator("#q-organization_name").fill(`ORA QA Org ${who.toUpperCase()}`);
+  await page.getByText("Quarter-zips", { exact: true }).click();
+  await page.locator("#q-quantity_exact").fill("11"); await page.getByText("Artwork ready").click();
   await page.getByRole("button", { name: /Continue to Your Preferences/i }).click(); await page.waitForTimeout(800);
+  await page.getByText("Embroidery", { exact: true }).click();
   await page.getByText("I have a vision. Guide me.").click();
+  await page.getByText("I'll pick it up", { exact: true }).click();
   await page.getByLabel(/Anything else we should know/).fill(`ORA QA journey — client ${who.toUpperCase()}. Branch preview, TEST data, safe to delete.`);
   await page.getByRole("button", { name: /Continue to Let's Connect/i }).click(); await page.waitForTimeout(800);
   await page.getByLabel("Your name").fill(`ORA Test Client ${who.toUpperCase()}`); await page.getByLabel("Email or phone").fill(`info+client-${who}@oracollectivestudios.com`);
+  const review = await page.locator("section[aria-labelledby=review-heading]").innerText().catch(() => "");
+  const reviewOk = /11 pieces/.test(review) && /Embroidery/.test(review) && /Pickup/.test(review) && /ORA QA Org/.test(review);
   await page.waitForTimeout(6500);
   await page.getByRole("button", { name: /Send to the studio/i }).click();
   const done = page.getByText("Your vision is with the studio.");
@@ -17,10 +23,12 @@ async function lead(page, origin, who) {
   await page.waitForTimeout(1500);
   const ok = await done.isVisible();
   const code = ok ? ((await page.locator("body").textContent()).match(/ORA-\d{4}-\d{3,}/) || [""])[0] : "";
-  return { who, ok, code, alert: ok ? "" : (await page.getByRole("alert").allTextContents()).join(" | ") };
+  return { who, ok, code, reviewOk, alert: ok ? "" : (await page.getByRole("alert").allTextContents()).join(" | ") };
 }
 (async () => {
   const b = await chromium.launch(); const out = {};
-  for (const who of ["a", "b"]) { const { ctx, page: p, origin } = await signIn(b, who); const r = await lead(p, origin, who); console.log(JSON.stringify(r)); out[who] = r.code; await ctx.close(); }
+  for (const who of ["a", "b"]) { const { ctx, page: p, origin } = await signIn(b, who); const r = await lead(p, origin, who); console.log(JSON.stringify(r));
+    L.check("0 intake", `Client ${who.toUpperCase()}: review shows organization, 11 pieces, embroidery, pickup`, r.reviewOk);
+    L.check("0 intake", `Client ${who.toUpperCase()}: inquiry submitted`, r.ok && !!r.code, r.alert); out[who] = r.code; await ctx.close(); }
   fs.writeFileSync(require("path").join(L.OUT, "codes.json"), JSON.stringify(out)); await b.close();
 })().catch((e) => { console.error(String(e.message).split("\n")[0]); process.exit(1); });
