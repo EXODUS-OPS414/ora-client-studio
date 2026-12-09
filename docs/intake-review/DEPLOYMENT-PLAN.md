@@ -400,3 +400,16 @@ Records: 9 rows = 3 accepted × 3 buckets:
 **Refused responses carry no `X-ORA-Throttle` or `Retry-After`.** TanStack Start rebuilds the response when a server function throws: it keeps the status and drops custom headers. The refusal reason above was read from the records.
 
 **Still to prove:** the 6th submission refused by the per-IP limit, from one real network such as a home connection or phone. It cannot be done from this environment.
+
+## 15. Release preparation (2026-12-09, commit `f943777`)
+
+| Item | Outcome |
+| --- | --- |
+| Retry-After / X-ORA-Throttle on 429 | **Not possible in TanStack Start 1.x without breaking the forms.** An error response is rebuilt from the status alone, so custom headers are dropped. A thrown `Response` keeps its headers, but it reaches the browser as a *raw success*: the form would treat a refused inquiry as sent. Instead, the message now gives the actual wait. Seen live: "…Please try again in about 12 minutes. Your answers are still here." All four forms keep their entries on any error; the saved draft is cleared only after success. Refusals are logged on the server with their reason. |
+| IP diagnostic | **Removed.** Live, a request carrying `X-ORA-Diagnose: ip` gets no `X-ORA-Seen-Address`. A unit test guards against its return. |
+| Site-wide limit | **It can no longer refuse anyone.** One attacker rotating addresses and contacts could spend 50 an hour and lock out every real inquiry. Past the ceiling, inquiries are now saved and their emails held: logged under Automations → Failed with Retry, with the existing "studio will follow up" confirmation screen. Live, after the ceiling was exceeded, ORA-2026-0030 was accepted with `X-ORA-Throttle: counted; hmac; buckets=ip,contact,global; emails-held`, and both emails were logged as held. IPv6 visitors now count by /64. |
+| Remaining flood risk | A distributed flood can still create junk inquiries (each address limited to 5 per 15 minutes, each contact to 3), but it can neither block real ones nor send mail through the studio. If that ever happens, the next step is a bot check such as Cloudflare Turnstile. That is a new feature, so it is not added now. |
+| Per-IP procedure, studio acceptance test, email activation | `ACCEPTANCE-TESTS.md`, sections A, B and C |
+| Production | Records unchanged: 15 tables and 16 entities match the fingerprint. `StudioSetting` is admin-only for every operation. Anonymous list returns `[]`; by id returns 404. Production `SubmissionThrottle` holds 0 rows. `main` is still `fe1aa34`. |
+
+Checks: 59/59 unit tests (new: email hold, IPv6 /64, refusal message, diagnostic removed), 65/65 browser checks including axe, lint and build clean. The branch sandbox serves `f943777`, confirmed file by file.
