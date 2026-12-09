@@ -42,8 +42,9 @@ const { chromium, devices } = require("playwright"); const L = require("./lib.cj
   // 10e studio on a phone: primary action reachable without scrolling
   const ph = await L.signIn(b, "admin", { ...devices["iPhone 13"] });
   await L.go(ph.page, origin, `/studio/projects/${B}`); await L.until(ph.page, /SCOPE REVIEW/i);
-  const vis = await ph.page.evaluate(() => [...document.querySelectorAll("button,a")].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0 && /Prepare quote|Back/i.test(e.innerText); }).map((e) => e.innerText.trim()));
-  L.check(P, "Phone: Back and primary action visible without scrolling", vis.some((t) => /Prepare quote/i.test(t)) && vis.some((t) => /Back/i.test(t)), JSON.stringify(vis));
+  await L.until(ph.page, /Back/, 30000); await ph.page.waitForTimeout(1500);
+  const vis = await ph.page.evaluate(() => [...document.querySelectorAll("button,a")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= innerHeight - 140 && r.bottom <= innerHeight; }).map((e) => e.innerText.trim()).filter(Boolean));
+  L.check(P, "Phone: Back and the primary action stay in a bar at the bottom of the screen", vis.some((t) => /^Back/.test(t)) && vis.some((t) => !/^Back/.test(t)), JSON.stringify(vis));
   await ph.page.screenshot({ path: L.shot("p10-studio-phone.png") });
   await L.go(ph.page, origin, `/studio`); await ph.page.screenshot({ path: L.shot("p10-command-centre-phone.png"), fullPage: true });
   await b.close();
