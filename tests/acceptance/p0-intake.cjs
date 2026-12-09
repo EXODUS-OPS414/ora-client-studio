@@ -1,0 +1,26 @@
+// Phase 0: each test client submits an inquiry while signed in (the sandbox preview admits signed-in visitors only).
+const { chromium } = require("playwright"); const fs = require("fs"); const L = require("./lib.cjs"); const { signIn, go } = L;
+async function lead(page, origin, who) {
+  await go(page, origin, "/"); await page.evaluate(() => localStorage.clear()); await go(page, origin, "/"); await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: /Begin your project/i }).first().click(); await page.waitForTimeout(800);
+  await page.getByText("Uniforms & team apparel").click(); await page.getByText("T-shirts", { exact: true }).click();
+  await page.getByText("50–99", { exact: true }).click(); await page.getByText("Artwork ready").click();
+  await page.getByRole("button", { name: /Continue to Your Preferences/i }).click(); await page.waitForTimeout(800);
+  await page.getByText("I have a vision. Guide me.").click();
+  await page.getByLabel(/Anything else we should know/).fill(`ORA QA journey — client ${who.toUpperCase()}. Branch preview, TEST data, safe to delete.`);
+  await page.getByRole("button", { name: /Continue to Let's Connect/i }).click(); await page.waitForTimeout(800);
+  await page.getByLabel("Your name").fill(`ORA Test Client ${who.toUpperCase()}`); await page.getByLabel("Email or phone").fill(`info+client-${who}@oracollectivestudios.com`);
+  await page.waitForTimeout(6500);
+  await page.getByRole("button", { name: /Send to the studio/i }).click();
+  const done = page.getByText("Your vision is with the studio.");
+  await Promise.race([done.waitFor({ timeout: 60000 }), page.getByRole("alert").first().waitFor({ timeout: 60000 })]).catch(() => {});
+  await page.waitForTimeout(1500);
+  const ok = await done.isVisible();
+  const code = ok ? ((await page.locator("body").textContent()).match(/ORA-\d{4}-\d{3,}/) || [""])[0] : "";
+  return { who, ok, code, alert: ok ? "" : (await page.getByRole("alert").allTextContents()).join(" | ") };
+}
+(async () => {
+  const b = await chromium.launch(); const out = {};
+  for (const who of ["a", "b"]) { const { ctx, page: p, origin } = await signIn(b, who); const r = await lead(p, origin, who); console.log(JSON.stringify(r)); out[who] = r.code; await ctx.close(); }
+  fs.writeFileSync(require("path").join(L.OUT, "codes.json"), JSON.stringify(out)); await b.close();
+})().catch((e) => { console.error(String(e.message).split("\n")[0]); process.exit(1); });

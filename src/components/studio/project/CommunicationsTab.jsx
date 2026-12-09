@@ -144,7 +144,7 @@ function Messages() {
       {view.messages.length ? (
         <ul className="divide-y divide-border">
           {view.messages.map((m) => (
-            <li key={m.id} className="px-4 py-3">
+            <li key={m.id} id={`message-${m.id}`} className="scroll-mt-24 px-4 py-3">
               <p className="whitespace-pre-line text-[12.5px] leading-relaxed">{m.message}</p>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[10.5px] text-muted-foreground">

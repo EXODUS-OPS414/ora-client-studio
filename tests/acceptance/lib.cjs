@@ -1,0 +1,23 @@
+const fs = require("fs"); const path = require("path"); const { signIn, go, hydrated, EMAIL, OUT } = require("./auth.cjs");
+const RES = path.join(OUT, "results.json");
+const results = fs.existsSync(RES) ? JSON.parse(fs.readFileSync(RES, "utf8")) : [];
+function check(phase, name, ok, detail = "") { const r = { phase, name, ok: !!ok, detail: String(detail).slice(0, 300), at: new Date().toISOString() }; const i = results.findIndex((x) => x.phase === phase && x.name === name); if (i >= 0) results[i] = r; else results.push(r); fs.writeFileSync(RES, JSON.stringify(results, null, 1)); console.log((ok ? "PASS " : "FAIL ") + phase + " · " + name + (detail ? " — " + String(detail).slice(0, 160) : "")); return !!ok; }
+function watch(page) { const log = { fails: [], errors: [] }; page.on("response", (r) => { if (r.url().includes("_serverFn") && r.status() >= 400) log.fails.push(r.status() + " " + r.url().split("_serverFn/")[1]?.slice(0, 60)); }); page.on("pageerror", (e) => log.errors.push(e.message.slice(0, 200))); return log; }
+const text = async (page, sel = "main") => (await page.locator(sel).first().innerText().catch(() => "")).replace(/\s+/g, " ");
+// Open a CommandAction by its title, fill fields by label, confirm, submit; wait for it to close.
+async function act(page, title, fields = {}, { confirm = false, submit, timeout = 60000 } = {}) {
+  const btn = page.getByRole("button", { name: title, exact: true }).first(); await btn.scrollIntoViewIfNeeded(); await btn.click();
+  const box = page.locator("div.border.p-4", { has: page.getByText(title, { exact: true }) }).first(); await box.waitFor({ timeout: 10000 });
+  for (const [label, value] of Object.entries(fields)) { const el = box.getByLabel(label, { exact: false }).first(); const type = await el.getAttribute("type"); if (type === "checkbox") { if (value) await el.check(); } else await el.fill(String(value)); }
+  if (confirm) await box.locator("input[type=checkbox]").last().check();
+  const sub = submit ? box.getByRole("button", { name: submit, exact: true }) : box.locator("button[type=submit]"); await sub.click();
+  await box.waitFor({ state: "detached", timeout }).catch(() => {});
+  const still = await box.isVisible().catch(() => false);
+  return { ok: !still, error: still ? await box.innerText().catch(() => "") : "" };
+}
+async function toast(page, re, timeout = 20000) { try { await page.getByText(re).first().waitFor({ timeout }); return true; } catch { return false; } }
+const codes = () => JSON.parse(fs.readFileSync(path.join(OUT, "codes.json"), "utf8"));
+const FIX = path.join(__dirname, "..", "live", "fixtures") + path.sep;
+const shot = (name) => path.join(OUT, name);
+module.exports = { signIn, go, hydrated, EMAIL, OUT, FIX, shot, check, watch, text, act, toast, codes };
+module.exports.until = async (page, re, ms = 30000, sel = "main") => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (re.test(await text(page, sel))) return Date.now() - t0; await page.waitForTimeout(250); } return -1; };

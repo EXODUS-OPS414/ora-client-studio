@@ -1310,6 +1310,7 @@ export async function computeWorkload(sr, { now } = {}) {
         from: `${m.name} <${m.email}>`,
         source: m.source || "website",
         message_id: m.id,
+        anchor: `message-${m.id}`,
       };
     }),
     in_production: open.filter((p) => ["production_authorized", "production", "quality_inspection"].includes(p.status)).map((p) => ({ ...projectRef(p), id: p.id, at: p.production_authorized_at || p.last_event_at, reason: statusLabel(p.status) })),

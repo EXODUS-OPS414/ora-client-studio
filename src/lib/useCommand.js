@@ -18,7 +18,13 @@ export function describeError(error) {
   }
   if (status === 404) return { code: "not_found", message: message || "Not found." };
   if (status === 403) return { code: "forbidden", message: message || "You do not have access to this." };
-  return { code: "network", retryable: true, message: message && message.length < 200 ? message : "Could not reach the studio. Check your connection and try again." };
+  // Browser-level failures ("Failed to fetch", "Load failed", "NetworkError…") mean nothing to people.
+  const offline = error?.name === "TypeError" || /failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(message);
+  return {
+    code: "network",
+    retryable: true,
+    message: !offline && message && message.length < 200 ? message : "Could not reach the studio. Check your connection and try again; nothing you entered is lost.",
+  };
 }
 
 export function useCommand(serverFn, { projectId, version, onDone } = {}) {
