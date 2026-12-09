@@ -489,10 +489,14 @@ export const studioUpdateProject = createServerFn({ method: "POST" })
     requireAdmin(context.user);
     const sr = context.getBase44().asServiceRole;
     const project = await sr.entities.Project.get(data.id);
+    // Status moves only through the workflow's guarded, recorded actions (workflow-fns.js).
+    if (data.status && data.status !== project.status) {
+      setResponseStatus(409);
+      throw Object.assign(new Error("Change the status with the project's actions, so the change is checked and recorded."), { status: 409 });
+    }
 
     const patch = {};
     for (const key of [
-      "status",
       "priority",
       "owner_email",
       "owner_name",
@@ -507,18 +511,6 @@ export const studioUpdateProject = createServerFn({ method: "POST" })
     if (patch.next_action_due === "") patch.next_action_due = null;
 
     const updated = await sr.entities.Project.update(project.id, patch);
-
-    if (data.status && data.status !== project.status) {
-      await sr.entities.ProjectActivity.create({
-        project_id: project.id,
-        project_code: project.project_code,
-        type: "status_change",
-        title: `Status updated to ${data.status.replace(/_/g, " ")}`,
-        body: "",
-        actor_name: data.actor_name || context.user.full_name || "ORA studio",
-        visible_to_client: true,
-      });
-    }
 
     return { project: updated };
   });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouterState } from "@tanstack/react-router";
 import { Download, RefreshCw } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { PURPOSE_LABEL, STATUSES } from "@/lib/intakeOptions";
@@ -7,7 +7,16 @@ import { downloadCsv, formatDate, isOverdue, toCsv } from "@/lib/format";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 
+const STATUS_VALUES = STATUSES.map((option) => option.value);
+
+// Filters live in the URL, so a filtered list survives a refresh, can be shared, and is where
+// "Back" returns to from a project.
 export const Route = createFileRoute("/_authed/studio/inquiries")({
+  validateSearch: (search) => ({
+    status: STATUS_VALUES.includes(search.status) ? search.status : undefined,
+    purpose: typeof search.purpose === "string" && PURPOSE_LABEL[search.purpose] ? search.purpose : undefined,
+    q: typeof search.q === "string" && search.q.trim() ? search.q.slice(0, 80) : undefined,
+  }),
   head: () => ({ meta: [{ title: "Projects — ORA command centre" }] }),
   component: StudioInquiriesPage,
 });
@@ -16,9 +25,19 @@ export function StudioInquiriesPage() {
   const { user } = Route.useRouteContext();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [search, setSearch] = useState("");
+  const filters = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const here = useRouterState({ select: (state) => state.location.href });
+  const status = filters.status ?? "";
+  const purpose = filters.purpose ?? "";
+  const [search, setSearchText] = useState(filters.q ?? "");
+  const setFilter = (patch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const setStatus = (value) => setFilter({ status: value || undefined });
+  const setPurpose = (value) => setFilter({ purpose: value || undefined });
+  const setSearch = (value) => {
+    setSearchText(value);
+    setFilter({ q: value.trim() || undefined });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -156,6 +175,7 @@ export function StudioInquiriesPage() {
                     <Link
                       to="/studio/projects/$code"
                       params={{ code: project.project_code }}
+                      search={{ from: here }}
                       className="text-[12.5px] font-medium underline decoration-transparent underline-offset-4 transition hover:decoration-foreground"
                     >
                       {project.title}

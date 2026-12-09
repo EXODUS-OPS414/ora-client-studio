@@ -1446,6 +1446,7 @@ const boardNoteView = (n) => ({
   author_role: n.author_role || "studio",
   parent_id: n.parent_id || "",
   created_date: n.created_date,
+  updated_date: n.updated_date,
 });
 
 // What a client may see of their own project: no internal notes, costs, drafts, staff-only
@@ -1534,6 +1535,7 @@ export async function clientProjectView(sr, project) {
         author: n.author_role === "client" ? "you" : "studio",
         parent_id: n.parent_id || "",
         created_date: n.created_date,
+        updated_date: n.updated_date,
         imageUrl: await signedUrl(sr, n.image_uri),
       })),
   );
