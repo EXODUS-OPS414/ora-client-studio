@@ -32,12 +32,12 @@ const { chromium, devices } = require("playwright"); const L = require("./lib.cj
   L.check(P, "Retry posts the note exactly once", added >= 0 && count === 1, `occurrences=${count}`);
   // Message to the studio.
   await L.go(page, origin, `/projects/${A}?tab=messages`); await L.until(page, /Messages|No messages/i);
-  await page.locator("main textarea").first().fill("QA: Could we also add sleeve print options?");
+  await page.locator("main textarea").first().waitFor({ timeout: 60000 }); await page.locator("main textarea").first().fill("QA: Could we also add sleeve print options?");
   await page.locator("main").getByRole("button", { name: /^Send/ }).first().click();
   const m = await L.until(page, /sleeve print options/, 30000); L.check(P, "Client message sent and shown in thread", m >= 0);
   // Consultation request.
   await L.go(page, origin, `/projects/${A}?tab=consultation`); await L.until(page, /consultation/i);
-  await page.locator("main textarea").first().fill("QA: talk through sleeve prints and colours.");
+  await page.locator("main textarea").first().waitFor({ timeout: 60000 }); await page.locator("main textarea").first().fill("QA: talk through sleeve prints and colours.");
   await page.locator("main").getByRole("button", { name: /Request/i }).first().click();
   const cq = await L.until(page, /requested|we'll propose|studio will (propose|suggest)|waiting for times/i, 30000); L.check(P, "Consultation requested", cq >= 0, (await L.text(page)).slice(0, 200));
   L.check(P, "No server errors", log.fails.length === 0 && log.errors.length === 0, JSON.stringify(log));
