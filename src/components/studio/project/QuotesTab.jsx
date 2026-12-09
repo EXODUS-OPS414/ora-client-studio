@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { formatMoney, quoteTotals } from "@/lib/workflow-model";
+import { COST_CATEGORIES, COST_CATEGORY_KEYS, PAYMENT_TERMS, isNetTerms, projectedMargin, termsException } from "@/lib/finance-model";
 import { deleteQuoteDraft, saveQuoteDraft } from "@/lib/workflow-fns";
 import { useDraft } from "@/lib/useDraft";
 import { describeError } from "@/lib/useCommand";
@@ -58,7 +59,11 @@ function QuoteCard({ quote }) {
             {quote.response_note ? <span className="block text-muted-foreground">“{quote.response_note}”</span> : null}
           </KeyValue>
         ) : null}
-        <KeyValue label="Internal cost">{quote.internal_cost ? formatMoney(quote.internal_cost, quote.currency) : ""}</KeyValue>
+        <KeyValue label="Payment terms">
+          {PAYMENT_TERMS[quote.payment_terms ?? "deposit"]?.label}
+          {quote.terms_reason ? <span className="block text-muted-foreground">Reason: {quote.terms_reason}</span> : null}
+        </KeyValue>
+        <KeyValue label="Estimated cost (internal)">{quote.internal_cost ? formatMoney(quote.internal_cost, quote.currency) : ""}</KeyValue>
         <KeyValue label="Internal notes">{quote.internal_notes}</KeyValue>
       </dl>
       {quote.status === "sent" ? (
@@ -70,30 +75,48 @@ function QuoteCard({ quote }) {
   );
 }
 
-const emptyLine = () => ({ description: "", quantity: "", unit_price: "" });
+const emptyLine = () => ({ description: "", quantity: "", pricing: "unit", unit_price: "", line_total: "" });
+const lineFrom = (l) => ({
+  description: l.description,
+  quantity: String(l.quantity ?? ""),
+  pricing: l.pricing === "fixed" ? "fixed" : "unit",
+  unit_price: l.pricing === "fixed" ? "" : String(l.unit_price ?? ""),
+  line_total: l.pricing === "fixed" ? String(l.line_total ?? l.amount ?? "") : "",
+});
+const costsFrom = (q) => Object.fromEntries(COST_CATEGORY_KEYS.map((k) => [k, q?.estimated_costs?.[k] !== undefined && q?.estimated_costs?.[k] !== null ? String(q.estimated_costs[k]) : ""]));
+const termsFields = (q, policy) => ({
+  payment_terms: q?.payment_terms || "deposit",
+  deposit_mode: q?.deposit_mode || "percent",
+  deposit_amount: q?.deposit_mode === "amount" ? String(q?.deposit_amount ?? "") : "",
+  deposit_percent: String(q?.deposit_percent ?? policy?.default_deposit_percent ?? 50),
+  terms_reason: q?.terms_reason || "",
+  terms_approved: false,
+  estimated_costs: costsFrom(q),
+  margin_exception_reason: q?.margin_exception_reason || "",
+});
 
 function initialForm(draft, view) {
   if (draft) {
     return {
       currency: draft.currency || "USD",
-      line_items: (draft.line_items ?? []).map((l) => ({ description: l.description, quantity: String(l.quantity ?? ""), unit_price: String(l.unit_price ?? "") })),
+      line_items: (draft.line_items ?? []).map(lineFrom),
       discount: String(draft.discount ?? ""),
       shipping: String(draft.shipping ?? ""),
       tax: String(draft.tax ?? ""),
-      deposit_percent: String(draft.deposit_percent ?? "50"),
+      ...termsFields(draft, view.policy),
+      terms_approved: draft.terms_approved === true,
       valid_until: draft.valid_until || todayInput(14),
       lead_time: draft.lead_time || "",
       terms: draft.terms || "",
       client_message: draft.client_message || "",
       internal_notes: draft.internal_notes || "",
-      internal_cost: String(draft.internal_cost ?? ""),
     };
   }
   const previous = view.quotes.find((q) => q.status !== "draft");
   const lines = previous
-    ? previous.line_items.map((l) => ({ description: l.description, quantity: String(l.quantity), unit_price: String(l.unit_price) }))
+    ? previous.line_items.map(lineFrom)
     : view.items.length
-      ? view.items.map((item) => ({ description: item.garment_category, quantity: "", unit_price: "" }))
+      ? view.items.map((item) => ({ ...emptyLine(), description: item.garment_category, quantity: view.project.quantity_exact ? String(view.project.quantity_exact) : "" }))
       : [emptyLine()];
   return {
     currency: previous?.currency || "USD",
@@ -101,13 +124,12 @@ function initialForm(draft, view) {
     discount: "",
     shipping: "",
     tax: "",
-    deposit_percent: String(previous?.deposit_percent ?? "50"),
+    ...termsFields(previous, view.policy),
     valid_until: todayInput(14),
     lead_time: previous?.lead_time || "",
     terms: previous?.terms || "",
     client_message: "",
     internal_notes: "",
-    internal_cost: "",
   };
 }
 
@@ -123,13 +145,26 @@ function QuoteBuilder({ draft }) {
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
   const setLine = (index, key, value) => setForm((prev) => ({ ...prev, line_items: prev.line_items.map((l, i) => (i === index ? { ...l, [key]: value } : l)) }));
   const lines = form.line_items.filter((l) => l.description.trim());
-  const totals = quoteTotals({
-    line_items: lines.map((l) => ({ quantity: num(l.quantity) ?? 0, unit_price: num(l.unit_price) ?? 0 })),
-    discount: num(form.discount),
-    shipping: num(form.shipping),
-    tax: num(form.tax),
-    deposit_percent: num(form.deposit_percent),
-  });
+  const lineInput = (l) =>
+    l.pricing === "fixed"
+      ? { description: l.description.trim(), quantity: num(l.quantity) ?? 0, pricing: "fixed", line_total: num(l.line_total) ?? 0 }
+      : { description: l.description.trim(), quantity: num(l.quantity) ?? 0, pricing: "unit", unit_price: num(l.unit_price) ?? 0 };
+  const estimated = Object.fromEntries(COST_CATEGORY_KEYS.map((k) => [k, num(form.estimated_costs?.[k])]).filter(([, v]) => v !== undefined));
+  const termsInput = {
+    payment_terms: form.payment_terms,
+    deposit_mode: form.payment_terms === "deposit" ? form.deposit_mode : "percent",
+    deposit_amount: form.payment_terms === "deposit" && form.deposit_mode === "amount" ? num(form.deposit_amount) : undefined,
+    deposit_percent: form.payment_terms === "deposit" && form.deposit_mode !== "amount" ? num(form.deposit_percent) : undefined,
+    terms_reason: form.terms_reason,
+    terms_approved: isNetTerms(form.payment_terms) ? form.terms_approved === true : false,
+  };
+  const totals = quoteTotals(
+    { line_items: lines.map(lineInput), discount: num(form.discount), shipping: num(form.shipping), tax: num(form.tax), ...termsInput },
+    view.policy,
+  );
+  const exception = termsException({ ...termsInput, ...totals }, view.policy);
+  const projected = projectedMargin(totals.total, num(form.tax), estimated, view.policy);
+  const setCost = (key) => (event) => setForm((prev) => ({ ...prev, estimated_costs: { ...(prev.estimated_costs ?? {}), [key]: event.target.value } }));
   const nextVersion = draft?.version ?? view.quotes.reduce((max, q) => Math.max(max, q.version || 0), 0) + 1;
 
   const save = async () => {
@@ -142,17 +177,18 @@ function QuoteBuilder({ draft }) {
           project_id: view.project.id,
           quote_id: draft?.id || "",
           currency: form.currency,
-          line_items: lines.map((l) => ({ description: l.description.trim(), quantity: num(l.quantity) ?? 0, unit_price: num(l.unit_price) ?? 0 })),
+          line_items: lines.map(lineInput),
           discount: num(form.discount),
           shipping: num(form.shipping),
           tax: num(form.tax),
-          deposit_percent: num(form.deposit_percent),
+          ...termsInput,
+          estimated_costs: estimated,
+          margin_exception_reason: form.margin_exception_reason,
           valid_until: form.valid_until,
           lead_time: form.lead_time,
           terms: form.terms,
           client_message: form.client_message,
           internal_notes: form.internal_notes,
-          internal_cost: num(form.internal_cost),
         },
       });
       if (!result.ok) {
@@ -203,7 +239,8 @@ function QuoteBuilder({ draft }) {
     await reload();
   };
 
-  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0);
+  const termsReady = (!exception || form.terms_reason.trim()) && (!isNetTerms(form.payment_terms) || form.terms_approved === true);
+  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0) && termsReady;
 
   return (
     <Panel title={draft ? `Draft quote v${draft.version}` : `New quote v${nextVersion}`} id="quote-builder" action={<span className="text-[11px] text-muted-foreground">Drafts are never shown to the client</span>}>
@@ -213,12 +250,25 @@ function QuoteBuilder({ draft }) {
           <legend className="text-[12.5px] font-medium">Line items</legend>
           <div className="mt-2 space-y-2">
             {form.line_items.map((line, index) => (
-              <div key={index} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_90px_120px_110px_auto] sm:items-center">
+              <div key={index} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_80px_130px_120px_100px_auto] sm:items-center">
                 <TextInput aria-label={`Item ${index + 1} description`} placeholder="Description" value={line.description} onChange={(e) => setLine(index, "description", e.target.value)} className="col-span-2 sm:col-span-1" maxLength={300} />
-                <TextInput aria-label={`Item ${index + 1} quantity`} placeholder="Qty" inputMode="decimal" type="number" min="0" value={line.quantity} onChange={(e) => setLine(index, "quantity", e.target.value)} />
-                <TextInput aria-label={`Item ${index + 1} unit price`} placeholder="Unit price" inputMode="decimal" type="number" min="0" step="0.01" value={line.unit_price} onChange={(e) => setLine(index, "unit_price", e.target.value)} />
+                <TextInput aria-label={`Item ${index + 1} quantity`} placeholder="Qty" inputMode="numeric" type="number" min="0" value={line.quantity} onChange={(e) => setLine(index, "quantity", e.target.value)} />
+                <select
+                  aria-label={`Item ${index + 1} pricing`}
+                  value={line.pricing || "unit"}
+                  onChange={(e) => setLine(index, "pricing", e.target.value)}
+                  className="min-h-[48px] border border-border bg-card px-2 text-[13px]"
+                >
+                  <option value="unit">Per piece</option>
+                  <option value="fixed">Package price</option>
+                </select>
+                {line.pricing === "fixed" ? (
+                  <TextInput aria-label={`Item ${index + 1} package total`} placeholder="Package total" inputMode="decimal" type="number" min="0" step="0.01" value={line.line_total} onChange={(e) => setLine(index, "line_total", e.target.value)} />
+                ) : (
+                  <TextInput aria-label={`Item ${index + 1} unit price`} placeholder="Unit price" inputMode="decimal" type="number" min="0" step="0.01" value={line.unit_price} onChange={(e) => setLine(index, "unit_price", e.target.value)} />
+                )}
                 <p className="text-right text-[12.5px] tabular-nums text-muted-foreground" aria-label={`Item ${index + 1} amount`}>
-                  {formatMoney((num(line.quantity) ?? 0) * (num(line.unit_price) ?? 0), form.currency)}
+                  {formatMoney(line.pricing === "fixed" ? (num(line.line_total) ?? 0) : (num(line.quantity) ?? 0) * (num(line.unit_price) ?? 0), form.currency)}
                 </p>
                 <button
                   type="button"
@@ -248,8 +298,6 @@ function QuoteBuilder({ draft }) {
             ["discount", "Discount"],
             ["shipping", "Shipping"],
             ["tax", "Tax"],
-            ["deposit_percent", "Deposit %"],
-            ["internal_cost", "Internal cost (never shown)"],
           ].map(([key, label]) => (
             <Field key={key} id={`q-${key}`} label={label}>
               <TextInput id={`q-${key}`} type="number" min="0" step="0.01" inputMode="decimal" value={form[key]} onChange={set(key)} />
@@ -259,6 +307,77 @@ function QuoteBuilder({ draft }) {
             <TextInput id="q-valid" type="date" min={todayInput(0)} value={form.valid_until} onChange={set("valid_until")} />
           </Field>
         </div>
+        <fieldset className="space-y-3 border border-border p-3" id="quote-terms">
+          <legend className="px-1 text-[12.5px] font-medium">Payment terms</legend>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field id="q-pterms" label="Terms" optionalLabel="">
+              <select id="q-pterms" value={form.payment_terms} onChange={set("payment_terms")} className="min-h-[48px] w-full border border-border bg-card px-3 text-[15px]">
+                {Object.entries(PAYMENT_TERMS)
+                  .filter(([key]) => view.policy?.net_terms_enabled || !isNetTerms(key) || form.payment_terms === key)
+                  .map(([key, t]) => (
+                    <option key={key} value={key}>
+                      {t.label}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            {form.payment_terms === "deposit" ? (
+              <>
+                <Field id="q-dmode" label="Deposit as" optionalLabel="">
+                  <select id="q-dmode" value={form.deposit_mode} onChange={set("deposit_mode")} className="min-h-[48px] w-full border border-border bg-card px-3 text-[15px]">
+                    <option value="percent">Percentage</option>
+                    <option value="amount">Fixed amount</option>
+                  </select>
+                </Field>
+                {form.deposit_mode === "amount" ? (
+                  <Field id="q-damount" label="Deposit amount">
+                    <TextInput id="q-damount" type="number" min="0" step="0.01" inputMode="decimal" value={form.deposit_amount} onChange={set("deposit_amount")} />
+                  </Field>
+                ) : (
+                  <Field id="q-dpercent" label="Deposit %" hint={`Standard ${view.policy?.default_deposit_percent ?? 50}%`}>
+                    <TextInput id="q-dpercent" type="number" min="0" max="100" step="1" inputMode="decimal" value={form.deposit_percent} onChange={set("deposit_percent")} />
+                  </Field>
+                )}
+              </>
+            ) : null}
+          </div>
+          {exception ? (
+            <Field id="q-treason" label="Reason for these terms" required hint="Required for anything other than the standard deposit. Kept in the audit history; not shown to the client.">
+              <TextArea id="q-treason" value={form.terms_reason} onChange={set("terms_reason")} maxLength={1000} className="min-h-[64px]" />
+            </Field>
+          ) : null}
+          {isNetTerms(form.payment_terms) ? (
+            <label className="flex min-h-[40px] items-start gap-3 text-[12.5px]">
+              <input type="checkbox" checked={form.terms_approved === true} onChange={(e) => setForm((prev) => ({ ...prev, terms_approved: e.target.checked }))} className="mt-1 h-4 w-4 accent-foreground" />
+              <span>
+                I approve {PAYMENT_TERMS[form.payment_terms].short} credit terms for this client.
+                <span className="block text-[11px] text-muted-foreground">The order may ship before payment; the invoice falls due {PAYMENT_TERMS[form.payment_terms].days} days after delivery.</span>
+              </span>
+            </label>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="space-y-3 border border-border p-3" id="quote-costs">
+          <legend className="px-1 text-[12.5px] font-medium">Estimated costs (internal, never shown to the client)</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {COST_CATEGORY_KEYS.map((key) => (
+              <Field key={key} id={`q-cost-${key}`} label={COST_CATEGORIES[key]}>
+                <TextInput id={`q-cost-${key}`} type="number" min="0" step="0.01" inputMode="decimal" value={form.estimated_costs?.[key] ?? ""} onChange={setCost(key)} />
+              </Field>
+            ))}
+          </div>
+          <p className={`text-[12px] ${projected.below_target ? "text-destructive" : "text-muted-foreground"}`} aria-live="polite">
+            {projected.margin === null
+              ? `Add estimated costs to see the projected margin (target ${projected.target}%).`
+              : `Projected gross profit ${formatMoney(projected.profit, form.currency)} · margin ${projected.margin}% (target ${projected.target}%)${projected.below_target ? " — below target" : ""}.`}
+          </p>
+          {projected.below_target ? (
+            <Field id="q-mreason" label="Why this quote is below target" hint="Internal. Recorded with the project.">
+              <TextArea id="q-mreason" value={form.margin_exception_reason} onChange={set("margin_exception_reason")} maxLength={1000} className="min-h-[64px]" />
+            </Field>
+          ) : null}
+        </fieldset>
+
         <Field id="q-lead" label="Lead time">
           <TextInput id="q-lead" value={form.lead_time} onChange={set("lead_time")} maxLength={200} placeholder="e.g. 3–4 weeks after artwork approval" />
         </Field>
@@ -274,7 +393,14 @@ function QuoteBuilder({ draft }) {
 
         <div className="border border-border p-3 text-[13px]" aria-live="polite">
           Total <strong className="tabular-nums">{formatMoney(totals.total, form.currency)}</strong>
-          {totals.deposit_amount ? <span className="text-muted-foreground"> · deposit {formatMoney(totals.deposit_amount, form.currency)}</span> : null}
+          <span className="text-muted-foreground">
+            {" · "}
+            {form.payment_terms === "full_upfront"
+              ? "paid in full before production"
+              : isNetTerms(form.payment_terms)
+                ? `${PAYMENT_TERMS[form.payment_terms].short}, nothing up front`
+                : `deposit ${formatMoney(totals.deposit_amount, form.currency)} (${totals.deposit_percent}%), balance ${formatMoney(Math.max(0, totals.total - totals.deposit_amount), form.currency)} before release`}
+          </span>
         </div>
 
         <ErrorNotice error={error ?? (cmd.error?.command === "send_quote" ? cmd.error : null)} onReload={reload} onRetry={confirmSend ? send : saveOnly} />
@@ -309,7 +435,7 @@ function QuoteBuilder({ draft }) {
             ) : null}
           </div>
         )}
-        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, and a valid-until date from today.</p> : null}
+        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, a valid-until date from today{exception ? ", a reason for the payment terms" : ""}{isNetTerms(form.payment_terms) ? " and your approval of the credit terms" : ""}.</p> : null}
       </div>
     </Panel>
   );

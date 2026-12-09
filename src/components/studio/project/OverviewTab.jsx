@@ -5,7 +5,7 @@ import { ProjectTasks } from "@/components/studio/ProjectTasks";
 import { Empty, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, useProject } from "@/components/studio/project/context";
 
-const STATE_ACTIONS = ["review_inquiry", "record_payment", "start_creative", "resume_project", "hold_project", "cancel_project"];
+const STATE_ACTIONS = ["review_inquiry", "start_creative", "resume_project", "hold_project", "cancel_project"];
 
 export function OverviewTab() {
   const { view } = useProject();
@@ -107,6 +107,7 @@ export function OverviewTab() {
       </div>
 
       <div className="space-y-5">
+        <ClientAccount />
         <ProjectTasks project={project} tasks={view.tasks} />
         {project.internal_notes ? (
           <Panel title="Internal notes">
@@ -116,6 +117,37 @@ export function OverviewTab() {
         <RecentActivity />
       </div>
     </div>
+  );
+}
+
+const VIA = { signed_in_submission: "submitted while signed in", claim_link: "opened the emailed link", studio_attestation: "confirmed by the studio" };
+
+// Whether the client's email is proven theirs. Until it is, the project is in nobody's portal and
+// client emails carry a single-use link that confirms it.
+function ClientAccount() {
+  const { view } = useProject();
+  const link = view.client_link ?? {};
+  return (
+    <Panel title="Client account" id="client-account">
+      <div className="space-y-3 px-4 py-4">
+        {link.status === "confirmed" ? (
+          <p className="text-[12.5px]">
+            Linked to {link.email}
+            <span className="block text-[11px] text-muted-foreground">
+              {VIA[link.via] ?? "confirmed"}
+              {link.confirmed_at ? ` · ${formatDateTime(link.confirmed_at)}` : ""}
+            </span>
+          </p>
+        ) : (
+          <p className="text-[12.5px]">
+            {link.email ? `Not linked yet: ${link.email} hasn't been confirmed as the client's address.` : "No email on file: the client can't use the portal yet."}
+            <span className="block text-[11px] text-muted-foreground">The project is hidden from every portal until the address is confirmed. Emails to the client carry a one-time link that confirms it.</span>
+          </p>
+        )}
+        <CommandAction command="send_portal_invite" label={link.status === "confirmed" ? "Send a link to the project" : "Send a confirmation link"} />
+        {link.status !== "confirmed" && link.email ? <CommandAction command="confirm_client_email" label="I've confirmed it with the client" /> : null}
+      </div>
+    </Panel>
   );
 }
 

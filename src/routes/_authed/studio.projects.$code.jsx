@@ -14,7 +14,9 @@ import { ActivityTab, OverviewTab } from "@/components/studio/project/OverviewTa
 import { QuotesTab } from "@/components/studio/project/QuotesTab";
 import { FilesTab } from "@/components/studio/project/FilesTab";
 import { ApprovalsTab } from "@/components/studio/project/ApprovalsTab";
-import { CommunicationsTab, ProductionTab } from "@/components/studio/project/CommunicationsTab";
+import { CommunicationsTab } from "@/components/studio/project/CommunicationsTab";
+import { ProductionTab } from "@/components/studio/project/ProductionTab";
+import { PaymentsTab } from "@/components/studio/project/PaymentsTab";
 import { ProjectBoard } from "@/components/workflow/ProjectBoard";
 
 export const Route = createFileRoute("/_authed/studio/projects/$code")({
@@ -38,7 +40,8 @@ export function returnTarget(from) {
   const queue = /^\/studio\/queues\/([a-z_]+)/.exec(safe)?.[1];
   if (queue && QUEUES[queue]) return { href: safe, label: QUEUES[queue].label };
   if (safe.startsWith("/studio/inquiries")) return { href: safe, label: "Projects" };
-  if (safe.startsWith("/studio/dashboard")) return { href: safe, label: "Dashboard" };
+  if (safe.startsWith("/studio/dashboard")) return { href: safe, label: "Production board" };
+  if (safe.startsWith("/studio/finance")) return { href: safe, label: "Finance" };
   return { href: safe, label: "Back" };
 }
 
@@ -135,6 +138,8 @@ export function StudioProjectPage() {
   const primary = primaryAction(view);
   const tabLink = (key) => ({ to: "/studio/projects/$code", params: { code: project.project_code }, search: { from: search.from, tab: key === "overview" ? undefined : key } });
   const counts = {
+    payments: view.finance && view.finance.approved_total > 0 && !view.finance.on_terms && view.finance.balance_due > 0 && ["quote_accepted", "quality_inspection", "delivery"].includes(project.status) ? 1 : 0,
+    production: (view.issues ?? []).filter((i) => i.status === "open").length,
     files: view.files.filter((f) => f.uploaded_by_role !== "studio" && f.review_status !== "reviewed").length,
     approvals: view.approvals.filter((a) => a.status === "pending").length,
     communications:
@@ -193,6 +198,7 @@ export function StudioProjectPage() {
             ) : null}
             {tab === "files" ? <FilesTab /> : null}
             {tab === "quotes" ? <QuotesTab /> : null}
+            {tab === "payments" ? <PaymentsTab /> : null}
             {tab === "approvals" ? <ApprovalsTab /> : null}
             {tab === "production" ? <ProductionTab /> : null}
             {tab === "communications" ? <CommunicationsTab /> : null}

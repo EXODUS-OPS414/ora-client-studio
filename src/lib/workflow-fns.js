@@ -366,7 +366,8 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
       terms: data.terms || "",
       client_message: data.client_message || "",
       internal_notes: data.internal_notes || "",
-      internal_cost: data.internal_cost ?? null,
+      // Kept for older screens and reports: the sum of the estimated costs.
+      internal_cost: data.internal_cost ?? (Object.values(data.estimated_costs ?? {}).some((v) => v > 0) ? Object.values(data.estimated_costs).reduce((a, b) => a + (Number(b) || 0), 0) : null),
     };
     const quote = draft
       ? await sr.entities.Quote.update(draft.id, fields)

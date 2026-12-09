@@ -80,7 +80,7 @@ export const dueIso = (day) => (day ? `${day}T21:00:00.000Z` : "");
 export const todayInput = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 
 // A form for one command, built from a field list. Text is kept as a draft on this device until
-// the command succeeds. fields: [{ name, label, type: text|textarea|date|checkbox|number|select,
+// the command succeeds. fields: [{ name, label, type: text|textarea|date|day|datetime|checkbox|number|select,
 // required, hint, options, defaultValue, showIf }]
 export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, error, onReload, onCancel, confirm, tone = "primary", hidden = {} }) {
   const initial = Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? (f.type === "checkbox" ? false : "")]));
@@ -110,6 +110,10 @@ export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, e
     for (const f of visible) {
       const raw = values[f.name];
       if (f.type === "date") input[f.name] = raw ? dueIso(raw) : undefined;
+      // "day": a calendar date sent as YYYY-MM-DD (promised dates, payment dates).
+      else if (f.type === "day") input[f.name] = raw || undefined;
+      // "datetime": a local date and time, sent as an exact instant.
+      else if (f.type === "datetime") input[f.name] = raw ? new Date(raw).toISOString() : undefined;
       else if (f.type === "number") input[f.name] = raw === "" || raw === undefined ? undefined : Number(raw);
       else if (f.type === "checkbox") input[f.name] = !!raw;
       else input[f.name] = typeof raw === "string" ? raw.trim() : raw;
@@ -161,10 +165,10 @@ export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, e
             ) : (
               <TextInput
                 {...common}
-                type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                type={f.type === "date" || f.type === "day" ? "date" : f.type === "datetime" ? "datetime-local" : f.type === "number" ? "number" : "text"}
                 value={values[f.name] ?? ""}
                 min={f.min}
-                max={f.type === "date" ? undefined : f.maxValue}
+                max={["date", "day", "datetime"].includes(f.type) ? undefined : f.maxValue}
                 step={f.step}
                 onChange={(e) => set(f.name, e.target.value)}
                 maxLength={f.type === "text" || !f.type ? (f.max ?? 300) : undefined}

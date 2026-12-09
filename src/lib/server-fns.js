@@ -271,6 +271,11 @@ export const studioUpdateSettings = createServerFn({ method: "POST" })
       default_owner_email: optionalText(160),
       delivery_buffer_days: z.number().min(0).max(180).optional(),
       intake_closed_message: optionalText(300),
+      // Payment policy: the standard deposit, the margin target and whether net terms may be
+      // approved at all. Per-project exceptions still need a reason and an approval.
+      default_deposit_percent: z.number().min(0).max(100).optional(),
+      target_gross_margin: z.number().min(0).max(95).optional(),
+      net_terms_enabled: z.boolean().optional(),
     }),
   )
   .handler(async ({ data, context }) => {

@@ -1,14 +1,17 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, ArrowLeft, FolderOpen, LayoutDashboard, LogOut, PenLine, Settings } from "lucide-react";
+import { Activity, ArrowLeft, CircleDollarSign, Factory, FolderOpen, LayoutDashboard, LogOut, PenLine, Settings } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { Wordmark } from "@/components/site/Wordmark";
 import { cn } from "@/lib/utils";
 
+// The Command Centre is the studio's home; everything else is reached from it or from here.
+// Production staff (non-admins) see only their production board.
 const nav = [
-  { to: "/studio/dashboard", label: "Dashboard", Icon: LayoutDashboard, staff: true },
-  { to: "/studio/whiteboard", label: "Whiteboard", Icon: PenLine },
-  { to: "/studio", label: "Overview", Icon: LayoutDashboard, exact: true },
+  { to: "/studio", label: "Command centre", Icon: LayoutDashboard, exact: true },
   { to: "/studio/inquiries", label: "Projects", Icon: FolderOpen },
+  { to: "/studio/finance", label: "Finance", Icon: CircleDollarSign },
+  { to: "/studio/dashboard", label: "Production board", Icon: Factory, staff: true },
+  { to: "/studio/whiteboard", label: "Whiteboard", Icon: PenLine },
   { to: "/studio/automations", label: "Automations", Icon: Activity },
   { to: "/studio/settings", label: "Settings", Icon: Settings },
 ];

@@ -25,7 +25,7 @@ export const draftKey = (user, project, name) => `studio:${user?.id ?? "me"}:${p
 export function CommandAction({ command, label, hint, variant = "secondary", hidden, keySuffix = "", disabled }) {
   const { view, user, reload, cmd, openAction, setOpenAction } = useProject();
   if (!view.allowed.includes(command)) return null;
-  const spec = actionSpec(command, view.project, view);
+  const spec = actionSpec(command, view.project, view, keySuffix);
   const actionKey = keySuffix ? `${command}:${keySuffix}` : command;
   const open = openAction === actionKey;
   return (
@@ -53,7 +53,7 @@ export function CommandAction({ command, label, hint, variant = "secondary", hid
           setOpenAction("");
         }}
         onSubmit={async (input) => {
-          const result = await cmd.run(command, input, { success: spec.success });
+          const result = await cmd.run(command, spec.transform ? spec.transform(input) : input, { success: spec.success });
           if (result.ok) setOpenAction("");
           return result;
         }}

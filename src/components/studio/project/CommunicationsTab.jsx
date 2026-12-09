@@ -1,56 +1,12 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { formatDateTime } from "@/lib/format";
-import { STATUS_LABEL } from "@/lib/intakeOptions";
-import { PRODUCTION_SEQUENCE, nextProductionStatus } from "@/lib/workflow-model";
 import { markMessageHandled, retryCalendar, retryNotification } from "@/lib/workflow-fns";
 import { describeError } from "@/lib/useCommand";
 import { useDraft } from "@/lib/useDraft";
 import { TextInput } from "@/components/intake/fields";
 import { Button, Empty, ErrorNotice, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, draftKey, useProject } from "@/components/studio/project/context";
-
-/* ---------------- Production ---------------- */
-
-export function ProductionTab() {
-  const { view } = useProject();
-  const { project } = view;
-  const index = PRODUCTION_SEQUENCE.indexOf(project.status);
-  const next = nextProductionStatus(project.status);
-  return (
-    <div className="space-y-5">
-      <Panel title="Production stages">
-        <ol className="grid gap-2 px-4 py-4 sm:grid-cols-5" aria-label="Production stages">
-          {PRODUCTION_SEQUENCE.map((status, i) => (
-            <li key={status} className="flex flex-col gap-2" aria-current={i === index ? "step" : undefined}>
-              <span className={`h-0.5 w-full ${index >= 0 && i <= index ? "bg-foreground" : "bg-border"}`} aria-hidden="true" />
-              <span className={`text-[11px] ${i === index ? "text-foreground" : "text-muted-foreground"}`}>{STATUS_LABEL[status]}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="space-y-3 border-t border-border px-4 py-4">
-          {next ? (
-            <CommandAction command="advance_production" variant="primary" />
-          ) : index < 0 ? (
-            <p className="text-[12px] text-muted-foreground">
-              Production starts once it is authorized on the Approvals tab{project.production_authorized_at ? "" : " (accepted quote, payment and approved artwork)"}.
-            </p>
-          ) : (
-            <p className="text-[12px] text-muted-foreground">This project is complete.</p>
-          )}
-          <Link
-            to="/studio/production/$code"
-            params={{ code: project.project_code }}
-            className="inline-flex min-h-[44px] items-center border border-border px-4 text-[12.5px] hover:border-foreground"
-          >
-            Open the production tracker (items, stages, team)
-          </Link>
-        </div>
-      </Panel>
-    </div>
-  );
-}
 
 /* ---------------- Communications ---------------- */
 

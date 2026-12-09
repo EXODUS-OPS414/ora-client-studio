@@ -19,7 +19,7 @@ export function QuoteLines({ quote }) {
             <tr key={index} className="border-b border-border last:border-b-0">
               <td className="px-4 py-2">{line.description}</td>
               <td className="px-4 py-2 text-right tabular-nums">{line.quantity}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.unit_price, currency)}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{line.pricing === "fixed" ? "Package" : formatMoney(line.unit_price, currency)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{formatMoney(line.amount, currency)}</td>
             </tr>
           ))}
@@ -47,7 +47,7 @@ export function QuoteLines({ quote }) {
           {quote.deposit_amount ? (
             <tr>
               <td colSpan={3} className="px-4 pb-3 text-right text-muted-foreground">
-                Deposit ({quote.deposit_percent}%)
+                {quote.payment_terms === "full_upfront" ? "Due before production (paid in full)" : `Deposit to start (${quote.deposit_percent}%)`}
               </td>
               <td className="px-4 pb-3 text-right tabular-nums">{formatMoney(quote.deposit_amount, currency)}</td>
             </tr>
