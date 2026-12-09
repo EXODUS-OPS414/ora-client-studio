@@ -320,7 +320,13 @@ export const reviewProjectFile = createServerFn({ method: "POST" })
 
 async function boardNotes(sr, { sharedOnly }) {
   const page = await sr.entities.StudioBoardNote.list({ sort: "-created_date", limit: 60 });
-  const notes = (page.items ?? []).filter((note) => (sharedOnly ? note.shared === true : true));
+  // The shared board is seen by every signed-in client, so it carries only general studio notes
+  // marked shared: nothing tied to a project, nothing internal, no project codes.
+  const notes = (page.items ?? []).filter((note) =>
+    sharedOnly
+      ? note.shared === true && !note.project_id && !note.project_code && note.visibility !== "internal" && !note.parent_id
+      : true,
+  );
   return Promise.all(
     notes.map(async (note) => {
       let imageUrl = "";
@@ -337,7 +343,7 @@ async function boardNotes(sr, { sharedOnly }) {
         kind: note.kind,
         title: note.title,
         body: note.body || "",
-        project_code: note.project_code || "",
+        project_code: sharedOnly ? "" : note.project_code || "",
         shared: note.shared === true,
         author_name: note.author_name || "",
         created_date: note.created_date,

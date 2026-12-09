@@ -25,6 +25,21 @@
         "green"
       ],
       "default": "new"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "website",
+        "portal"
+      ],
+      "default": "website"
     }
   },
   "required": [

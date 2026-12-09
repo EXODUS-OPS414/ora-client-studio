@@ -66,6 +66,10 @@
     "extra_approval_id": {
       "type": "string",
       "description": "Client acceptance of an extra round"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
     }
   },
   "required": [

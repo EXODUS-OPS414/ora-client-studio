@@ -65,6 +65,10 @@
     "parent_id": {
       "type": "string",
       "description": "Set on a comment: the note it replies to"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
     }
   },
   "required": [

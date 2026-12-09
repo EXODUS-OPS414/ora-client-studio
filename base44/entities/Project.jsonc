@@ -277,6 +277,10 @@
     "last_event_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "last_command_id": {
+      "type": "string",
+      "description": "Idempotency key of the last workflow command applied to this project"
     }
   },
   "required": [

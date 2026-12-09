@@ -23,12 +23,14 @@
       "enum": [
         "logo",
         "inspiration",
-        "document"
+        "document",
+        "proof"
       ],
       "enumColors": [
         "blue",
         "purple",
-        "gray"
+        "gray",
+        "green"
       ],
       "default": "logo"
     },
@@ -52,6 +54,25 @@
       "type": "string"
     },
     "reviewed_at": {
+      "type": "string"
+    },
+    "uploaded_by_role": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ],
+      "default": "client"
+    },
+    "uploaded_by_email": {
+      "type": "string"
+    },
+    "visible_to_client": {
+      "type": "boolean",
+      "default": true,
+      "description": "Studio files stay internal unless shared; client uploads are always visible to that client"
+    },
+    "note": {
       "type": "string"
     }
   },

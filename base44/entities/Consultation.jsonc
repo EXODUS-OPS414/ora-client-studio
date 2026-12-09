@@ -88,6 +88,10 @@
     },
     "cancelled_reason": {
       "type": "string"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
     }
   },
   "required": [
