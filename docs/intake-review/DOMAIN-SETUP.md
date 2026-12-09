@@ -1,0 +1,108 @@
+# Connecting oracollectivestudios.com to ORA Client Studio
+
+Prepared 2026-12-09 for approval. **Nothing here has been changed yet.**
+
+Sources:
+- the domain's public DNS, read through dns.google;
+- registry data from Verisign RDAP;
+- Base44's guides "Connecting an external domain" and "Sending emails".
+
+## 1. Where the domain is today
+
+| | Value |
+| --- | --- |
+| Registrar | **Squarespace Domains II LLC** (IANA 895). Squarespace took over Google Domains. Registered 2025-11-26, expires **2027-11-26**. Status: client delete and transfer prohibited (normal locks). |
+| DNS host | Squarespace Domains, on Google Cloud DNS nameservers `ns-cloud-a1` to `ns-cloud-a4.googledomains.com`. **Change records in the Squarespace Domains panel. Do not change nameservers.** |
+| DNSSEC | Off, no DS record. Nothing to adjust. |
+
+**Current records**, all names that answer publicly:
+
+| Name | Type | Value | Purpose | Action |
+| --- | --- | --- | --- | --- |
+| `@` | A | `198.49.23.144` | old Squarespace site | **delete** |
+| `@` | A | `198.49.23.145` | old Squarespace site | **delete** |
+| `@` | A | `198.185.159.144` | old Squarespace site | **delete** |
+| `@` | A | `198.185.159.145` | old Squarespace site | **delete** |
+| `@` | HTTPS | `1 . alpn=h2,http/1.1 ipv4hint=198.185.159.144,…` | old Squarespace site; browsers can use its address hints | **delete** |
+| `www` | CNAME | `ext-sq.squarespace.com` | old Squarespace site | **replace** |
+| `@` | MX | `1 smtp.google.com` | **Google Workspace mail for info@** | **keep** |
+| `@` | TXT | `v=spf1 include:_spf.google.com ~all` | SPF for Google Workspace | **keep** |
+| `google._domainkey` | TXT | `v=DKIM1; k=rsa; p=MIIBIjAN…` | DKIM for Google Workspace | **keep** |
+| `_domainconnect` | CNAME | `_domainconnect.domains.squarespace.com` | automatic DNS setup | keep |
+| `@` | AAAA | none | | — |
+| `@` | CAA | none: any certificate authority may issue | | — |
+| `_dmarc` | TXT | none | | optional, see §5 |
+
+Public DNS cannot list every name in a zone. **Before changing anything, take a screenshot of the whole record list in the Squarespace panel.** Keep every record not marked delete or replace above.
+
+## 2. Exact changes, after approval
+
+In Squarespace Domains → `oracollectivestudios.com` → **DNS** (DNS settings):
+
+1. **Back up:** screenshot every record and preset.
+2. **Delete:**
+   - the four `@` A records;
+   - the `@` HTTPS record;
+   - the `www` CNAME to `ext-sq.squarespace.com`.
+
+   They usually sit together in a **"Squarespace Defaults"** preset; deleting that preset removes them. **Do not delete the "Google Workspace" preset**, or any MX or TXT record.
+3. **Turn off** any domain forwarding or parking for the domain, if shown. It can add hidden records.
+4. **Add** (leave TTL at its default; host is `@` or `www` only):
+
+   | Type | Host | Value |
+   | --- | --- | --- |
+   | A | `@` | `216.24.57.1` |
+   | CNAME | `www` | `base44.onrender.com` |
+
+   Base44 prefers ANAME/ALIAS at the root. Squarespace Domains offers no ALIAS type, so the A record is Base44's documented fallback. `base44.onrender.com` currently resolves into the same `216.24.57.x` block.
+5. **In Base44**, Dashboard → **Domains** → **Connect domain** → `oracollectivestudios.com`:
+   - Choose **Connect a different way → Set up manually**, since steps 2–4 are done by hand.
+   - Then click **Verify domain**.
+   - Connecting the root also connects `www`, which redirects to `oracollectivestudios.com`.
+   - Base44 issues the HTTPS certificate itself; with no CAA record, nothing blocks it.
+6. **Wait for Verified.** It usually takes minutes; allow up to 48 hours.
+
+**The alternative:** let Base44 do steps 2–4 itself ("Set up DNS for me", by signing in to Squarespace through `_domainconnect`). Base44 says this replaces only the root and `www` records and leaves MX and TXT alone. The manual route is recommended so every change can be checked against the backup.
+
+## 3. What this does and doesn't touch
+
+- **info@ mail keeps working.** The MX, SPF and DKIM records are untouched, and nameservers stay the same.
+- **No visitor downtime.** The old Squarespace site isn't active.
+- **Rollback:** delete the two new records and restore the Squarespace ones from the backup. They are also listed above.
+
+## 4. Order of steps: publish first
+
+The published app (`fe1aa34`) still has the old **"Order custom apparel"** page at `/`. The approved ORA intake becomes the homepage only when PR #1 is merged and published. On PR #1, `/` is `LandingPage`: the hero, then the three-chapter intake.
+
+The custom domain serves whatever is **published**. No Base44 page redirects are configured (`url-redirects` is empty), so `/` will show the published homepage.
+
+1. Approve: merge PR #1, then **Publish** from the Base44 editor.
+2. Claude runs `live-verify.cjs` on `uppish-ora-studio-flow.base44.app`. It checks that the homepage is the approved intake, that the greeting causes no flash, that leads and limits work, and that anonymous `StudioSetting` reads are refused.
+3. Make the DNS changes (§2) and verify the domain in Base44.
+4. Claude checks:
+   - `https://oracollectivestudios.com` shows the approved intake over HTTPS;
+   - `www` redirects to the root;
+   - MX, SPF and DKIM are unchanged;
+   - an email sent to info@ from outside still arrives.
+
+## 5. Emails once the domain is verified
+
+- **Unregistered customers:** Base44's rule is "a paid plan and a custom domain connected and verified. This is the domain your app is served on, not a custom email sending domain."
+  - The app is on Pro.
+  - Base44 currently refuses with "Emails to people who aren't registered users of this app need a verified custom domain."
+  - So verifying `oracollectivestudios.com` is what enables customer confirmations, and studio alerts to info@ as well, **without** inviting info@ as a user.
+- **Sender address:** emails come from Base44's default address until a sending address is set.
+- **After verification, Claude tests:**
+  - a phone-only test inquiry, which sends the studio alert to info@;
+  - an email test inquiry to info@ and to a second inbox you control, which sends the customer confirmation.
+
+  Claude confirms actual arrival in the inbox, not just the "sent" status.
+- **Optional, separate approval:** Domains → **Sending address** → **Use your domain**, sender `ORA Collective Studios`, address `info`. Customer replies then reach the studio inbox.
+  - It adds the CNAME records Base44 shows and costs about 2 credits per email.
+  - Base44 also recommends a DMARC record. The domain has none today; a safe start is `_dmarc` TXT `v=DMARC1; p=none; rua=mailto:info@oracollectivestudios.com`.
+
+## 6. One code follow-up after verification
+
+Email links already accept `oracollectivestudios.com`. When a request arrives on that host, links use it.
+
+The fallback for an untrusted host is still `https://uppish-ora-studio-flow.base44.app`. Once the domain is verified, it should become `https://oracollectivestudios.com`. That is a one-line change on PR #1, made only after the domain works.
