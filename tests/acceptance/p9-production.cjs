@@ -23,7 +23,7 @@ const { chromium } = require("playwright"); const L = require("./lib.cjs"); cons
     await page.waitForTimeout(2500);
   }
   L.check(P, "Advanced through every production stage to completed", /Completion$/i.test(seen[seen.length - 1] || ""), seen.join(" → "));
-  await L.until(page, /This project is closed/, 30000); const t = await L.text(page); L.check(P, "Closed project shows completed and no further actions", /COMPLETION/i.test(t) && /This project is closed/i.test(t) && !/Put on hold/.test(t));
+  await L.go(page, origin, `/studio/projects/${A}`); await L.until(page, /This project is closed/, 30000); const t = await L.text(page); L.check(P, "Closed project shows completed and no further actions", /COMPLETION/i.test(t) && /This project is closed/i.test(t) && !/Put on hold/.test(t));
   L.check(P, "No server errors (studio)", log.fails.length === 0 && log.errors.length === 0, JSON.stringify(log));
   const c = await L.signIn(b, "a", { viewport: { width: 1280, height: 860 } });
   await L.go(c.page, origin, `/projects/${A}`); await L.until(c.page, /Project stages|Inquiry received/);
