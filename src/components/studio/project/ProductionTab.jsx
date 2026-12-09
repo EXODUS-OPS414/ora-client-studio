@@ -51,7 +51,7 @@ export function ProductionTab() {
             ) : (
               <p className="text-[12px] text-muted-foreground">Record the shipment or pickup below; recording the delivery completes the project.</p>
             )}
-            <Link to="/studio/production/$code" params={{ code: project.project_code }} className="inline-flex min-h-[44px] items-center border border-border px-4 text-[12.5px] hover:border-foreground">
+            <Link to="/studio/production/$code" params={{ code: project.project_code }} search={{ from: "project" }} className="inline-flex min-h-[44px] items-center border border-border px-4 text-[12.5px] hover:border-foreground">
               Open the production tracker (items, stages, team)
             </Link>
           </div>

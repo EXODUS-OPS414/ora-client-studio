@@ -939,3 +939,31 @@ describe("outgoing emails", async () => {
     assert.ok(emailProjectTitle("x".repeat(500)).length <= 120);
   });
 });
+
+describe("sign-in return path (email deep links)", async () => {
+  const { sanitizeReturnTo } = await import("../../src/lib/authReturnTo.js");
+  const withWindow = (fn) => {
+    const had = Object.prototype.hasOwnProperty.call(globalThis, "window");
+    const previous = globalThis.window;
+    globalThis.window = { location: { origin: "https://ora.test", search: "" } };
+    try {
+      return fn();
+    } finally {
+      if (had) globalThis.window = previous;
+      else delete globalThis.window;
+    }
+  };
+  test("an email link's tab and card anchor survive sign-in", () =>
+    withWindow(() => {
+      assert.equal(sanitizeReturnTo("https://ora.test/projects/ORA-2026-0007?tab=overview#payment"), "/projects/ORA-2026-0007?tab=overview#payment");
+      assert.equal(sanitizeReturnTo("/studio/projects/ORA-2026-0007?tab=payments&focus=finance"), "/studio/projects/ORA-2026-0007?tab=payments&focus=finance");
+    }));
+  test("anything but a plain element id after # is dropped; other sites and auth pages are refused", () =>
+    withWindow(() => {
+      assert.equal(sanitizeReturnTo("/projects/X#javascript:alert(1)"), "/projects/X");
+      assert.equal(sanitizeReturnTo("/projects/X#a%20b"), "/projects/X");
+      assert.equal(sanitizeReturnTo("https://evil.test/projects/X#payment"), "/");
+      assert.equal(sanitizeReturnTo("/.//evil.test#payment"), "/");
+      assert.equal(sanitizeReturnTo("/reset-password?token=abc#x"), "/");
+    }));
+});

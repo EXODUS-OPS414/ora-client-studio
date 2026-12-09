@@ -3,7 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
-import { studioRetryNotification } from "@/lib/server-fns";
+import { retryNotification } from "@/lib/workflow-fns";
 import { formatDateTime } from "@/lib/format";
 import { StudioShell } from "@/components/studio/StudioShell";
 
@@ -18,30 +18,47 @@ function StudioAutomationsPage() {
   const [filter, setFilter] = useState("failed");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [deliveries, setDeliveries] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     const query = filter === "all" ? {} : { status: filter };
-    const page = await base44.entities.AutomationLog.filter(query, { sort: "-created_date", limit: 100 });
-    setLogs(page.items ?? []);
+    const [page, sent] = await Promise.all([
+      base44.entities.AutomationLog.filter(query, { sort: "-created_date", limit: 100 }),
+      // The stored messages behind the email rows: a retry resends exactly what failed.
+      base44.entities.NotificationDelivery.filter({}, { sort: "-created_date", limit: 300 }),
+    ]);
+    const list = (value) => (Array.isArray(value) ? value : (value?.items ?? []));
+    setLogs(list(page));
+    setDeliveries(list(sent));
     setLoading(false);
   }, [filter]);
+
+  // The delivery a log row describes: same project, same kind of email, same recipient, recorded
+  // at the same moment (the log and the delivery are written together by one send).
+  const deliveryFor = (log) => {
+    const at = new Date(log.created_date).getTime();
+    return deliveries
+      .filter(
+        (d) =>
+          (d.kind === log.event || `${d.kind}_email` === log.event) &&
+          (d.project_id || "") === (log.project_id || "") &&
+          String(d.recipient || "").toLowerCase() === String(log.recipient || "").toLowerCase() &&
+          Math.abs(new Date(d.created_date).getTime() - at) < 120_000,
+      )
+      .sort((a, b) => Math.abs(new Date(a.created_date).getTime() - at) - Math.abs(new Date(b.created_date).getTime() - at))[0];
+  };
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const retry = async (log) => {
-    if (!log.project_id) {
-      toast.error("This log has no project to retry against");
-      return;
-    }
-    setBusyId(log.id);
+  const retry = async (delivery) => {
+    setBusyId(delivery.id);
     try {
-      const result = await studioRetryNotification({
-        data: { project_id: log.project_id, origin: window.location.origin },
-      });
-      if (result.status === "sent") toast.success("Notification delivered to the email provider");
+      const result = await retryNotification({ data: { id: delivery.id, attempts: delivery.attempts ?? 0 } });
+      if (result.already) toast.success("Already delivered — nothing was sent twice");
+      else if (result.ok) toast.success("Delivered to the email provider");
       else toast.error(result.message || "Delivery failed again — check the provider settings");
       await load();
     } catch (error) {
@@ -61,7 +78,8 @@ function StudioAutomationsPage() {
               Delivery log.
             </h1>
             <p className="mt-2 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
-              Every automated notification is recorded. A failed delivery never loses the project — retry it here.
+              Every automated notification is recorded. Retry resends the exact message that failed, once; other
+              failures link to the project to resolve them there.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -119,16 +137,7 @@ function StudioAutomationsPage() {
                     >
                       {log.status}
                     </span>
-                    {log.status === "failed" ? (
-                      <button
-                        type="button"
-                        onClick={() => retry(log)}
-                        disabled={busyId === log.id}
-                        className="inline-flex min-h-[34px] items-center border border-border px-3 text-[11.5px] transition-colors hover:border-foreground disabled:opacity-60"
-                      >
-                        {busyId === log.id ? "Retrying…" : "Retry"}
-                      </button>
-                    ) : null}
+                    {log.status === "failed" ? <LogAction log={log} delivery={deliveryFor(log)} busyId={busyId} onRetry={retry} /> : null}
                   </div>
                 </li>
               ))}
@@ -138,4 +147,29 @@ function StudioAutomationsPage() {
       </div>
     </StudioShell>
   );
+}
+
+const actionClass =
+  "inline-flex min-h-[34px] items-center border border-border px-3 text-[11.5px] transition-colors hover:border-foreground disabled:opacity-60";
+
+/** What a failed row offers: a retry of its own stored message, or the place to resolve it. */
+function LogAction({ log, delivery, busyId, onRetry }) {
+  if (delivery?.status === "sent") {
+    return <span className="text-[11px] text-success">Delivered on retry</span>;
+  }
+  if (delivery?.payload && delivery.recipient) {
+    return (
+      <button type="button" onClick={() => onRetry(delivery)} disabled={busyId === delivery.id} className={actionClass}>
+        {busyId === delivery.id ? "Retrying…" : "Retry"}
+      </button>
+    );
+  }
+  if (log.project_code) {
+    return (
+      <Link to="/studio/projects/$code" params={{ code: log.project_code }} className={actionClass}>
+        Open project
+      </Link>
+    );
+  }
+  return null;
 }

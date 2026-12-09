@@ -1907,7 +1907,7 @@ export async function computeWorkload(sr, { now } = {}) {
             : p.payment_status === "on_terms"
               ? `Overdue (${PAYMENT_TERMS[p.payment_terms]?.short ?? "terms"}, due ${p.invoice_due_date}): ${formatMoney(p.balance_due)}`
               : `Balance blocking release: ${formatMoney(p.balance_due)}`,
-        anchor: "finance",
+        anchor: "balance",
       })),
     late: open
       .filter((p) => p.status !== "on_hold" && p.confirmed_delivery && new Date(String(p.confirmed_delivery).slice(0, 10) + "T23:59:59Z").getTime() < t + 2 * 86400000)

@@ -16,6 +16,8 @@ export const Route = createFileRoute("/_authed/studio/inquiries")({
     status: STATUS_VALUES.includes(search.status) ? search.status : undefined,
     purpose: typeof search.purpose === "string" && PURPOSE_LABEL[search.purpose] ? search.purpose : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q.slice(0, 80) : undefined,
+    // Archived projects leave the working list; this shows them (and only them).
+    archived: search.archived === true || search.archived === "true" ? true : undefined,
   }),
   head: () => ({ meta: [{ title: "Projects — ORA command centre" }] }),
   component: StudioInquiriesPage,
@@ -30,6 +32,7 @@ export function StudioInquiriesPage() {
   const here = useRouterState({ select: (state) => state.location.href });
   const status = filters.status ?? "";
   const purpose = filters.purpose ?? "";
+  const archived = !!filters.archived;
   const [search, setSearchText] = useState(filters.q ?? "");
   const setFilter = (patch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   const setStatus = (value) => setFilter({ status: value || undefined });
@@ -45,7 +48,7 @@ export function StudioInquiriesPage() {
     if (status) query.status = status;
     if (purpose) query.purpose = purpose;
     const page = await base44.entities.Project.filter(query, { sort: "-created_date", limit: 200 });
-    setProjects(page.items ?? []);
+    setProjects(Array.isArray(page) ? page : (page.items ?? []));
     setLoading(false);
   }, [status, purpose]);
 
@@ -55,13 +58,14 @@ export function StudioInquiriesPage() {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return projects;
-    return projects.filter((project) =>
+    const inView = projects.filter((project) => !!project.archived_at === archived);
+    if (!term) return inView;
+    return inView.filter((project) =>
       [project.project_code, project.title, project.client_name, project.client_email, project.organization_name]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term)),
     );
-  }, [projects, search]);
+  }, [projects, search, archived]);
 
   const exportCsv = () => {
     const csv = toCsv(filtered, [
@@ -73,7 +77,11 @@ export function StudioInquiriesPage() {
       { label: "Purpose", value: (row) => PURPOSE_LABEL[row.purpose] ?? row.purpose },
       { label: "Status", value: (row) => row.status },
       { label: "Owner", value: (row) => row.owner_email },
+      { label: "Quantity", value: (row) => (row.quantity_exact ? String(row.quantity_exact) : row.quantity_range) },
       { label: "Requested date", value: (row) => row.target_date },
+      { label: "Payment status", value: (row) => row.payment_status },
+      { label: "Balance due", value: (row) => (row.balance_due ?? "") },
+      { label: "Archived", value: (row) => (row.archived_at ? String(row.archived_at).slice(0, 10) : "") },
       { label: "Submitted", value: (row) => row.submitted_at },
       { label: "Next action", value: (row) => row.next_action },
     ]);
@@ -149,9 +157,19 @@ export function StudioInquiriesPage() {
           </select>
         </div>
 
-        <p className="mt-3 text-[11px] text-muted-foreground">
-          {loading ? "Loading…" : `${filtered.length} project${filtered.length === 1 ? "" : "s"}`}
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-muted-foreground">
+            {loading ? "Loading…" : `${filtered.length} ${archived ? "archived " : ""}project${filtered.length === 1 ? "" : "s"}`}
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilter({ archived: archived ? undefined : true })}
+            aria-pressed={archived}
+            className="inline-flex min-h-[36px] items-center border border-border px-3 text-[11.5px] transition-colors hover:border-foreground aria-pressed:border-foreground"
+          >
+            {archived ? "Back to active projects" : "Show archived"}
+          </button>
+        </div>
 
         <div className="mt-3 overflow-x-auto border border-border bg-card">
           <table className="w-full min-w-[860px] border-collapse text-left">
@@ -169,7 +187,15 @@ export function StudioInquiriesPage() {
               {filtered.map((project) => (
                 <tr key={project.id} className="border-b border-border last:border-b-0 hover:bg-background/60">
                   <td className="whitespace-nowrap px-4 py-3 text-[11.5px] text-muted-foreground">
-                    {project.project_code}
+                    <Link
+                      to="/studio/projects/$code"
+                      params={{ code: project.project_code }}
+                      search={{ from: here }}
+                      tabIndex={-1}
+                      className="underline decoration-transparent underline-offset-4 hover:text-foreground hover:decoration-foreground"
+                    >
+                      {project.project_code}
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
                     <Link

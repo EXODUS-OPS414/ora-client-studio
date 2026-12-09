@@ -21,11 +21,14 @@ import { Assignees } from "@/components/studio/production/Assignees";
 
 export const Route = createFileRoute("/_authed/studio/production/$code")({
   head: () => ({ meta: [{ title: "Production — ORA Collective Studios" }] }),
+  // Where the back link returns: the project's Production tab when opened from there.
+  validateSearch: (search) => ({ from: search.from === "project" ? "project" : undefined }),
   component: StudioProductionPage,
 });
 
 function StudioProductionPage() {
   const { code } = Route.useParams();
+  const { from } = Route.useSearch();
   const { user } = Route.useRouteContext();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,13 +84,25 @@ function StudioProductionPage() {
     <StudioShell user={user} allowStaff>
       <div className="mx-auto max-w-[1180px] px-5 py-8 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/studio/dashboard"
-            className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Dashboard
-          </Link>
+          {from === "project" ? (
+            <Link
+              to="/studio/projects/$code"
+              params={{ code }}
+              search={{ tab: "production" }}
+              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              {code} · Production
+            </Link>
+          ) : (
+            <Link
+              to="/studio/dashboard"
+              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Production board
+            </Link>
+          )}
           <button
             type="button"
             onClick={load}

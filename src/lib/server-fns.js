@@ -2,17 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { optionalUser, requireUser } from "@/lib/auth-middleware";
-import { PURPOSE_LABEL } from "@/lib/intakeOptions";
-import {
-  loadSettings,
-  addBusinessHours,
-  resolveOrigin,
-  requireAdmin,
-  sendAndLog,
-  emailFirstName,
-  emailProjectTitle,
-  emailSafeText,
-} from "@/lib/studio-core.server";
+import { loadSettings, addBusinessHours, requireAdmin, sendAndLog, emailSafeText } from "@/lib/studio-core.server";
 import { isOwner } from "@/lib/workflow.server";
 import { guardSubmission } from "@/lib/submission-guard.server";
 
@@ -222,42 +212,9 @@ export const studioUpdateTask = createServerFn({ method: "POST" })
     return { task };
   });
 
-export const studioRetryNotification = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ project_id: z.string().min(3).max(60), origin: optionalText(200) }))
-  .handler(async ({ data, context }) => {
-    requireAdmin(context.user);
-    const sr = context.getBase44().asServiceRole;
-    const project = await sr.entities.Project.get(data.project_id);
-    const settings = await loadSettings(sr);
-    const origin = resolveOrigin(data.origin);
-
-    const result = await sendAndLog(sr, {
-      to: (project.client_email || "").toLowerCase(),
-      template_name: "InquiryConfirmation",
-      variables: {
-        first_name: emailFirstName(project.client_name),
-        project_code: project.project_code,
-        project_title: emailProjectTitle(project.title),
-        purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
-        garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
-        quantity: project.quantity_range || "To be confirmed",
-        timeline: project.target_date || "Flexible",
-        response_window: `within ${settings.response_hours} business hours`,
-        business_hours: settings.business_hours,
-        portal_url: origin ? `${origin}/projects` : "",
-        app_name: "ORA Collective Studios",
-      },
-      event: "inquiry_confirmation_email_retry",
-      project,
-    });
-
-    await sr.entities.Project.update(project.id, {
-      email_status: result.status === "sent" ? "sent" : "failed",
-    });
-
-    return { status: result.status, message: result.message ?? "" };
-  });
+// Retrying a failed email goes through retryNotification (workflow-fns.js): it resends the exact
+// stored message once. The former studioRetryNotification re-rendered an inquiry confirmation
+// whatever had failed, so it was removed.
 
 export const studioUpdateSettings = createServerFn({ method: "POST" })
   .middleware([requireUser])

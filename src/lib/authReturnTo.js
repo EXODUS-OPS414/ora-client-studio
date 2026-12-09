@@ -13,6 +13,8 @@
 // loop. `/oauth/consent` is a legitimate destination and is not in this set.
 const AUTH_PAGES = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
+const SAFE_HASH = /^#[A-Za-z][\w-]{0,63}$/;
+
 export function safeReturnTo(search) {
   if (typeof window === "undefined") return "/";
   const params = new URLSearchParams(search ?? window.location.search);
@@ -32,7 +34,9 @@ export function sanitizeReturnTo(raw) {
     if (AUTH_PAGES.has(url.pathname.replace(/\/+$/, "") || "/")) return "/";
     const path = url.pathname + url.search;
     if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/";
-    return path;
+    // An email link's #anchor (#payment, #delivery) lands the visitor on the exact card, so it
+    // survives the sign-in round-trip; only a plain element id is kept, never anything else.
+    return SAFE_HASH.test(url.hash) ? path + url.hash : path;
   } catch {
     return "/";
   }

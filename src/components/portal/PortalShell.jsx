@@ -22,6 +22,13 @@ export function PortalShell({ children, email }) {
           </div>
           <div className="flex items-center gap-3">
             <Link
+              to="/projects"
+              activeOptions={{ exact: true }}
+              className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground data-[status=active]:border-foreground sm:inline-flex"
+            >
+              My projects
+            </Link>
+            <Link
               to="/whiteboard"
               className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
             >
@@ -51,6 +58,24 @@ export function PortalShell({ children, email }) {
             </button>
           </div>
         </div>
+        {/* Phones: the same three destinations, in a row of their own. */}
+        <nav aria-label="Portal" className="flex border-t border-border sm:hidden">
+          {[
+            { to: "/projects", label: "My projects" },
+            { to: "/whiteboard", label: "Studio live" },
+            { to: "/", hash: "begin", label: "New project" },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              hash={item.hash}
+              activeOptions={{ exact: true, includeHash: false }}
+              className="flex min-h-[44px] flex-1 items-center justify-center border-r border-border text-[12px] last:border-r-0 data-[status=active]:font-medium data-[status=active]:text-foreground text-muted-foreground"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
       </header>
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border">

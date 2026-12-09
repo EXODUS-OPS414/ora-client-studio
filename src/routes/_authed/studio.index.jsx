@@ -13,15 +13,35 @@ import { Button, ErrorNotice } from "@/components/workflow/ui";
 
 // Every count here and the queue page behind it come from the same server computation
 // (computeWorkload), so a number and its list always agree.
-const KPI_ORDER = ["new", "follow_up", "scope", "quotes_out", "artwork", "approvals", "consultation", "blocked", "in_production", "messages", "failed"];
-const PREVIEWS = ["follow_up", "new", "approvals", "blocked", "failed", "consultation"];
+const KPI_ORDER = [
+  "new",
+  "follow_up",
+  "scope",
+  "quotes_out",
+  "payments_due",
+  "artwork",
+  "approvals",
+  "consultation",
+  "in_production",
+  "late",
+  "issues",
+  "blocked",
+  "messages",
+  "failed",
+];
+const PREVIEWS = ["follow_up", "new", "payments_due", "late", "issues", "approvals", "blocked", "failed", "consultation"];
+const URGENT = ["follow_up", "failed", "blocked", "late", "issues"];
+const TASK_LIMIT = 8;
 
 export const Route = createFileRoute("/_authed/studio/")({
   head: () => ({ meta: [{ title: "Command centre — ORA Collective Studios" }] }),
   loader: async () => {
     const [workload, tasks] = await Promise.all([
       getWorkload({ data: {} }),
-      base44.entities.StudioTask.filter({ status: "open" }, { sort: "due_date", limit: 8 }).then((page) => page.items ?? []).catch(() => []),
+      // One more than is shown, so the header can say there are more rather than imply a total.
+      base44.entities.StudioTask.filter({ status: "open" }, { sort: "due_date", limit: TASK_LIMIT + 1 })
+        .then((page) => (Array.isArray(page) ? page : (page.items ?? [])))
+        .catch(() => []),
     ]);
     return { ...workload, tasks };
   },
@@ -64,7 +84,7 @@ function CommandCentreError({ error }) {
 
 function Kpi({ queue, value }) {
   const def = QUEUES[queue];
-  const urgent = value > 0 && ["follow_up", "failed", "blocked"].includes(queue);
+  const urgent = value > 0 && URGENT.includes(queue);
   return (
     <Link
       to="/studio/queues/$queue"
@@ -183,11 +203,13 @@ export function StudioOverviewPage() {
           <section className="border border-border bg-card" aria-label="Open tasks">
             <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <h2 className="text-[11px] uppercase tracking-[0.18em]">Open tasks</h2>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{data.tasks.length}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {data.tasks.length > TASK_LIMIT ? `Showing ${TASK_LIMIT} soonest due` : data.tasks.length}
+              </span>
             </header>
             {data.tasks.length ? (
               <ul>
-                {data.tasks.map((task) => (
+                {data.tasks.slice(0, TASK_LIMIT).map((task) => (
                   <li key={task.id} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
                     <button
                       type="button"
