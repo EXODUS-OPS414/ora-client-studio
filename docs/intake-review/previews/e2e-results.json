@@ -1,0 +1,327 @@
+[
+  {
+    "name": "[desktop] hook headline renders",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] logo artwork loads",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] no horizontal overflow",
+    "ok": true,
+    "detail": "overflow 0px"
+  },
+  {
+    "name": "[desktop] explore our studio link present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] explore link reaches studio section",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] seasonal greeting decided in the first HTML",
+    "ok": true,
+    "detail": "first HTML true, on screen true"
+  },
+  {
+    "name": "[desktop] about us reaches a live section",
+    "ok": true,
+    "detail": "#studio"
+  },
+  {
+    "name": "[desktop] begin focuses Chapter I heading",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] chapter I validation shows 4 errors",
+    "ok": true,
+    "detail": "4 shown"
+  },
+  {
+    "name": "[desktop] focus moves to first invalid question",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] radio group is keyboard operable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] 'Not sure yet' clears specific garments",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] choosing a garment clears 'Not sure yet'",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] errors clear as answers are given",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] advances to Chapter II",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] involvement is required",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] unsupported file type refused in browser",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] valid file uploads to private storage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] draft restored after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] advances to Chapter III",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] invalid contact rejected",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] phone detected",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] review shows every answer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] edit returns to Chapter I with answers kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] server error shown, answers kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] confirmation shows project reference",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] confirmation receives focus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] submitted payload has all chapters",
+    "ok": true,
+    "detail": "906 bytes"
+  },
+  {
+    "name": "[desktop] no budget field anywhere",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] draft cleared after submission",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] axe WCAG 2.1 AA — landing + Chapter I",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] axe WCAG 2.1 AA — Chapter I with errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[desktop] no uncaught page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] hook headline renders",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] logo artwork loads",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] no horizontal overflow",
+    "ok": true,
+    "detail": "overflow 0px"
+  },
+  {
+    "name": "[mobile] explore our studio link present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] explore link reaches studio section",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] seasonal greeting decided in the first HTML",
+    "ok": true,
+    "detail": "first HTML true, on screen true"
+  },
+  {
+    "name": "[mobile] begin focuses Chapter I heading",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] chapter I validation shows 4 errors",
+    "ok": true,
+    "detail": "4 shown"
+  },
+  {
+    "name": "[mobile] focus moves to first invalid question",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] radio group is keyboard operable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] 'Not sure yet' clears specific garments",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] choosing a garment clears 'Not sure yet'",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] errors clear as answers are given",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] advances to Chapter II",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] involvement is required",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] unsupported file type refused in browser",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] valid file uploads to private storage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] draft restored after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] advances to Chapter III",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] invalid contact rejected",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] phone detected",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] review shows every answer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] edit returns to Chapter I with answers kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] server error shown, answers kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] confirmation shows project reference",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] confirmation receives focus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] submitted payload has all chapters",
+    "ok": true,
+    "detail": "906 bytes"
+  },
+  {
+    "name": "[mobile] no budget field anywhere",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] draft cleared after submission",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] axe WCAG 2.1 AA — landing + Chapter I",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] axe WCAG 2.1 AA — Chapter I with errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "[mobile] no uncaught page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

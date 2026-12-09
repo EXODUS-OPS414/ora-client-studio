@@ -104,7 +104,7 @@
     },
     "client_email": {
       "type": "string",
-      "description": "Lowercase email the client uses to reach the portal"
+      "description": "Lowercase email the client uses to reach the portal. Empty when the client chose to be reached by phone."
     },
     "client_phone": {
       "type": "string"
@@ -231,7 +231,6 @@
   "required": [
     "project_code",
     "client_name",
-    "client_email",
     "purpose",
     "status"
   ],

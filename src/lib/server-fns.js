@@ -1,55 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
 import { INVOLVEMENT_LABEL, PURPOSE_LABEL } from "@/lib/intakeOptions";
+import {
+  loadSettings,
+  addBusinessHours,
+  resolveOrigin,
+  requireAdmin,
+  logAutomation,
+  sendAndLog,
+  nextProjectCode,
+  emailFirstName,
+  emailProjectTitle,
+} from "@/lib/studio-core.server";
+import { guardSubmission } from "@/lib/submission-guard.server";
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers (run server-side only, inside handlers)              */
 /* ------------------------------------------------------------------ */
-
-const STUDIO_EMAIL = "info@oracollectivestudios.com";
-
-const DEFAULT_SETTINGS = {
-  studio_email: STUDIO_EMAIL,
-  response_hours: 24,
-  business_hours: "Monday to Friday, 9am – 5pm",
-  intake_open: true,
-  default_owner_email: STUDIO_EMAIL,
-  delivery_buffer_days: 14,
-  intake_closed_message: "",
-};
-
-async function loadSettings(sr) {
-  const rows = await sr.entities.StudioSetting.list();
-  return { ...DEFAULT_SETTINGS, ...(rows[0] ?? {}) };
-}
-
-function addBusinessHours(hours) {
-  const date = new Date();
-  date.setHours(date.getHours() + (Number(hours) || 24));
-  while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
-  return date.toISOString();
-}
-
-function resolveOrigin(fallback) {
-  try {
-    const request = getRequest();
-    const url = new URL(request.url);
-    const proto = request.headers.get("x-forwarded-proto") || url.protocol.replace(":", "");
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || url.host;
-    return host ? `${proto}://${host}` : url.origin;
-  } catch {
-    return fallback || "";
-  }
-}
-
-function requireAdmin(user) {
-  if (!user || user.role !== "admin") {
-    setResponseStatus(403);
-    throw Object.assign(new Error("Studio administrator access required"), { status: 403 });
-  }
-}
 
 function buildBrief(p) {
   const parts = [`Purpose — ${PURPOSE_LABEL[p.purpose] ?? p.purpose}`];
@@ -67,49 +36,6 @@ function buildBrief(p) {
   if (p.reorder_reference) parts.push(`Prior project reference — ${p.reorder_reference}`);
   if (p.special_requirements) parts.push(`Special requirements — ${p.special_requirements}`);
   return parts.join("\n");
-}
-
-async function logAutomation(sr, { event, status, message, project, recipient }) {
-  await sr.entities.AutomationLog.create({
-    event,
-    status,
-    message: String(message ?? "").slice(0, 500),
-    project_id: project?.id ?? "",
-    project_code: project?.project_code ?? "",
-    recipient: recipient ?? "",
-    attempts: 1,
-    last_attempt: new Date().toISOString(),
-  });
-}
-
-async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body }) {
-  if (!to) return { status: "failed", message: "No recipient configured" };
-  try {
-    const payload = template_name ? { to, template_name, variables } : { to, subject, body };
-    const result = await sr.integrations.Core.SendEmail(payload);
-    if (result && result.success === false) {
-      const reason = result.message || result.reason || "Email refused by provider";
-      await logAutomation(sr, { event, status: "failed", message: reason, project, recipient: to });
-      return { status: "failed", message: reason };
-    }
-    await logAutomation(sr, { event, status: "success", message: "Handed to email provider", project, recipient: to });
-    return { status: "sent" };
-  } catch (error) {
-    const reason = String(error?.message ?? error).slice(0, 300);
-    await logAutomation(sr, { event, status: "failed", message: reason, project, recipient: to });
-    return { status: "failed", message: reason };
-  }
-}
-
-async function nextProjectCode(sr) {
-  const year = new Date().getFullYear();
-  const total = await sr.entities.Project.count({});
-  for (let i = 1; i <= 25; i += 1) {
-    const code = `ORA-${year}-${String(total + i).padStart(4, "0")}`;
-    const clash = await sr.entities.Project.filter({ project_code: code });
-    if (!clash.length) return code;
-  }
-  return `ORA-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 const optionalText = (max) => z.string().max(max).optional().or(z.literal(""));
@@ -167,6 +93,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
   .validator(inquirySchema)
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
+    const { emailsHeld } = await guardSubmission(sr, "inquiry", { contact: data.client_email });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -323,12 +250,13 @@ export const submitInquiry = createServerFn({ method: "POST" })
     const responseWindow = `within ${settings.response_hours} business hours`;
 
     const clientEmail = await sendAndLog(sr, {
+      hold: emailsHeld,
       to: email,
       template_name: "InquiryConfirmation",
       variables: {
-        first_name: data.client_name.split(" ")[0] || data.client_name,
+        first_name: emailFirstName(data.client_name),
         project_code: projectCode,
-        project_title: title,
+        project_title: emailProjectTitle(title),
         purpose: PURPOSE_LABEL[data.purpose] ?? data.purpose,
         garments: categories.join(", ") || "To be confirmed with the studio",
         quantity: data.quantity_range || "To be confirmed",
@@ -344,6 +272,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
 
     if (settings.studio_email) {
       await sendAndLog(sr, {
+        hold: emailsHeld,
         to: settings.studio_email,
         template_name: "StudioInquiryAlert",
         variables: {
@@ -410,6 +339,7 @@ export const sendStudioMessage = createServerFn({ method: "POST" })
       throw Object.assign(new Error("Message rejected"), { status: 400 });
     }
     const sr = context.getBase44().asServiceRole;
+    const { emailsHeld } = await guardSubmission(sr, "message", { contact: data.email });
     const settings = await loadSettings(sr);
 
     const record = await sr.entities.StudioMessage.create({
@@ -433,6 +363,7 @@ export const sendStudioMessage = createServerFn({ method: "POST" })
 
     if (settings.studio_email) {
       await sendAndLog(sr, {
+        hold: emailsHeld,
         to: settings.studio_email,
         subject: `Studio message from ${data.name}`,
         body: `${data.message}\n\nFrom: ${data.name} <${data.email}>${
@@ -673,9 +604,9 @@ export const studioRetryNotification = createServerFn({ method: "POST" })
       to: (project.client_email || "").toLowerCase(),
       template_name: "InquiryConfirmation",
       variables: {
-        first_name: (project.client_name || "").split(" ")[0] || project.client_name,
+        first_name: emailFirstName(project.client_name),
         project_code: project.project_code,
-        project_title: project.title,
+        project_title: emailProjectTitle(project.title),
         purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
         garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
         quantity: project.quantity_range || "To be confirmed",
@@ -776,19 +707,20 @@ async function findOrCreateOrganization(sr, { name, contactName, email, phone })
   return org.id;
 }
 
-async function notifyOrder(sr, { project, settings, origin }) {
+async function notifyOrder(sr, { project, settings, origin, hold = false }) {
   const to = (project.client_email || "").toLowerCase();
   if (!to) {
     await sr.entities.Project.update(project.id, { email_status: "pending" });
     return "no_email";
   }
   const result = await sendAndLog(sr, {
+    hold,
     to,
     template_name: "InquiryConfirmation",
     variables: {
-      first_name: (project.client_name || "").split(" ")[0] || project.client_name,
+      first_name: emailFirstName(project.client_name),
       project_code: project.project_code,
-      project_title: project.title,
+      project_title: emailProjectTitle(project.title),
       purpose: PURPOSE_LABEL[project.purpose] ?? project.purpose,
       garments: (project.garment_categories ?? []).join(", ") || "To be confirmed with the studio",
       quantity: project.quantity_range || "To be confirmed",
@@ -806,9 +738,10 @@ async function notifyOrder(sr, { project, settings, origin }) {
   return status;
 }
 
-async function notifyStudio(sr, { project, settings, origin }) {
+async function notifyStudio(sr, { project, settings, origin, hold = false }) {
   if (!settings.studio_email) return "no_studio_email";
   const result = await sendAndLog(sr, {
+    hold,
     to: settings.studio_email,
     template_name: "StudioInquiryAlert",
     variables: {
@@ -905,6 +838,7 @@ export const submitOrder = createServerFn({ method: "POST" })
 
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
+    const { emailsHeld } = await guardSubmission(sr, "order", { contact: data.client_email || data.client_phone });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -1013,8 +947,9 @@ export const submitOrder = createServerFn({ method: "POST" })
       project,
       settings,
       origin: resolveOrigin(data.origin),
+      hold: emailsHeld,
     });
-    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin) });
+    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin), hold: emailsHeld });
 
     if (data.save_profile !== false) await saveClientProfile(sr, project);
 

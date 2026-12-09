@@ -1,0 +1,41 @@
+{
+  "name": "SubmissionThrottle",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "One-way hash of the submitting IP address (the address itself is never stored)"
+    },
+    "form": {
+      "type": "string",
+      "description": "Which public form was submitted: landing, inquiry or order"
+    },
+    "attempt_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": ["key", "attempt_at"],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

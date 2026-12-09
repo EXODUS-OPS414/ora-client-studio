@@ -1,0 +1,80 @@
+import { forwardRef } from "react";
+import { ArrowUpRight } from "lucide-react";
+import { Eyebrow, outlineAction } from "@/components/landing/primitives";
+
+/** Shown in place of the chapters once the studio has the project. */
+export const Confirmation = forwardRef(function Confirmation(
+  { firstName, result, accountAction, exploreHref, onStartAnother },
+  ref,
+) {
+  const byEmail = result.contact_kind === "email";
+  const steps = [
+    {
+      title: "A person reads it",
+      body: `Someone at ORA reviews your project within ${result.response_hours} business hours — ${result.business_hours}.`,
+    },
+    {
+      title: byEmail ? "We reply by email" : "We call or text you",
+      body: "We'll confirm scope, ask anything we need, and suggest the right next step.",
+    },
+    { title: "Development begins", body: "Design, sourcing and production move forward with you at every approval." },
+  ];
+
+  return (
+    <div role="status">
+      <div className="flex items-center gap-4">
+        <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
+        <Eyebrow>Sent to the studio</Eyebrow>
+      </div>
+      <h2
+        ref={ref}
+        tabIndex={-1}
+        className="mt-6 max-w-[16ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
+      >
+        Thank you{firstName ? `, ${firstName}` : ""}.{" "}
+        <span className="font-normal italic text-ora-parchment">Your vision is with the studio.</span>
+      </h2>
+
+      <div className="mt-10 grid gap-6 rounded-ora-field border border-ora-line bg-ora-panel p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10 sm:p-8">
+        <div>
+          <Eyebrow>Project reference</Eyebrow>
+          <p className="mt-3 font-ora-display text-[40px] font-medium leading-none tracking-[0.02em] text-ora-text">
+            {result.project_code}
+          </p>
+        </div>
+        <p className="self-end text-[14px] font-light leading-relaxed text-ora-text/90">
+          {byEmail
+            ? result.email_status === "sent"
+              ? "A confirmation with this reference is on its way to your inbox."
+              : "Your project is saved. Our confirmation email didn't go through, so the studio will follow up with you directly."
+            : "Keep this reference handy — we'll mention it when we call or text."}
+        </p>
+      </div>
+
+      <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
+        {steps.map((step, i) => (
+          <li key={step.title} className="border-t border-ora-line pt-5">
+            <span className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">0{i + 1}</span>
+            <p className="mt-3 font-ora-display text-[24px] font-medium leading-tight">{step.title}</p>
+            <p className="mt-2 text-[13.5px] font-light leading-relaxed text-ora-muted">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-12 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        {accountAction}
+        <a href={exploreHref} className={outlineAction}>
+          Explore our studio
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+        </a>
+        <button
+          type="button"
+          onClick={onStartAnother}
+          className="min-h-[44px] text-[12.5px] uppercase tracking-ora-label text-ora-muted underline decoration-ora-line-strong underline-offset-[6px] hover:text-ora-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus sm:ml-auto"
+        >
+          Start another project
+        </button>
+      </div>
+    </div>
+  );
+});

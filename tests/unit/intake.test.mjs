@@ -1,0 +1,741 @@
+// Unit tests for the intake rules and the landing submission handler.
+//   node --import ./tests/unit/alias-loader.mjs --test tests/unit/
+// The handler runs against an in-memory stand-in for the Base44 service-role client.
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  checkUploadCandidate,
+  intakeSubmissionSchema,
+  parseContact,
+  validateChapter,
+} from "../../src/features/intake/schema.js";
+import { processLandingIntake } from "../../src/lib/intake.server.js";
+
+/* ---------------- stand-ins ---------------- */
+
+function fakeBase44({ settings = {}, emailFails = false, existingFiles = [], existingProjects = [] } = {}) {
+  const db = {
+    Project: [...existingProjects],
+    ProjectFile: [...existingFiles],
+    ProjectLineItem: [],
+    ProjectActivity: [],
+    StudioTask: [],
+    AutomationLog: [],
+    StudioSetting: [{ studio_email: "studio@example.test", response_hours: 24, ...settings }],
+  };
+  const emails = [];
+  let id = 0;
+  const matches = (row, query) => Object.entries(query).every(([k, v]) => row[k] === v);
+  const entity = (name) => ({
+    list: async () => db[name],
+    filter: async (query) => db[name].filter((row) => matches(row, query)),
+    count: async () => db[name].length,
+    create: async (record) => {
+      const row = { id: `${name}-${++id}`, ...record };
+      db[name].push(row);
+      return row;
+    },
+    bulkCreate: async (records) => records.map((r) => (db[name].push({ id: `${name}-${++id}`, ...r }), r)),
+    update: async (rowId, patch) => Object.assign(db[name].find((r) => r.id === rowId), patch),
+  });
+  return {
+    db,
+    emails,
+    sr: {
+      entities: new Proxy({}, { get: (_, name) => entity(name) }),
+      integrations: {
+        Core: {
+          SendEmail: async (payload) => {
+            emails.push(payload);
+            if (emailFails) return { success: false, message: "Mailbox unavailable" };
+            return { success: true };
+          },
+          CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: `https://storage.test/${file_uri}` }),
+        },
+      },
+    },
+  };
+}
+
+const bytes = {
+  png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  pdf: [...Buffer.from("%PDF-1.7")],
+};
+
+function fakeStorage(files, { down = false } = {}) {
+  return async (url) => {
+    if (down) throw new Error("connect ETIMEDOUT");
+    const head = files[url.replace("https://storage.test/", "")] ?? [];
+    return new Response(new Uint8Array(head), {
+      status: 206,
+      headers: { "content-range": `bytes 0-15/${head.size ?? 2048}` },
+    });
+  };
+}
+
+const submission = (overrides = {}) =>
+  intakeSubmissionSchema.parse({
+    idempotency_key: "key-12345678",
+    project_type: "uniforms",
+    garments: ["T-shirts", "Hoodies & sweats"],
+    quantity: "50–99",
+    development_stage: "Artwork ready",
+    involvement: "guided",
+    details: "Navy and cream.",
+    files: [],
+    name: "Jordan Ellis",
+    contact: "Jordan@Example.com",
+    intake_seconds: 74,
+    ...overrides,
+  });
+
+const logoFile = { file_uri: "private/a1/logo.png", file_name: "logo.png", file_type: "image/png", size: 2048 };
+
+/* ---------------- shared rules ---------------- */
+
+describe("contact parsing", () => {
+  test("recognises email and normalises case", () => {
+    assert.deepEqual(parseContact(" Jordan@Example.com "), { kind: "email", value: "jordan@example.com" });
+  });
+  test("recognises phone numbers in common formats", () => {
+    assert.deepEqual(parseContact("+1 (704) 555-0199"), { kind: "phone", value: "+17045550199" });
+    assert.deepEqual(parseContact("704.555.0199"), { kind: "phone", value: "7045550199" });
+  });
+  test("rejects partial or nonsense input", () => {
+    for (const value of ["", "jordan@", "555", "call me", "1234567890123456"]) assert.equal(parseContact(value).kind, "");
+  });
+});
+
+describe("chapter validation", () => {
+  const blank = { project_type: "", garments: [], quantity: "", development_stage: "", involvement: "", details: "", name: "", contact: "" };
+  test("chapter I requires all four answers", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, blank)).sort(), ["development_stage", "garments", "project_type", "quantity"]);
+  });
+  test("chapter II requires involvement only", () => {
+    assert.deepEqual(Object.keys(validateChapter(1, blank)), ["involvement"]);
+  });
+  test("chapter III requires a name and an email or phone", () => {
+    assert.deepEqual(Object.keys(validateChapter(2, blank)).sort(), ["contact", "name"]);
+    assert.deepEqual(validateChapter(2, { ...blank, name: "Jo", contact: "704 555 0199" }), {});
+  });
+});
+
+describe("upload allowlist", () => {
+  test("accepts artwork formats", () => {
+    assert.equal(checkUploadCandidate({ name: "logo.png", type: "image/png", size: 10 }), "");
+    assert.equal(checkUploadCandidate({ name: "mark.ai", type: "", size: 10 }), "");
+    assert.equal(checkUploadCandidate({ name: "spec.pdf", type: "application/pdf", size: 10 }), "");
+  });
+  test("refuses SVG, executables, mismatched extensions, empty and oversized files", () => {
+    assert.match(checkUploadCandidate({ name: "logo.svg", type: "image/svg+xml", size: 10 }), /supported/);
+    assert.match(checkUploadCandidate({ name: "x.exe", type: "application/x-msdownload", size: 10 }), /supported/);
+    assert.match(checkUploadCandidate({ name: "logo.exe", type: "image/png", size: 10 }), /supported/);
+    assert.match(checkUploadCandidate({ name: "a.png", type: "image/png", size: 0 }), /empty/);
+    assert.match(checkUploadCandidate({ name: "a.png", type: "image/png", size: 16 * 1024 * 1024 }), /15MB/);
+  });
+});
+
+describe("submission schema", () => {
+  test("accepts a complete submission and drops unknown fields such as budget", () => {
+    const parsed = submission({ budget_range: "$10,000+" });
+    assert.equal(parsed.budget_range, undefined);
+  });
+  test("rejects unknown options, missing garments, bad contact and too many files", () => {
+    assert.throws(() => submission({ project_type: "pricing" }));
+    assert.throws(() => submission({ garments: [] }));
+    assert.throws(() => submission({ contact: "nope" }));
+    assert.throws(() => submission({ files: Array.from({ length: 7 }, (_, i) => ({ ...logoFile, file_uri: `u${i}` })) }));
+  });
+});
+
+/* ---------------- server handler ---------------- */
+
+describe("processLandingIntake", () => {
+  test("email lead: creates the project, line items, file, activity and task, and sends both emails", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const data = submission({ files: [logoFile] });
+    const result = await processLandingIntake(sr, data, {
+      origin: "https://ora.test",
+      fetchImpl: fakeStorage({ [logoFile.file_uri]: bytes.png }),
+    });
+
+    assert.match(result.project_code, /^ORA-\d{4}-0001$/);
+    assert.equal(result.contact_kind, "email");
+    assert.equal(result.email_status, "sent");
+
+    const [project] = db.Project;
+    assert.equal(project.client_email, "jordan@example.com");
+    assert.equal(project.client_phone, "");
+    assert.equal(project.purpose, "uniforms");
+    assert.equal(project.involvement, "guided");
+    assert.equal(project.development_stage, "Artwork ready");
+    assert.equal(project.budget_range, undefined);
+    assert.equal(project.email_status, "sent");
+    assert.equal(project.file_count, 1);
+    assert.equal(db.ProjectLineItem.length, 2);
+    assert.equal(db.ProjectFile[0].file_uri, logoFile.file_uri);
+    assert.equal(db.ProjectFile[0].review_status, "pending");
+    assert.equal(db.ProjectActivity.length, 1);
+    assert.equal(db.StudioTask[0].priority, "high");
+
+    assert.deepEqual(emails.map((e) => [e.to, e.template_name]), [
+      ["studio@example.test", "StudioInquiryAlert"],
+      ["jordan@example.com", "InquiryConfirmation"],
+    ]);
+    assert.equal(emails[0].variables.studio_url, `https://ora.test/studio/projects/${result.project_code}`);
+    assert.equal(db.AutomationLog.filter((l) => l.status === "failed").length, 0);
+  });
+
+  test("past the hourly ceiling the lead is saved and its emails are held, not sent", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const result = await processLandingIntake(sr, submission(), { fetchImpl: fakeStorage({}), holdEmails: true });
+    assert.match(result.project_code, /^ORA-/);
+    assert.equal(db.Project.length, 1);
+    assert.equal(emails.length, 0, "nothing handed to the email provider");
+    assert.equal(result.email_status, "failed", "the confirmation screen says the studio will follow up");
+    const held = db.AutomationLog.filter((l) => /emails were held/.test(l.message));
+    assert.deepEqual(held.map((l) => l.event), ["studio_inquiry_alert_email", "inquiry_confirmation_email"]);
+  });
+
+  test("phone lead: stores the phone, alerts the studio, sends no client email", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const result = await processLandingIntake(sr, submission({ contact: "+1 (704) 555-0199" }), { fetchImpl: fakeStorage({}) });
+    assert.equal(result.contact_kind, "phone");
+    assert.equal(result.email_status, "not_applicable");
+    assert.equal(db.Project[0].client_email, "");
+    assert.equal(db.Project[0].client_phone, "+17045550199");
+    assert.equal(db.Project[0].preferred_contact, "Phone");
+    assert.deepEqual(emails.map((e) => e.template_name), ["StudioInquiryAlert"]);
+    assert.equal(emails[0].variables.phone, "+17045550199");
+  });
+
+  test("bots: honeypot and implausibly fast submissions are refused before anything is stored", async () => {
+    const { sr, db } = fakeBase44();
+    await assert.rejects(processLandingIntake(sr, { ...submission(), honeypot: "x" }), { status: 400 });
+    await assert.rejects(processLandingIntake(sr, submission({ intake_seconds: 2 })), { status: 400 });
+    assert.equal(db.Project.length, 0);
+  });
+
+  test("closed intake answers 423 with the studio's message", async () => {
+    const { sr } = fakeBase44({ settings: { intake_open: false, intake_closed_message: "Back in January." } });
+    await assert.rejects(processLandingIntake(sr, submission()), { status: 423, message: "Back in January." });
+  });
+
+  test("a retried submission returns the original project instead of a duplicate", async () => {
+    const { sr, db } = fakeBase44({
+      existingProjects: [{ id: "p1", project_code: "ORA-2026-0007", idempotency_key: "key-12345678", client_email: "a@b.co", email_status: "sent" }],
+    });
+    const result = await processLandingIntake(sr, submission());
+    assert.equal(result.project_code, "ORA-2026-0007");
+    assert.equal(result.duplicate, true);
+    assert.equal(db.Project.length, 1);
+  });
+
+  test("a file whose bytes don't match its type is refused and nothing is stored", async () => {
+    const { sr, db } = fakeBase44();
+    await assert.rejects(
+      processLandingIntake(sr, submission({ files: [logoFile] }), { fetchImpl: fakeStorage({ [logoFile.file_uri]: bytes.pdf }) }),
+      { status: 400, message: /doesn't match its file type/ },
+    );
+    assert.equal(db.Project.length, 0);
+  });
+
+  test("a file reference already attached to another project can't be claimed", async () => {
+    const { sr, db } = fakeBase44({ existingFiles: [{ id: "f1", project_id: "other", file_uri: logoFile.file_uri }] });
+    await assert.rejects(processLandingIntake(sr, submission({ files: [logoFile] })), { status: 400, message: /already attached/ });
+    assert.equal(db.Project.length, 0);
+  });
+
+  test("if storage can't be reached the file is still attached for review and the gap is logged", async () => {
+    const { sr, db } = fakeBase44();
+    await processLandingIntake(sr, submission({ files: [logoFile] }), { fetchImpl: fakeStorage({}, { down: true }) });
+    assert.equal(db.ProjectFile.length, 1);
+    assert.ok(db.AutomationLog.some((l) => l.event === "intake_file_check" && l.status === "failed"));
+  });
+
+  test("a failed confirmation email is recorded and reported, and the lead is still saved", async () => {
+    const { sr, db } = fakeBase44({ emailFails: true });
+    const result = await processLandingIntake(sr, submission(), { fetchImpl: fakeStorage({}) });
+    assert.equal(result.email_status, "failed");
+    assert.equal(db.Project[0].email_status, "failed");
+    assert.ok(db.AutomationLog.some((l) => l.event === "inquiry_confirmation_email" && l.status === "failed"));
+  });
+
+  test("without a studio email configured, the missing alert is logged for follow-up", async () => {
+    const { sr, db, emails } = fakeBase44({ settings: { studio_email: "" } });
+    await processLandingIntake(sr, submission({ contact: "7045550199" }), { fetchImpl: fakeStorage({}) });
+    assert.equal(emails.length, 0);
+    assert.ok(db.AutomationLog.some((l) => l.event === "studio_inquiry_alert_email" && l.status === "failed"));
+  });
+});
+
+/* ---------------- seasonal greeting settings ---------------- */
+
+describe("resolveSeasonalNote", async () => {
+  const { resolveSeasonalNote, SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
+
+  test("no settings record: the defaults, quoting Luke 2:10", () => {
+    assert.deepEqual(resolveSeasonalNote(undefined), SEASONAL_NOTE);
+    assert.equal(SEASONAL_NOTE.reference, "Luke 2:10");
+    assert.equal(SEASONAL_NOTE.greeting, "Merry Christmas and Happy New Year!");
+  });
+
+  test("a record without the seasonal fields keeps the defaults", () => {
+    assert.deepEqual(resolveSeasonalNote({ studio_email: "x@example.com", intake_open: true }), SEASONAL_NOTE);
+  });
+
+  test("disabled in settings: not shown", () => {
+    assert.equal(resolveSeasonalNote({ seasonal_note_enabled: false }).enabled, false);
+  });
+
+  test("edited text is used, trimmed, and typed quotation marks are dropped", () => {
+    const note = resolveSeasonalNote({
+      seasonal_note_enabled: true,
+      seasonal_note_greeting: " Happy Easter! ",
+      seasonal_note_reference: "",
+      seasonal_note_verse: "“He is risen.”",
+    });
+    assert.deepEqual(note, { enabled: true, greeting: "Happy Easter!", reference: "", verse: "He is risen." });
+  });
+
+  test("returns only the four seasonal fields, never other settings", () => {
+    assert.deepEqual(Object.keys(resolveSeasonalNote({ studio_email: "x@example.com" })).sort(), [
+      "enabled",
+      "greeting",
+      "reference",
+      "verse",
+    ]);
+  });
+});
+
+describe("public settings (server read for visitors)", async () => {
+  const { loadPublicSettings, toPublicSettings, DEFAULT_PUBLIC_SETTINGS } = await import(
+    "../../src/lib/public-settings.server.js"
+  );
+  const { SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
+  const serviceRole = (list) => ({ entities: { StudioSetting: { list } } });
+  const quiet = (fn) => async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      await fn();
+    } finally {
+      console.warn = warn;
+    }
+  };
+
+  test("greeting switched off: disabled and no greeting text sent", async () => {
+    const { seasonal } = await loadPublicSettings(
+      serviceRole(async () => [{ seasonal_note_enabled: false, seasonal_note_greeting: "Merry Christmas" }]),
+    );
+    assert.deepEqual(seasonal, { enabled: false, greeting: "", reference: "", verse: "" });
+  });
+
+  test("greeting switched on with edited text: that text", async () => {
+    const { seasonal } = await loadPublicSettings(
+      serviceRole(async () => [
+        {
+          seasonal_note_enabled: true,
+          seasonal_note_greeting: "Happy New Year!",
+          seasonal_note_reference: "Luke 2:10",
+          seasonal_note_verse: "Do not be afraid.",
+        },
+      ]),
+    );
+    assert.deepEqual(seasonal, { enabled: true, greeting: "Happy New Year!", reference: "Luke 2:10", verse: "Do not be afraid." });
+  });
+
+  test("intake closed in settings: closed, with its message", async () => {
+    const result = await loadPublicSettings(
+      serviceRole(async () => [{ intake_open: false, intake_closed_message: "Back in January." }]),
+    );
+    assert.equal(result.intake_open, false);
+    assert.equal(result.intake_closed_message, "Back in January.");
+  });
+
+  test("no settings record yet: intake open, approved greeting", async () => {
+    assert.deepEqual(await loadPublicSettings(serviceRole(async () => [])), DEFAULT_PUBLIC_SETTINGS);
+    assert.deepEqual(DEFAULT_PUBLIC_SETTINGS.seasonal, SEASONAL_NOTE);
+  });
+
+  test(
+    "Base44 error: defaults, no exception",
+    quiet(async () => {
+      const result = await loadPublicSettings(
+        serviceRole(async () => {
+          throw Object.assign(new Error("Service unavailable"), { status: 503 });
+        }),
+      );
+      assert.deepEqual(result, DEFAULT_PUBLIC_SETTINGS);
+    }),
+  );
+
+  test(
+    "Base44 doesn't answer: defaults once the timeout passes",
+    quiet(async () => {
+      const started = Date.now();
+      const result = await loadPublicSettings(serviceRole(() => new Promise(() => {})), { timeoutMs: 40 });
+      assert.deepEqual(result, DEFAULT_PUBLIC_SETTINGS);
+      assert.ok(Date.now() - started < 1000);
+    }),
+  );
+
+  test("only allowlisted values are ever returned", () => {
+    assert.deepEqual(Object.keys(toPublicSettings({})).sort(), ["intake_closed_message", "intake_open", "seasonal"]);
+    assert.deepEqual(Object.keys(toPublicSettings({}).seasonal).sort(), ["enabled", "greeting", "reference", "verse"]);
+  });
+});
+
+/* ---------------- security regression: private studio settings ---------------- */
+
+describe("security: anonymous visitors cannot get studio or owner email addresses", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { join, relative } = await import("node:path");
+  const { loadPublicSettings } = await import("../../src/lib/public-settings.server.js");
+  const root = new URL("../../", import.meta.url).pathname;
+  const SECRET_ROW = {
+    id: "s1",
+    studio_email: "studio-alerts@example.test",
+    default_owner_email: "owner@example.test",
+    response_hours: 24,
+    intake_open: true,
+    intake_closed_message: "",
+    seasonal_note_enabled: true,
+  };
+
+  test("StudioSetting is readable by studio admins only (Base44 access rule)", () => {
+    const schema = JSON.parse(readFileSync(join(root, "base44/entities/StudioSetting.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+    assert.deepEqual(schema.rls.read, { user_condition: { role: "admin" } });
+    for (const op of ["create", "update", "delete"]) {
+      assert.deepEqual(schema.rls[op], { user_condition: { role: "admin" } }, `rls.${op}`);
+    }
+  });
+
+  test("the public settings function never returns either address, whatever the record holds", async () => {
+    const result = await loadPublicSettings({ entities: { StudioSetting: { list: async () => [SECRET_ROW] } } });
+    const sent = JSON.stringify(result);
+    assert.ok(!sent.includes("example.test"), sent);
+    assert.ok(!/studio_email|default_owner_email|@/.test(sent), sent);
+  });
+
+  test("no browser code reads StudioSetting directly; only server code and the admin settings page", () => {
+    const allowed = new Set([
+      "src/lib/studio-core.server.js", // loadSettings — service role, server only
+      "src/lib/server-fns.js", // admin-only studioUpdateSettings (requireAdmin)
+      "src/lib/public-settings.server.js", // the public allowlist
+      "src/routes/_authed/studio.settings.jsx", // studio admins, under the sign-in gate
+    ]);
+    const offenders = [];
+    const walk = (dir) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(js|jsx)$/.test(name) && /entities\.StudioSetting\b/.test(readFileSync(path, "utf8"))) {
+          const rel = relative(root, path);
+          if (!allowed.has(rel)) offenders.push(rel);
+        }
+      }
+    };
+    walk(join(root, "src"));
+    assert.deepEqual(offenders, []);
+  });
+
+  test("the public settings server function reads through the allowlist, not the raw record", () => {
+    const source = readFileSync(join(root, "src/lib/public-settings-fns.js"), "utf8");
+    assert.match(source, /loadPublicSettings\(context\.getBase44\(\)\.asServiceRole\)/);
+    assert.doesNotMatch(source, /entities\.StudioSetting/);
+  });
+});
+
+/* ---------------- public submission rate limiting ---------------- */
+
+describe("submission rate limiting (per visitor IP, server side)", async () => {
+  const {
+    checkSubmissionLimit,
+    clientAddress,
+    hashAddress,
+    normalizeContact,
+    rateLimitMessage,
+    SUBMISSION_LIMITS,
+    CONTACT_LIMITS,
+    GLOBAL_LIMITS,
+    LIMIT_TIMEOUT_MS,
+  } = await import("../../src/lib/rate-limit.server.js");
+  const MIN = 60 * 1000;
+  // In-memory SubmissionThrottle. Every call yields once, like a network round trip, so concurrent
+  // checks interleave the way they would against Base44. Base44 stamps created_date on insert.
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  const store = () => {
+    const rows = [];
+    let seq = 0;
+    return {
+      rows,
+      entities: {
+        SubmissionThrottle: {
+          // Like @base44/sdk: filter(query, options) returns one page, not an array.
+          filter: async ({ key }, { sort, limit }) => {
+            await tick();
+            assert.equal(sort, "-attempt_at");
+            const items = rows
+              .filter((r) => r.key === key)
+              .sort((a, b) => b.attempt_at.localeCompare(a.attempt_at))
+              .map((r) => ({ ...r }));
+            return { items: items.slice(0, limit), has_more: items.length > limit, next_cursor: null };
+          },
+          create: async (row) => {
+            await tick();
+            const saved = { ...row, id: `r${String(++seq).padStart(4, "0")}`, created_date: row.attempt_at };
+            rows.push(saved);
+            return { ...saved };
+          },
+          delete: async (id) => {
+            await tick();
+            const i = rows.findIndex((r) => r.id === id);
+            if (i >= 0) rows.splice(i, 1);
+          },
+        },
+      },
+    };
+  };
+  const quiet = async (fn) => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      return await fn();
+    } finally {
+      console.warn = warn;
+    }
+  };
+
+  test("limits are 5 per 15 minutes and 20 per 24 hours", () => {
+    assert.deepEqual(SUBMISSION_LIMITS, [
+      { windowMs: 15 * MIN, max: 5 },
+      { windowMs: 24 * 60 * MIN, max: 20 },
+    ]);
+  });
+
+  test("the sixth submission within 15 minutes is refused, with a retry time", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + i * MIN })).allowed, true);
+    }
+    const sixth = await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + 5 * MIN });
+    assert.equal(sixth.allowed, false);
+    assert.equal(sixth.retryAfterSeconds, 10 * 60); // the first attempt leaves the window at t0 + 15 min
+    assert.equal(sr.rows.length, 5, "a refused attempt is not recorded");
+  });
+
+  test("allowed again once the window has passed", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "order", now: t0 + i });
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "order", now: t0 + 16 * MIN })).allowed, true);
+  });
+
+  test("the daily limit holds even when spread out", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T00:00:00Z");
+    for (let i = 0; i < 20; i++) {
+      assert.equal((await checkSubmissionLimit(sr, { ip: "198.51.100.2", form: "inquiry", now: t0 + i * 20 * MIN })).allowed, true);
+    }
+    assert.equal((await checkSubmissionLimit(sr, { ip: "198.51.100.2", form: "inquiry", now: t0 + 20 * 20 * MIN })).allowed, false);
+  });
+
+  test("different visitors are counted separately; the IP itself is never stored", async () => {
+    const sr = store();
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: 1e12 + i });
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.8", form: "landing", now: 1e12 + 10 })).allowed, true);
+    assert.ok(!JSON.stringify(sr.rows).includes("203.0.113"));
+    assert.equal(sr.rows[0].key, await hashAddress("203.0.113.7"));
+  });
+
+  test("with the hash secret set, keys are HMACs that cannot be recomputed without it", async () => {
+    const sr = store();
+    await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", secret: "s3cret-one", now: 1e12 });
+    const key = sr.rows[0].key;
+    assert.match(key, /^[0-9a-f]{64}$/);
+    assert.equal(key, await hashAddress("203.0.113.7", "s3cret-one"));
+    assert.notEqual(key, await hashAddress("203.0.113.7"), "differs from the public fallback hash");
+    assert.notEqual(key, await hashAddress("203.0.113.7", "s3cret-two"), "depends on the secret");
+    const { createHmac } = await import("node:crypto");
+    assert.equal(key, createHmac("sha256", "s3cret-one").update("203.0.113.7").digest("hex"), "standard HMAC-SHA-256");
+  });
+
+  test("simultaneous submissions cannot slip past the limit", async () => {
+    const sr = store();
+    const now = Date.parse("2026-12-08T10:00:00Z");
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => checkSubmissionLimit(sr, { ip: "203.0.113.9", form: "landing", now })),
+    );
+    assert.equal(results.filter((r) => r.allowed).length, 5);
+    assert.ok(results.filter((r) => !r.allowed).every((r) => r.retryAfterSeconds === 15 * 60));
+    assert.equal(sr.rows.length, 5, "refused attempts remove their own record");
+  });
+
+  test("a refused visitor is allowed again exactly when the stated wait is over", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 5; i++) await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + i * MIN });
+    const refused = await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: t0 + 6 * MIN });
+    assert.equal(refused.allowed, false);
+    const at = t0 + 6 * MIN + refused.retryAfterSeconds * 1000;
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: at - 1000 })).allowed, false);
+    assert.equal((await checkSubmissionLimit(sr, { ip: "203.0.113.7", form: "landing", now: at })).allowed, true);
+  });
+
+  test("a hanging Base44 call lets the submission through after the timeout", async () => {
+    const hanging = { entities: { SubmissionThrottle: { create: () => new Promise(() => {}), filter: () => new Promise(() => {}) } } };
+    const started = Date.now();
+    const result = await quiet(() => checkSubmissionLimit(hanging, { ip: "203.0.113.7", form: "landing", timeoutMs: 50 }));
+    assert.deepEqual(result, { allowed: true, reason: "timeout" });
+    assert.ok(Date.now() - started < 1000);
+    assert.equal(LIMIT_TIMEOUT_MS, 2500);
+  });
+
+  test("uses only Cloudflare's cf-connecting-ip, never a forgeable x-forwarded-for", () => {
+    assert.equal(clientAddress(new Headers({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.2.3.4" })), "203.0.113.7");
+    assert.equal(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4" })), null);
+  });
+
+  test("an IPv6 visitor counts by /64, so rotating within their own block does not help", () => {
+    const ip = (value) => clientAddress(new Headers({ "cf-connecting-ip": value }));
+    assert.equal(ip("2001:db8:a:b:1:2:3:4"), "2001:db8:a:b::/64");
+    assert.equal(ip("2001:0db8:000a:000b:ffff::9"), "2001:db8:a:b::/64");
+    assert.equal(ip("2001:db8::1"), "2001:db8:0:0::/64");
+    assert.equal(ip("::1"), "0:0:0:0::/64");
+  });
+
+  test("the refusal message gives the actual wait and says the answers are kept", () => {
+    assert.match(rateLimitMessage(30), /about a minute\. Your answers are still here\.$/);
+    assert.match(rateLimitMessage(12 * 60), /about 12 minutes/);
+    assert.match(rateLimitMessage(5 * 3600), /about 5 hours/);
+  });
+
+  test("fails open: no IP, or a Base44 error, never blocks a genuine lead", async () => {
+    assert.equal((await quiet(() => checkSubmissionLimit(store(), { ip: null, form: "landing" }))).allowed, true);
+    const broken = { entities: { SubmissionThrottle: { filter: async () => { throw new Error("503"); }, create: async () => { throw new Error("503"); } } } };
+    assert.deepEqual(await quiet(() => checkSubmissionLimit(broken, { ip: "203.0.113.7", form: "landing" })), { allowed: true, reason: "error" });
+    const missing = { entities: {} }; // SubmissionThrottle not in the schema
+    assert.deepEqual(await quiet(() => checkSubmissionLimit(missing, { ip: "203.0.113.7", form: "landing" })), { allowed: true, reason: "error" });
+  });
+
+  test("contact and global limits: 3 per 15 minutes / 6 per day per contact, 50 an hour overall", () => {
+    assert.deepEqual(CONTACT_LIMITS, [
+      { windowMs: 15 * MIN, max: 3 },
+      { windowMs: 24 * 60 * MIN, max: 6 },
+    ]);
+    assert.deepEqual(GLOBAL_LIMITS, [{ windowMs: 60 * MIN, max: 50 }]);
+    assert.equal(normalizeContact("  Client@Example.COM "), "client@example.com");
+    assert.equal(normalizeContact("+1 (704) 555-0199"), "17045550199");
+    assert.equal(normalizeContact("12"), "");
+  });
+
+  const guarded = { contactLimits: CONTACT_LIMITS, globalLimits: GLOBAL_LIMITS };
+
+  test("one inbox cannot be flooded from many addresses", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    for (let i = 0; i < 3; i++) {
+      const ok = await checkSubmissionLimit(sr, { ...guarded, ip: `203.0.113.${i + 1}`, contact: "victim@example.com", form: "inquiry", now: t0 + i });
+      assert.equal(ok.allowed, true);
+      assert.deepEqual(ok.counted, ["ip", "contact", "global"]);
+    }
+    const fourth = await checkSubmissionLimit(sr, { ...guarded, ip: "203.0.113.50", contact: "victim@example.com", form: "inquiry", now: t0 + 3 });
+    assert.equal(fourth.allowed, false);
+    assert.deepEqual(fourth.limitedBy, ["contact"]);
+    assert.equal(sr.rows.length, 9, "the refused attempt left no record in any bucket");
+    const other = await checkSubmissionLimit(sr, { ...guarded, ip: "203.0.113.50", contact: "someone@example.com", form: "inquiry", now: t0 + 4 });
+    assert.equal(other.allowed, true, "the refused visitor's address was not charged");
+  });
+
+  test("without a visitor address the contact and global limits still apply", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    const first = await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 }));
+    assert.deepEqual([first.allowed, first.reason, first.counted], [true, "no_ip", ["contact", "global"]]);
+    for (let i = 1; i < 3; i++) await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 + i }));
+    const limited = await quiet(() => checkSubmissionLimit(sr, { ...guarded, ip: null, contact: "a@example.com", form: "landing", now: t0 + 3 }));
+    assert.equal(limited.allowed, false);
+  });
+
+  test("a distributed flood cannot lock out customers: past the ceiling it is saved with emails held", async () => {
+    const sr = store();
+    const t0 = Date.parse("2026-12-08T10:00:00Z");
+    const results = [];
+    for (let i = 0; i < 55; i++) {
+      results.push(await checkSubmissionLimit(sr, { ...guarded, secret: "s", ip: `198.51.100.${i}`, contact: `p${i}@example.com`, form: "landing", now: t0 + i * 1000 }));
+    }
+    assert.equal(results.filter((r) => r.allowed).length, 55, "nobody is refused for the site-wide count");
+    assert.equal(results.filter((r) => r.emailsHeld).length, 5, "the 51st onwards send no email");
+    assert.equal(results[49].emailsHeld, false);
+    assert.equal(sr.rows.filter((r) => r.key === "global").length, 55, "the flood stays measured");
+    const keys = sr.rows.map((r) => r.key);
+    assert.ok(keys.every((k) => k === "global" || /^[0-9a-f]{64}$/.test(k)));
+    assert.ok(!keys.some((k) => k.includes("198.51.100") || k.includes("@")));
+  });
+
+  test("simultaneous submissions to one contact from different addresses cannot slip past", async () => {
+    const sr = store();
+    const now = Date.parse("2026-12-08T10:00:00Z");
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => checkSubmissionLimit(sr, { ...guarded, ip: `203.0.113.${i}`, contact: "x@example.com", form: "order", now })),
+    );
+    assert.equal(results.filter((r) => r.allowed).length, 3);
+  });
+
+  test("every public submission handler is guarded", async () => {
+    const { readFileSync } = await import("node:fs");
+    const root = new URL("../../", import.meta.url).pathname;
+    assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing", \{ contact: data\.contact \}\)/);
+    const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
+    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry", \{ contact: data\.client_email \}\)[\s\S]*?export const/);
+    assert.match(fns, /sendStudioMessage[\s\S]*?guardSubmission\(sr, "message", \{ contact: data\.email \}\)[\s\S]*?StudioMessage\.create/);
+    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order", \{ contact: data\.client_email \|\| data\.client_phone \}\)[\s\S]*?export const/);
+  });
+
+  test("the guard reads the hash secret from Base44 secrets and reports its outcome without the address", async () => {
+    const { readFileSync } = await import("node:fs");
+    const root = new URL("../../", import.meta.url).pathname;
+    const guard = readFileSync(root + "src/lib/submission-guard.server.js", "utf8");
+    assert.match(guard, /import \{ secrets \} from "base44:runtime"/);
+    assert.match(guard, /secrets\.get\(HASH_SECRET_NAME\)/);
+    assert.match(guard, /setResponseHeader\("X-ORA-Throttle", `\$\{outcome\}; \$\{secret \? "hmac" : "fallback-hash"\}; \$\{detail\}`\)/);
+    assert.match(guard, /contactLimits: CONTACT_LIMITS,\s*globalLimits: GLOBAL_LIMITS/);
+    // The header is built only from the outcome, the secret's presence and bucket names.
+    assert.doesNotMatch(guard, /X-ORA-Throttle[^\n]*\b(ip|key|contact|headers)\b/);
+    assert.doesNotMatch(guard, /x-ora-diagnose|X-ORA-Seen-Address/i, "the address diagnostic is removed");
+    assert.match(guard, /return \{ emailsHeld: Boolean\(result\.emailsHeld\) \}/);
+  });
+});
+
+/* ---------------- outgoing email safety ---------------- */
+
+describe("outgoing emails", async () => {
+  const { trustedOrigin, resolveOrigin, PUBLISHED_ORIGIN, emailFirstName, emailProjectTitle } = await import(
+    "../../src/lib/studio-core.server.js"
+  );
+
+  test("links use only the studio's own hosts", () => {
+    assert.equal(trustedOrigin("https://uppish-ora-studio-flow.base44.app/x"), "https://uppish-ora-studio-flow.base44.app");
+    assert.equal(trustedOrigin("http://www.oracollectivestudios.com"), "https://www.oracollectivestudios.com");
+    assert.equal(
+      trustedOrigin("https://preview-sandbox--6b10371899fcac0713172fd2--b-993e8e8.base44.app"),
+      "https://preview-sandbox--6b10371899fcac0713172fd2--b-993e8e8.base44.app",
+    );
+    assert.equal(trustedOrigin("https://evil.example"), null);
+    assert.equal(trustedOrigin("https://someone-else.base44.app"), null);
+    assert.equal(trustedOrigin("https://oracollectivestudios.com.evil.example"), null);
+    assert.equal(resolveOrigin("https://evil.example"), PUBLISHED_ORIGIN, "a forged origin falls back to the published site");
+  });
+
+  test("visitor-written text in customer emails carries no links or markup", () => {
+    assert.equal(emailFirstName("Ada Lovelace"), "Ada");
+    assert.equal(emailFirstName("evil.example/claim Smith"), "friend");
+    assert.equal(emailFirstName("https://evil.example"), "friend");
+    assert.equal(emailProjectTitle("Team kits — visit www.evil.example now <b>"), "Team kits — visit now");
+    assert.equal(emailProjectTitle("Acme Inc. — Team uniforms"), "Acme Inc. — Team uniforms");
+    assert.equal(emailProjectTitle(""), "your project");
+    assert.ok(emailProjectTitle("x".repeat(500)).length <= 120);
+  });
+});
