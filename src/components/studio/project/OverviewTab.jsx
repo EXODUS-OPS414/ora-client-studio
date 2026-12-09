@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PURPOSE_LABEL, STATUS_LABEL } from "@/lib/intakeOptions";
+import { DECORATION_LABEL, FULFILMENT_LABEL } from "@/features/intake/content";
 import { formatDate, formatDateTime, isOverdue, relativeDays } from "@/lib/format";
 import { ProjectTasks } from "@/components/studio/ProjectTasks";
 import { Empty, KeyValue, Panel } from "@/components/workflow/ui";
@@ -73,7 +74,10 @@ export function OverviewTab() {
             <KeyValue label="Phone">{project.client_phone ? <a className="underline underline-offset-4" href={`tel:${project.client_phone}`}>{project.client_phone}</a> : null}</KeyValue>
             <KeyValue label="Purpose">{PURPOSE_LABEL[project.purpose] ?? project.purpose}</KeyValue>
             <KeyValue label="Requested date">{project.target_date ? `${formatDate(project.target_date)}${project.date_flexibility ? ` (${project.date_flexibility})` : ""}` : "Flexible"}</KeyValue>
-            <KeyValue label="Quantity">{project.quantity_range}</KeyValue>
+            <KeyValue label="Quantity">{project.quantity_exact ? `${project.quantity_exact} piece${project.quantity_exact === 1 ? "" : "s"}` : project.quantity_range}</KeyValue>
+            <KeyValue label="Ordering as">{project.order_type === "organization" ? "Organization or business" : project.order_type === "individual" ? "Individual" : null}</KeyValue>
+            <KeyValue label="Decoration">{(project.decoration_methods ?? []).map((m) => DECORATION_LABEL[m] ?? m).join(", ")}</KeyValue>
+            <KeyValue label="Delivery">{FULFILMENT_LABEL[project.fulfilment_method]}</KeyValue>
             <KeyValue label="Budget">{project.budget_range}</KeyValue>
             <KeyValue label="Submitted">{formatDateTime(project.submitted_at || project.created_date)}</KeyValue>
             <KeyValue label="Review outcome">{project.review_outcome}</KeyValue>

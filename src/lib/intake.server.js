@@ -16,16 +16,31 @@ import {
   fileExtension,
   parseContact,
 } from "@/features/intake/schema";
-import { INVOLVEMENT_OPTION_LABEL, PROJECT_TYPE_LABEL } from "@/features/intake/content";
+import {
+  DECORATION_LABEL,
+  FULFILMENT_LABEL,
+  INVOLVEMENT_OPTION_LABEL,
+  PROJECT_TYPE_LABEL,
+  quantityLabel,
+} from "@/features/intake/content";
 import { issueClaim } from "@/lib/workflow.server";
 
 // A second submission from the same contact with the same request inside this window is treated
 // as a double send (a re-tap, a second tab, a back-button resubmit), not a new project.
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
+/** The quantity as the studio reads it. A page from before exact counts sends a range label instead. */
+export function intakeQuantityLabel(data) {
+  return quantityLabel(data) || (data.quantity ? String(data.quantity) : "Not sure yet");
+}
+
+/** "2026-12-20" → "December 20, 2026" for messages people read. */
+const longDay = (day) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
 const sameRequest = (row, data) =>
   row.purpose === data.project_type &&
-  String(row.quantity_range ?? "") === String(data.quantity ?? "") &&
+  String(row.quantity_range ?? "") === intakeQuantityLabel(data) &&
   [...(row.garment_categories ?? [])].sort().join("|") === [...(data.garments ?? [])].sort().join("|");
 
 async function recentTwin(sr, contact, data, now) {
@@ -131,12 +146,22 @@ function refusal(status, message) {
 /* ------------------------------------------------------------------ */
 
 function buildLandingBrief(data, contact) {
+  const forWhom =
+    data.order_type === "organization"
+      ? `For — ${data.organization_name}`
+      : data.order_type === "individual"
+        ? "For — an individual"
+        : "";
   return [
     `Project type — ${PROJECT_TYPE_LABEL[data.project_type] ?? data.project_type}`,
+    forWhom,
     `Garments — ${data.garments.join(", ")}`,
-    `Approximate quantity — ${data.quantity}`,
+    `Quantity — ${intakeQuantityLabel(data)}`,
+    `Decoration — ${(data.decoration_methods ?? []).map((m) => DECORATION_LABEL[m] ?? m).join(", ") || "Not sure yet"}`,
     `Development stage — ${data.development_stage}`,
     `Involvement — ${INVOLVEMENT_OPTION_LABEL[data.involvement] ?? data.involvement}`,
+    `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Not sure yet"}`,
+    data.requested_date ? `Requested by — ${longDay(data.requested_date)} (not yet confirmed)` : "",
     data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
     data.details.trim() ? `Details — ${data.details.trim()}` : "",
     `Reply by — ${contact.kind === "email" ? "email" : "phone"} (${contact.value})`,
@@ -188,9 +213,12 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   // single-use claim link, and until it is used the project appears in nobody's portal.
   const signedInMatch = contact.kind === "email" && !!user?.email && String(user.email).toLowerCase() === contact.value;
   const name = data.name.trim();
+  const organization = data.order_type === "organization" ? data.organization_name.trim() : "";
+  const qtyLabel = intakeQuantityLabel(data);
+  const exact = data.quantity_undecided ? null : (data.quantity_exact ?? null);
   const typeLabel = PROJECT_TYPE_LABEL[data.project_type] ?? "Project";
   const projectCode = await nextProjectCode(sr);
-  const title = `${name} — ${typeLabel}`;
+  const title = `${organization || name} — ${typeLabel}`;
   const owner = settings.default_owner_email || settings.studio_email || "";
   const dueDate = addBusinessHours(settings.response_hours);
   const brief = buildLandingBrief(data, contact);
@@ -208,7 +236,14 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     preferred_contact: contact.kind === "email" ? "Email" : "Phone",
     description: data.details.trim(),
     garment_categories: data.garments,
-    quantity_range: data.quantity,
+    quantity_range: qtyLabel,
+    ...(data.order_type ? { order_type: data.order_type } : {}),
+    organization_name: organization,
+    ...(exact ? { quantity_exact: exact } : {}),
+    quantity_undecided: !!data.quantity_undecided,
+    decoration_methods: data.decoration_methods ?? [],
+    fulfilment_method: data.fulfilment_method || "undecided",
+    target_date: data.requested_date || "",
     development_stage: data.development_stage,
     artwork_status: files.length ? "Files attached at intake" : "",
     client_summary: brief,
@@ -230,8 +265,9 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
       project_id: project.id,
       project_code: projectCode,
       garment_category: garment,
-      quantity: data.quantity,
-      notes: "",
+      // One garment: the whole count is its count. Several: the split is settled at quoting.
+      quantity: data.garments.length === 1 ? (exact ? String(exact) : qtyLabel) : "",
+      notes: data.garments.length > 1 ? `Part of ${qtyLabel.toLowerCase()} in total` : "",
       sort_order: index,
     })),
   );
@@ -278,7 +314,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     project_id: project.id,
     project_code: projectCode,
     title: `Review new inquiry — ${title}`,
-    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${data.quantity}.`,
+    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${qtyLabel}.${data.requested_date ? ` Requested by ${longDay(data.requested_date)}.` : ""}`,
     assignee_email: owner,
     due_date: dueDate,
     priority: "high",
@@ -297,13 +333,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         project_code: projectCode,
         project_title: title,
         client_name: name,
-        organization: "Individual client",
+        organization: organization || "Individual client",
         email: contact.kind === "email" ? contact.value : "Not provided — reply by phone",
         phone: contact.kind === "phone" ? contact.value : "Not provided",
         purpose: typeLabel,
         garments,
-        quantity: data.quantity,
-        timeline: "Not asked at intake — see brief",
+        quantity: qtyLabel,
+        timeline: data.requested_date ? `Requested by ${longDay(data.requested_date)} (not yet confirmed)` : "No date requested",
         budget: "Not requested at intake",
         summary: brief,
         studio_url: origin ? `${origin}/studio/projects/${projectCode}` : "",
@@ -341,8 +377,10 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         project_title: emailProjectTitle(title),
         purpose: typeLabel,
         garments,
-        quantity: data.quantity,
-        timeline: "To be confirmed with the studio",
+        quantity: qtyLabel,
+        timeline: data.requested_date
+          ? `You asked for ${longDay(data.requested_date)}; we'll confirm the date with you`
+          : "To be confirmed with the studio",
         response_window: `within ${settings.response_hours} business hours`,
         business_hours: settings.business_hours,
         portal_url: portalUrl,

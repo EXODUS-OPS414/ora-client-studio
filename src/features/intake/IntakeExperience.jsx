@@ -9,21 +9,27 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useStudioSettings } from "@/hooks/useStudioSettings";
 import { CHAPTER_COUNT, useIntake } from "./useIntake";
-import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES } from "./schema";
+import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES, localToday, parseQuantity } from "./schema";
 import {
   CHAPTERS,
   CONNECT_COPY,
+  DECORATIONS,
+  DECORATION_LABEL,
   DETAILS_PLACEHOLDER,
   DEVELOPMENT_STAGES,
+  FULFILMENT_LABEL,
+  FULFILMENT_OPTIONS,
   GARMENTS,
   INVOLVEMENT_OPTIONS,
   INTAKE_PANEL,
   INVOLVEMENT_OPTION_LABEL,
+  ORDER_TYPES,
   PROJECT_TYPES,
   PROJECT_TYPE_LABEL,
-  QUANTITIES,
   QUANTITY_NOTE,
+  QUANTITY_PRESETS,
   UPLOAD_COPY,
+  quantityLabel,
 } from "./content";
 import {
   ActionBar,
@@ -39,9 +45,12 @@ import { PrimaryButton, TextButton, solidAction } from "@/components/landing/pri
 
 const OPTIONS = {
   projectTypes: PROJECT_TYPES,
+  orderTypes: ORDER_TYPES,
   garments: GARMENTS,
-  quantities: QUANTITIES,
+  quantityPresets: QUANTITY_PRESETS,
   quantityNote: QUANTITY_NOTE,
+  decorations: DECORATIONS,
+  fulfilment: FULFILMENT_OPTIONS,
   stages: DEVELOPMENT_STAGES,
   involvement: INVOLVEMENT_OPTIONS,
   uploadCopy: UPLOAD_COPY,
@@ -52,8 +61,8 @@ const OPTIONS = {
 };
 
 const INTROS = [
-  "Four quick choices. Approximate is perfect — we refine everything together.",
-  "Tell us how you like to work. Files and notes are optional.",
+  "A few quick taps. Approximate is perfect — we refine everything together.",
+  "How it's made and how it reaches you. The date, files and notes are optional.",
   "Where should we reply? Check your answers, then send.",
 ];
 
@@ -63,15 +72,45 @@ function reviewGroups(draft) {
       title: "Your Vision",
       rows: [
         { label: "Project", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
+        {
+          label: "For",
+          value:
+            draft.order_type === "organization"
+              ? draft.organization_name.trim() || "An organization"
+              : draft.order_type === "individual"
+                ? "Just me"
+                : "—",
+        },
         { label: "Garments", value: draft.garments.join(", ") || "—" },
-        { label: "Quantity", value: draft.quantity ? `${draft.quantity} pieces` : "—" },
+        {
+          label: "Quantity",
+          value:
+            quantityLabel({
+              quantity_exact: parseQuantity(draft.quantity_exact),
+              quantity_undecided: draft.quantity_undecided,
+            }) || "—",
+        },
         { label: "Stage", value: draft.development_stage || "—" },
       ],
     },
     {
       title: "Your Preferences",
       rows: [
+        { label: "Decoration", value: draft.decoration_methods.map((m) => DECORATION_LABEL[m] ?? m).join(", ") || "—" },
         { label: "Involvement", value: INVOLVEMENT_OPTION_LABEL[draft.involvement] ?? "—" },
+        { label: "Delivery", value: FULFILMENT_LABEL[draft.fulfilment_method] ?? "—" },
+        ...(draft.requested_date
+          ? [
+              {
+                label: "Needed by",
+                value: new Date(`${draft.requested_date}T12:00:00`).toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                }),
+              },
+            ]
+          : []),
         { label: "Files", value: draft.files.length ? `${draft.files.length} attached` : "None" },
         ...(draft.details.trim() ? [{ label: "Details", value: draft.details.trim() }] : []),
       ],
@@ -246,9 +285,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                 <ChapterPreferences
                   draft={draft}
                   errors={errors}
-                  options={OPTIONS}
+                  options={{ ...OPTIONS, today: localToday() }}
                   uploads={intake.uploads}
                   onChange={intake.update}
+                  onToggleDecoration={intake.toggleDecoration}
                   onAddFiles={intake.addFiles}
                   onRemoveFile={intake.removeFile}
                 />

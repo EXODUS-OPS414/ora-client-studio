@@ -77,9 +77,27 @@ export const PROJECT_TYPES = [
   { value: "guidance", label: "Just an idea for now", note: "Start with a conversation" },
 ];
 
+export const ORDER_TYPES = [
+  { value: "individual", label: "Just me", note: "A single piece or a few, for yourself" },
+  { value: "organization", label: "An organization or business", note: "Team, school, church, company" },
+];
+
+// Stored as written on the project (garment_categories); a label change here is a data change.
 export const GARMENTS = [
-  "T-shirts",
+  "Quarter-zips",
   "Polos",
+  "Hoodies",
+  "T-shirts",
+  "Jackets",
+  "Hats",
+  "Uniforms",
+  "Other",
+  "Not sure yet",
+];
+
+// Garment labels the previous intake used. Still accepted from a page loaded before an update,
+// so nobody's half-finished request is refused; never offered as options.
+export const LEGACY_GARMENTS = [
   "Hoodies & sweats",
   "Woven shirts",
   "Outerwear",
@@ -88,11 +106,33 @@ export const GARMENTS = [
   "Headwear",
   "Bags & accessories",
   "Full custom garment",
-  "Not sure yet",
 ];
 
-export const QUANTITIES = ["20–49", "50–99", "100–249", "250–499", "500+", "Not sure yet"];
-export const QUANTITY_NOTE = "Pieces in total. Production minimums start at 20.";
+// One tap fills the exact count; any other number can be typed. No minimum: a single piece is welcome.
+export const QUANTITY_PRESETS = [1, 12, 25, 50, 100];
+export const QUANTITY_NOTE = "Pieces in total. Single pieces are welcome.";
+export const MAX_QUANTITY = 100000;
+
+/** "1 piece", "11 pieces" or "Not sure yet": the wording the studio, emails and the portal show. */
+export function quantityLabel({ quantity_exact, quantity_undecided } = {}) {
+  if (quantity_undecided) return "Not sure yet";
+  const n = Number(quantity_exact);
+  if (!Number.isInteger(n) || n < 1) return "";
+  return `${n.toLocaleString("en-US")} ${n === 1 ? "piece" : "pieces"}`;
+}
+
+export const DECORATIONS = [
+  { value: "embroidery", label: "Embroidery" },
+  { value: "printing", label: "Printing" },
+  { value: "custom_development", label: "Custom development" },
+  { value: "undecided", label: "Not sure yet" },
+];
+
+export const FULFILMENT_OPTIONS = [
+  { value: "shipping", label: "Ship it to me" },
+  { value: "pickup", label: "I'll pick it up" },
+  { value: "undecided", label: "Not sure yet" },
+];
 
 export const DEVELOPMENT_STAGES = [
   { value: "Just an idea", note: "Nothing on paper yet" },
@@ -117,7 +157,7 @@ export const UPLOAD_COPY = {
   privacy: "Stored privately. Only the ORA studio can open them.",
 };
 
-export const DETAILS_PLACEHOLDER = "Colours, decoration, a date you're working toward — anything that helps.";
+export const DETAILS_PLACEHOLDER = "Colours, sizes, placement, the occasion — anything that helps.";
 
 export const CONNECT_COPY = {
   nameLabel: "Your name",
@@ -142,3 +182,6 @@ export const STUDIO_GLIMPSE = {
 
 export const PROJECT_TYPE_LABEL = Object.fromEntries(PROJECT_TYPES.map((t) => [t.value, t.label]));
 export const INVOLVEMENT_OPTION_LABEL = Object.fromEntries(INVOLVEMENT_OPTIONS.map((o) => [o.value, o.label]));
+export const ORDER_TYPE_LABEL = Object.fromEntries(ORDER_TYPES.map((o) => [o.value, o.label]));
+export const DECORATION_LABEL = Object.fromEntries(DECORATIONS.map((o) => [o.value, o.label]));
+export const FULFILMENT_LABEL = { shipping: "Shipping", pickup: "Pickup", undecided: "Not sure yet" };
