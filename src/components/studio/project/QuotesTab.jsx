@@ -240,7 +240,8 @@ function QuoteBuilder({ draft }) {
   };
 
   const termsReady = (!exception || form.terms_reason.trim()) && (!isNetTerms(form.payment_terms) || form.terms_approved === true);
-  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0) && termsReady;
+  const marginReady = !projected.below_target || form.margin_exception_reason.trim().length > 0;
+  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0) && termsReady && marginReady;
 
   return (
     <Panel title={draft ? `Draft quote v${draft.version}` : `New quote v${nextVersion}`} id="quote-builder" action={<span className="text-[11px] text-muted-foreground">Drafts are never shown to the client</span>}>
@@ -372,7 +373,7 @@ function QuoteBuilder({ draft }) {
               : `Projected gross profit ${formatMoney(projected.profit, form.currency)} · margin ${projected.margin}% (target ${projected.target}%)${projected.below_target ? " — below target" : ""}.`}
           </p>
           {projected.below_target ? (
-            <Field id="q-mreason" label="Why this quote is below target" hint="Internal. Recorded with the project.">
+            <Field id="q-mreason" label="Why this quote is below target" required hint="Required to send. Internal: recorded in the project's history, never shown to the client.">
               <TextArea id="q-mreason" value={form.margin_exception_reason} onChange={set("margin_exception_reason")} maxLength={1000} className="min-h-[64px]" />
             </Field>
           ) : null}
@@ -435,7 +436,7 @@ function QuoteBuilder({ draft }) {
             ) : null}
           </div>
         )}
-        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, a valid-until date from today{exception ? ", a reason for the payment terms" : ""}{isNetTerms(form.payment_terms) ? " and your approval of the credit terms" : ""}.</p> : null}
+        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, a valid-until date from today{exception ? ", a reason for the payment terms" : ""}{isNetTerms(form.payment_terms) ? " and your approval of the credit terms" : ""}{projected.below_target ? ", and why the margin is below target" : ""}.</p> : null}
       </div>
     </Panel>
   );

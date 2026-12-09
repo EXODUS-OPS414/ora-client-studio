@@ -224,6 +224,10 @@ function planCommand(command, ctx) {
         });
         event(isNetTerms(totals.payment_terms) ? "credit_terms_approved" : "payment_terms_changed", `Non-standard terms on quote v${quote.version}: ${PAYMENT_TERMS[totals.payment_terms].label}${totals.payment_terms === "deposit" ? ` (${totals.deposit_percent}% deposit)` : ""} — ${clip(quote.terms_reason, 300)}`, { subject_type: "Quote", subject_id: quote.id });
       }
+      if (String(quote.margin_exception_reason ?? "").trim()) {
+        plan.patch = { ...(plan.patch ?? {}), margin_exception_reason: clip(quote.margin_exception_reason, 1000) };
+        event("margin_exception", `Quote v${quote.version} below the margin target: ${clip(quote.margin_exception_reason, 300)}`, { subject_type: "Quote", subject_id: quote.id });
+      }
       for (const previous of facts.quotes.filter((q) => q.id !== quote.id && q.status === "sent")) {
         plan.ops.push({ op: "update", entity: "Quote", id: previous.id, data: { status: "superseded" } });
         if (previous.approval_id) {
@@ -256,6 +260,7 @@ function planCommand(command, ctx) {
         data: { ...totals, status: "sent", sent_at: at, sent_by: actor.email, approval_id: "$approval" },
       });
       plan.patch = {
+        ...(plan.patch ?? {}),
         ...transition,
         next_action: `Awaiting client response to quote v${quote.version}`,
         next_action_due: quote.valid_until ? `${quote.valid_until}T17:00:00.000Z` : addDays(5, now),

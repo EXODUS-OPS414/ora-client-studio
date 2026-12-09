@@ -2,7 +2,7 @@
 // client portal read it to show only the actions a project's state allows. Nothing here talks to
 // Base44; workflow.server.js applies these rules inside idempotent commands.
 import { STATUS_LABEL } from "@/lib/intakeOptions";
-import { COST_CATEGORY_KEYS, PAYMENT_METHOD_KEYS, PAYMENT_TERM_KEYS, isNetTerms, money, policyFrom, quoteTotals, termsException } from "@/lib/finance-model";
+import { COST_CATEGORY_KEYS, PAYMENT_METHOD_KEYS, PAYMENT_TERM_KEYS, isNetTerms, money, policyFrom, projectedMargin, quoteTotals, termsException } from "@/lib/finance-model";
 export { quoteTotals, formatMoney } from "@/lib/finance-model";
 
 export const CLOSED_STATUSES = ["completed", "cancelled"];
@@ -476,6 +476,11 @@ export function checkCommand(command, project, input = {}, facts = {}) {
         if (quote.terms_approved !== true) return fail("terms_approval_required", "Net terms need explicit approval: tick “I approve these credit terms” on the quote.");
       }
       if (exception && blank(quote.terms_reason)) return fail("missing_input", "Give a reason for the non-standard payment terms on the quote.", ["terms_reason"]);
+      // A price below the studio's margin target is allowed, but never unexplained.
+      const projected = projectedMargin(quote.total, quote.tax, quote.estimated_costs, facts.settings);
+      if (projected.below_target && blank(quote.margin_exception_reason)) {
+        return fail("missing_input", `This quote is below the ${projected.target}% margin target (${projected.margin}%). Say why before sending.`, ["margin_exception_reason"]);
+      }
       if (!clientConfirmed(project) && !project.client_email) return fail("invalid_subject", "Add the client's email first: there is nobody to send the quote to.");
       break;
     }

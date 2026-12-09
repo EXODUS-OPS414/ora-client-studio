@@ -345,3 +345,21 @@ describe("release scenarios", () => {
     assert.equal(isOwner(legacyClient, p), true);
   });
 });
+
+describe("explained exceptions", () => {
+  test("a quote below the margin target is sent only with a reason, which joins the project history", async () => {
+    const { sr, db } = fakeBase44();
+    const project = await seedProject(sr);
+    const d = driver(sr, project);
+    await d.must("review_inquiry", { outcome: "ok", next_action: "Price", next_action_due: tomorrow });
+    const draft = { project_id: project.id, project_code: project.project_code, version: 1, status: "draft", currency: "USD", line_items: lha, estimated_costs: { garments: 200, decoration: 60 } };
+    const quote = await sr.entities.Quote.create({ ...draft, ...quoteTotals(draft) });
+    const refused = await d.step("send_quote", { quote_id: quote.id });
+    assert.equal(refused.code, "missing_input");
+    assert.match(refused.message, /below the 35% margin target \(25\.7%\)/);
+    await sr.entities.Quote.update(quote.id, { margin_exception_reason: "Introductory price for a new school account" });
+    await d.must("send_quote", { quote_id: quote.id });
+    assert.equal((await d.now()).margin_exception_reason, "Introductory price for a new school account");
+    assert.ok(db.ProjectEvent.some((e) => e.type === "margin_exception"));
+  });
+});
