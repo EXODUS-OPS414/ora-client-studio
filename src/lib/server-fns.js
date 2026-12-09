@@ -93,7 +93,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
   .validator(inquirySchema)
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
-    await guardSubmission(sr, "inquiry", { contact: data.client_email });
+    const { emailsHeld } = await guardSubmission(sr, "inquiry", { contact: data.client_email });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -250,6 +250,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
     const responseWindow = `within ${settings.response_hours} business hours`;
 
     const clientEmail = await sendAndLog(sr, {
+      hold: emailsHeld,
       to: email,
       template_name: "InquiryConfirmation",
       variables: {
@@ -271,6 +272,7 @@ export const submitInquiry = createServerFn({ method: "POST" })
 
     if (settings.studio_email) {
       await sendAndLog(sr, {
+        hold: emailsHeld,
         to: settings.studio_email,
         template_name: "StudioInquiryAlert",
         variables: {
@@ -337,7 +339,7 @@ export const sendStudioMessage = createServerFn({ method: "POST" })
       throw Object.assign(new Error("Message rejected"), { status: 400 });
     }
     const sr = context.getBase44().asServiceRole;
-    await guardSubmission(sr, "message", { contact: data.email });
+    const { emailsHeld } = await guardSubmission(sr, "message", { contact: data.email });
     const settings = await loadSettings(sr);
 
     const record = await sr.entities.StudioMessage.create({
@@ -361,6 +363,7 @@ export const sendStudioMessage = createServerFn({ method: "POST" })
 
     if (settings.studio_email) {
       await sendAndLog(sr, {
+        hold: emailsHeld,
         to: settings.studio_email,
         subject: `Studio message from ${data.name}`,
         body: `${data.message}\n\nFrom: ${data.name} <${data.email}>${
@@ -704,13 +707,14 @@ async function findOrCreateOrganization(sr, { name, contactName, email, phone })
   return org.id;
 }
 
-async function notifyOrder(sr, { project, settings, origin }) {
+async function notifyOrder(sr, { project, settings, origin, hold = false }) {
   const to = (project.client_email || "").toLowerCase();
   if (!to) {
     await sr.entities.Project.update(project.id, { email_status: "pending" });
     return "no_email";
   }
   const result = await sendAndLog(sr, {
+    hold,
     to,
     template_name: "InquiryConfirmation",
     variables: {
@@ -734,9 +738,10 @@ async function notifyOrder(sr, { project, settings, origin }) {
   return status;
 }
 
-async function notifyStudio(sr, { project, settings, origin }) {
+async function notifyStudio(sr, { project, settings, origin, hold = false }) {
   if (!settings.studio_email) return "no_studio_email";
   const result = await sendAndLog(sr, {
+    hold,
     to: settings.studio_email,
     template_name: "StudioInquiryAlert",
     variables: {
@@ -833,7 +838,7 @@ export const submitOrder = createServerFn({ method: "POST" })
 
   .handler(async ({ data, context }) => {
     const sr = context.getBase44().asServiceRole;
-    await guardSubmission(sr, "order", { contact: data.client_email || data.client_phone });
+    const { emailsHeld } = await guardSubmission(sr, "order", { contact: data.client_email || data.client_phone });
     const settings = await loadSettings(sr);
 
     if (settings.intake_open === false) {
@@ -942,8 +947,9 @@ export const submitOrder = createServerFn({ method: "POST" })
       project,
       settings,
       origin: resolveOrigin(data.origin),
+      hold: emailsHeld,
     });
-    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin) });
+    await notifyStudio(sr, { project, settings, origin: resolveOrigin(data.origin), hold: emailsHeld });
 
     if (data.save_profile !== false) await saveClientProfile(sr, project);
 

@@ -186,6 +186,17 @@ describe("processLandingIntake", () => {
     assert.equal(db.AutomationLog.filter((l) => l.status === "failed").length, 0);
   });
 
+  test("past the hourly ceiling the lead is saved and its emails are held, not sent", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const result = await processLandingIntake(sr, submission(), { fetchImpl: fakeStorage({}), holdEmails: true });
+    assert.match(result.project_code, /^ORA-/);
+    assert.equal(db.Project.length, 1);
+    assert.equal(emails.length, 0, "nothing handed to the email provider");
+    assert.equal(result.email_status, "failed", "the confirmation screen says the studio will follow up");
+    const held = db.AutomationLog.filter((l) => /emails were held/.test(l.message));
+    assert.deepEqual(held.map((l) => l.event), ["studio_inquiry_alert_email", "inquiry_confirmation_email"]);
+  });
+
   test("phone lead: stores the phone, alerts the studio, sends no client email", async () => {
     const { sr, db, emails } = fakeBase44();
     const result = await processLandingIntake(sr, submission({ contact: "+1 (704) 555-0199" }), { fetchImpl: fakeStorage({}) });
@@ -444,6 +455,7 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     clientAddress,
     hashAddress,
     normalizeContact,
+    rateLimitMessage,
     SUBMISSION_LIMITS,
     CONTACT_LIMITS,
     GLOBAL_LIMITS,
@@ -586,6 +598,20 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     assert.equal(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4" })), null);
   });
 
+  test("an IPv6 visitor counts by /64, so rotating within their own block does not help", () => {
+    const ip = (value) => clientAddress(new Headers({ "cf-connecting-ip": value }));
+    assert.equal(ip("2001:db8:a:b:1:2:3:4"), "2001:db8:a:b::/64");
+    assert.equal(ip("2001:0db8:000a:000b:ffff::9"), "2001:db8:a:b::/64");
+    assert.equal(ip("2001:db8::1"), "2001:db8:0:0::/64");
+    assert.equal(ip("::1"), "0:0:0:0::/64");
+  });
+
+  test("the refusal message gives the actual wait and says the answers are kept", () => {
+    assert.match(rateLimitMessage(30), /about a minute\. Your answers are still here\.$/);
+    assert.match(rateLimitMessage(12 * 60), /about 12 minutes/);
+    assert.match(rateLimitMessage(5 * 3600), /about 5 hours/);
+  });
+
   test("fails open: no IP, or a Base44 error, never blocks a genuine lead", async () => {
     assert.equal((await quiet(() => checkSubmissionLimit(store(), { ip: null, form: "landing" }))).allowed, true);
     const broken = { entities: { SubmissionThrottle: { filter: async () => { throw new Error("503"); }, create: async () => { throw new Error("503"); } } } };
@@ -633,15 +659,17 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     assert.equal(limited.allowed, false);
   });
 
-  test("a distributed flood stops at the global ceiling, and stored keys hold no raw value", async () => {
+  test("a distributed flood cannot lock out customers: past the ceiling it is saved with emails held", async () => {
     const sr = store();
     const t0 = Date.parse("2026-12-08T10:00:00Z");
     const results = [];
     for (let i = 0; i < 55; i++) {
       results.push(await checkSubmissionLimit(sr, { ...guarded, secret: "s", ip: `198.51.100.${i}`, contact: `p${i}@example.com`, form: "landing", now: t0 + i * 1000 }));
     }
-    assert.equal(results.filter((r) => r.allowed).length, 50);
-    assert.deepEqual(results[50].limitedBy, ["global"]);
+    assert.equal(results.filter((r) => r.allowed).length, 55, "nobody is refused for the site-wide count");
+    assert.equal(results.filter((r) => r.emailsHeld).length, 5, "the 51st onwards send no email");
+    assert.equal(results[49].emailsHeld, false);
+    assert.equal(sr.rows.filter((r) => r.key === "global").length, 55, "the flood stays measured");
     const keys = sr.rows.map((r) => r.key);
     assert.ok(keys.every((k) => k === "global" || /^[0-9a-f]{64}$/.test(k)));
     assert.ok(!keys.some((k) => k.includes("198.51.100") || k.includes("@")));
@@ -676,7 +704,8 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     assert.match(guard, /contactLimits: CONTACT_LIMITS,\s*globalLimits: GLOBAL_LIMITS/);
     // The header is built only from the outcome, the secret's presence and bucket names.
     assert.doesNotMatch(guard, /X-ORA-Throttle[^\n]*\b(ip|key|contact|headers)\b/);
-    assert.match(guard, /get\?\.\("x-ora-diagnose"\) === "ip"\) setResponseHeader\("X-ORA-Seen-Address"/);
+    assert.doesNotMatch(guard, /x-ora-diagnose|X-ORA-Seen-Address/i, "the address diagnostic is removed");
+    assert.match(guard, /return \{ emailsHeld: Boolean\(result\.emailsHeld\) \}/);
   });
 });
 

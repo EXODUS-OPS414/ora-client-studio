@@ -7,24 +7,23 @@ import {
   GLOBAL_LIMITS,
   HASH_SECRET_NAME,
   normalizeContact,
-  RATE_LIMIT_MESSAGE,
+  rateLimitMessage,
 } from "@/lib/rate-limit.server";
 
 /**
- * Throws a 429 the form can show when this submission would pass a limit: per visitor address,
- * per reply-to contact, or for all public submissions together (see rate-limit.server.js).
+ * Checks a public submission against the limits in rate-limit.server.js. Throws a 429 the form
+ * shows as its error (with the actual wait) when the visitor's address or the reply-to contact is
+ * over its limit. Otherwise returns { emailsHeld }: true when all public submissions together are
+ * past the hourly ceiling, so the caller saves the submission but sends no email.
  *
- * Every guarded response carries `X-ORA-Throttle` so the limiter can be checked from outside
- * without logs: `counted`, `limited`, or `not-counted:<no_ip|error|timeout>`, then `; hmac` or
- * `; fallback-hash` for whether the hash secret is set, then the buckets that counted it
- * (`; buckets=ip,contact,global`) or refused it (`; limited-by=contact`). It never contains an
- * address, a contact or a key. TanStack Start rebuilds the response when a server function
- * throws, keeping the 429 status but dropping these headers, so a refusal arrives as HTTP 429
- * with RATE_LIMIT_MESSAGE and no X-ORA-Throttle or Retry-After.
+ * Accepted responses carry `X-ORA-Throttle` so the limiter can be checked from outside without
+ * logs: `counted` or `not-counted:<no_ip|error|timeout>`, then `; hmac` or `; fallback-hash` for
+ * whether the hash secret is set, then the buckets that counted it (`; buckets=ip,contact,global`)
+ * and `; emails-held` past the ceiling. It never contains an address, a contact or a key.
  *
- * A request sent with `X-ORA-Diagnose: ip` also gets `X-ORA-Seen-Address`: the forwarding headers
- * of that same request as this server received them. It only tells callers about themselves (and
- * the proxies in front of the app); it is how the host's client-address handling is verified.
+ * A refusal arrives as HTTP 429 with only the message: TanStack Start rebuilds an error response
+ * from the status alone, dropping custom headers such as Retry-After, and a thrown Response would
+ * reach the form as a success instead of an error. Refusals are logged with their reason.
  */
 export async function guardSubmission(serviceRole, form, { contact = "" } = {}) {
   let headers = null;
@@ -40,7 +39,6 @@ export async function guardSubmission(serviceRole, form, { contact = "" } = {}) 
   } catch {
     secret = undefined;
   }
-  if (headers?.get?.("x-ora-diagnose") === "ip") setResponseHeader("X-ORA-Seen-Address", seenAddress(headers));
 
   const result = await checkSubmissionLimit(serviceRole, {
     ip,
@@ -50,22 +48,15 @@ export async function guardSubmission(serviceRole, form, { contact = "" } = {}) 
     contactLimits: CONTACT_LIMITS,
     globalLimits: GLOBAL_LIMITS,
   });
-  const outcome = !result.allowed ? "limited" : result.reason === "counted" ? "counted" : `not-counted:${result.reason}`;
-  const detail = !result.allowed ? `limited-by=${result.limitedBy.join(",")}` : `buckets=${(result.counted ?? []).join(",") || "none"}`;
-  setResponseHeader("X-ORA-Throttle", `${outcome}; ${secret ? "hmac" : "fallback-hash"}; ${detail}`);
   if (!result.allowed) {
+    console.warn(`[rate_limit] refused ${form} (limited-by=${result.limitedBy.join(",")}); retry in ${result.retryAfterSeconds} s`);
     setResponseStatus(429);
-    setResponseHeader("Retry-After", String(result.retryAfterSeconds));
-    throw Object.assign(new Error(RATE_LIMIT_MESSAGE), { status: 429 });
+    throw Object.assign(new Error(rateLimitMessage(result.retryAfterSeconds)), { status: 429 });
   }
-}
+  if (result.emailsHeld) console.warn(`[rate_limit] hourly ceiling passed; ${form} saved, emails held`);
 
-function seenAddress(headers) {
-  const value = (name) => (headers.get(name) || "-").replace(/[^\w.:,\s-]/g, "").slice(0, 120);
-  return [
-    `cf-connecting-ip=${value("cf-connecting-ip")}`,
-    `x-forwarded-for=${value("x-forwarded-for")}`,
-    `x-real-ip=${value("x-real-ip")}`,
-    `true-client-ip=${value("true-client-ip")}`,
-  ].join("; ");
+  const outcome = result.reason === "counted" ? "counted" : `not-counted:${result.reason}`;
+  const detail = `buckets=${(result.counted ?? []).join(",") || "none"}${result.emailsHeld ? "; emails-held" : ""}`;
+  setResponseHeader("X-ORA-Throttle", `${outcome}; ${secret ? "hmac" : "fallback-hash"}; ${detail}`);
+  return { emailsHeld: Boolean(result.emailsHeld) };
 }

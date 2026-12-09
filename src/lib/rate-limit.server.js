@@ -1,12 +1,17 @@
 /*
  * Server-side limits on public form submissions (/ intake, /begin inquiry, /order, the contact
- * dialog). Each attempt is counted in up to three buckets, and every bucket must have room:
+ * dialog). Each attempt is counted in three buckets:
  *   - ip:      the visitor's address, from "cf-connecting-ip", which Cloudflare sets and a visitor
- *              cannot forge (x-forwarded-for can be, so it is ignored);
+ *              cannot forge (verified live: a request carrying its own is refused at the edge;
+ *              x-forwarded-for can be forged, so it is ignored). IPv6 addresses count by their /64
+ *              network, which one subscriber typically holds whole;
  *   - contact: the email address or phone number the form will reply to, so nobody can use the
  *              forms to flood one person's inbox, whatever addresses they send from;
- *   - global:  every public submission together, a ceiling no single visitor reaches but a
- *              distributed flood does. It also covers a host that passes no visitor address.
+ *   - global:  every public submission together. This one never refuses an inquiry, or an
+ *              attacker could lock out real customers by spending it: past its ceiling,
+ *              submissions are still saved, but their emails are held (logged as not sent, for the
+ *              studio to retry), so a flood cannot use the studio to send mail.
+ * An attempt is refused when the ip or contact bucket is full.
  *
  * Hosted Base44 Workers get no Cloudflare KV or rate-limit bindings, so attempts are recorded in
  * the admin-only SubmissionThrottle entity, written with the service role.
@@ -34,11 +39,18 @@ export const CONTACT_LIMITS = [
   { windowMs: 24 * 60 * 60 * 1000, max: 6 },
 ];
 
-// All public submissions together: 50 in any hour. Far above the studio's real traffic.
+// All public submissions together: past 50 in any hour, emails are held. Far above real traffic.
 export const GLOBAL_LIMITS = [{ windowMs: 60 * 60 * 1000, max: 50 }];
 
 export const RATE_LIMIT_MESSAGE =
-  "We've received several requests from your connection in a short time. Please wait a few minutes and try again.";
+  "We've received several requests in a short time. Please wait a few minutes and try again.";
+
+/** The message a refused visitor sees, with the actual wait. */
+export function rateLimitMessage(retryAfterSeconds) {
+  const minutes = Math.max(1, Math.ceil((Number(retryAfterSeconds) || 0) / 60));
+  const wait = minutes === 1 ? "a minute" : minutes < 90 ? `${minutes} minutes` : `${Math.ceil(minutes / 60)} hours`;
+  return `We've received several requests in a short time. Please try again in about ${wait}. Your answers are still here.`;
+}
 
 export const HASH_SECRET_NAME = "SUBMISSION_HASH_SECRET";
 export const LIMIT_TIMEOUT_MS = 2500;
@@ -48,7 +60,17 @@ const fetchSize = (limits) => Math.max(...limits.map((l) => l.max)) * 3;
 
 export function clientAddress(headers) {
   const ip = headers?.get?.("cf-connecting-ip")?.trim();
-  return ip || null;
+  if (!ip) return null;
+  return ip.includes(":") ? ipv6Network(ip) : ip;
+}
+
+// "2001:db8:a:b:1:2:3:4" and "2001:db8:a:b::9" both → "2001:db8:a:b::/64".
+function ipv6Network(ip) {
+  const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::");
+  const left = head ? head.split(":") : [];
+  const right = ip.includes("::") && tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return `${groups.slice(0, 4).map((g) => (g || "0").replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
 /** The value the contact bucket keys on: a lower-cased email, or a phone number's digits. */
@@ -111,26 +133,29 @@ async function rankAll(serviceRole, { ip, contact, form, secret, now, limits, co
   if (contact && contactLimits) {
     buckets.push({ name: "contact", key: await hashAddress(`contact:${contact}`, secret), limits: contactLimits });
   }
-  if (globalLimits) buckets.push({ name: "global", key: "global", limits: globalLimits });
+  if (globalLimits) buckets.push({ name: "global", key: "global", limits: globalLimits, soft: true });
 
   const results = await Promise.all(buckets.map((bucket) => rankAttempt(table, { ...bucket, form, now })));
-  const refused = results.filter((r) => !r.allowed);
+  const refused = results.filter((r, i) => !r.allowed && !buckets[i].soft);
   if (refused.length) {
     // Not counted anywhere: the attempt's records in every bucket are removed.
     await Promise.all(results.map((r) => table.delete(r.id).catch(() => {})));
     return {
       allowed: false,
       retryAfterSeconds: Math.max(...refused.map((r) => r.retryAfterSeconds)),
-      limitedBy: buckets.filter((_, i) => !results[i].allowed).map((b) => b.name),
+      limitedBy: buckets.filter((b, i) => !results[i].allowed && !b.soft).map((b) => b.name),
     };
   }
-  return { allowed: true, reason: ip ? "counted" : "no_ip", counted: buckets.map((b) => b.name) };
+  // Past a soft ceiling the attempt is still counted, so the flood stays measured.
+  const emailsHeld = results.some((r, i) => !r.allowed && buckets[i].soft);
+  return { allowed: true, reason: ip ? "counted" : "no_ip", counted: buckets.map((b) => b.name), emailsHeld };
 }
 
 /**
- * Records this attempt, or returns { allowed: false, retryAfterSeconds, limitedBy } when a limit is
- * reached. Never throws. `reason` on an allowed attempt: counted, or why the IP bucket was not
- * used (no_ip), or why nothing was counted (error, timeout). `counted` lists the buckets used.
+ * Records this attempt, or returns { allowed: false, retryAfterSeconds, limitedBy } when the ip or
+ * contact limit is reached. Never throws. `reason` on an allowed attempt: counted, or why the IP
+ * bucket was not used (no_ip), or why nothing was counted (error, timeout). `counted` lists the
+ * buckets used; `emailsHeld` is true past the global ceiling.
  * The contact and global buckets apply only when contactLimits / globalLimits are given.
  */
 export async function checkSubmissionLimit(

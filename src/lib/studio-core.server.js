@@ -32,7 +32,7 @@ export function addBusinessHours(hours) {
 export const PUBLISHED_ORIGIN = "https://uppish-ora-studio-flow.base44.app";
 const TRUSTED_HOSTS = [
   /^uppish-ora-studio-flow\.base44\.app$/,
-  /^(?:www\.)?oracollectivestudios\.com$/,
+  /^(?:[a-z0-9-]+\.)?oracollectivestudios\.com$/, // the domain, www or a studio subdomain
   /^[a-z0-9-]+--6b10371899fcac0713172fd2--[a-z0-9-]+\.base44\.app$/, // this app's branch previews
 ];
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
@@ -106,8 +106,15 @@ export async function logAutomation(sr, { event, status, message, project, recip
   });
 }
 
-export async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body }) {
+export const EMAILS_HELD_MESSAGE =
+  "Not sent: unusually many submissions in the last hour, so automatic emails were held. Retry from the studio.";
+
+export async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body, hold = false }) {
   if (!to) return { status: "failed", message: "No recipient configured" };
+  if (hold) {
+    await logAutomation(sr, { event, status: "failed", message: EMAILS_HELD_MESSAGE, project, recipient: to });
+    return { status: "failed", message: EMAILS_HELD_MESSAGE, held: true };
+  }
   try {
     const payload = template_name ? { to, template_name, variables } : { to, subject, body };
     const result = await sr.integrations.Core.SendEmail(payload);

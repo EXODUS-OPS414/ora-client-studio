@@ -132,7 +132,7 @@ function buildLandingBrief(data, contact) {
  * The submission itself, independent of the HTTP layer so it can be tested with a
  * stand-in Base44 client. `sr` is the service-role client; `data` is already validated.
  */
-export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch } = {}) {
+export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch, holdEmails = false } = {}) {
   if (data.honeypot) throw refusal(400, "Submission rejected");
   if (data.intake_seconds < MIN_HUMAN_SECONDS) throw refusal(400, "Submission rejected");
 
@@ -256,6 +256,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   // Lead notification to the studio — always, whichever contact method the client chose.
   if (settings.studio_email) {
     await sendAndLog(sr, {
+      hold: holdEmails,
       to: settings.studio_email,
       template_name: "StudioInquiryAlert",
       variables: {
@@ -290,6 +291,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   let emailStatus = "not_applicable";
   if (contact.kind === "email") {
     const sent = await sendAndLog(sr, {
+      hold: holdEmails,
       to: contact.value,
       template_name: "InquiryConfirmation",
       variables: {
