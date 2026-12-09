@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getMyProjects } from "@/lib/server-fns";
+import { getClientProjects } from "@/lib/workflow-fns";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { ProjectList } from "@/components/portal/ProjectList";
 
 export const Route = createFileRoute("/_authed/projects/")({
   head: () => ({ meta: [{ title: "My projects — ORA Collective Studios" }] }),
-  loader: () => getMyProjects(),
+  loader: () => getClientProjects(),
+  staleTime: 0,
   component: ProjectsPage,
 });
 

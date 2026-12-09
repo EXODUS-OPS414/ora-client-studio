@@ -59,6 +59,7 @@ export function ProjectList({ projects, email }) {
                 <Link
                   to="/projects/$code"
                   params={{ code: project.project_code }}
+                  search={project.action ? { tab: project.action.tab } : {}}
                   className="block border border-border bg-card p-5 transition-colors hover:border-foreground/40"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -73,7 +74,9 @@ export function ProjectList({ projects, email }) {
                   <dl className="mt-4 grid gap-3 text-[12px] sm:grid-cols-3">
                     <div>
                       <dt className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">Next step</dt>
-                      <dd className="mt-1 text-foreground">{project.next_action || "With the studio"}</dd>
+                      <dd className={`mt-1 ${project.action ? "font-medium text-foreground" : "text-foreground"}`}>
+                        {project.action ? project.action.label : ["completed", "cancelled"].includes(project.status) ? "None" : "With the studio"}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">Requested date</dt>

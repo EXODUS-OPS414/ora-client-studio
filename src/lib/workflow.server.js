@@ -1561,6 +1561,7 @@ export async function clientProjectView(sr, project) {
       quantity_range: project.quantity_range || "",
       garment_categories: project.garment_categories ?? [],
       submitted_at: project.submitted_at || project.created_date,
+      confirmed_delivery: project.confirmed_delivery || "",
       brief: project.client_summary || "",
     },
     stage: clientStage(project, { pendingQuote, pendingArtwork, proposedConsultation }),
@@ -1588,4 +1589,5 @@ export const clientProjectSummary = (project) => ({
   quantity_range: project.quantity_range || "",
   garment_categories: project.garment_categories ?? [],
   submitted_at: project.submitted_at || project.created_date,
+  confirmed_delivery: project.confirmed_delivery || "",
 });

@@ -205,7 +205,27 @@ export const getClientProjects = createServerFn({ method: "GET" })
     const email = String(context.user.email ?? "").toLowerCase();
     if (!email) return { projects: [], email: "" };
     const projects = await rows(sr.entities.Project, { client_email: email }, "-created_date", 50);
-    return { projects: projects.map(clientProjectSummary), email };
+    const ids = projects.map((p) => p.id);
+    // What each project is waiting on the client for, without loading every project in full.
+    const [approvals, consultations] = ids.length
+      ? await Promise.all([
+          rows(sr.entities.Approval, { project_id: { $in: ids }, status: "pending", decider: "client" }, "-requested_at", 200),
+          rows(sr.entities.Consultation, { project_id: { $in: ids }, status: "proposed" }, "-created_date", 100),
+        ])
+      : [[], []];
+    return {
+      email,
+      projects: projects.map((project) => {
+        const pending = approvals.find((a) => a.project_id === project.id);
+        const consultation = consultations.find((c) => c.project_id === project.id);
+        const action = pending
+          ? { tab: "approvals", label: pending.kind === "quote" ? "Review your quote" : "Approve or comment on artwork" }
+          : consultation
+            ? { tab: "consultation", label: "Choose a consultation time" }
+            : null;
+        return { ...clientProjectSummary(project), action };
+      }),
+    };
   });
 
 export const getClientProject = createServerFn({ method: "GET" })
