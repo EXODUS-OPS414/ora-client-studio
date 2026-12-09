@@ -226,6 +226,57 @@
     },
     "idempotency_key": {
       "type": "string"
+    },
+    "revision_allowance": {
+      "type": "number",
+      "description": "Creative revision rounds included",
+      "default": 2
+    },
+    "review_outcome": {
+      "type": "string",
+      "description": "Outcome recorded when the inquiry was reviewed"
+    },
+    "scope_outcome": {
+      "type": "string",
+      "description": "Outcome recorded at scope review"
+    },
+    "hold_reason": {
+      "type": "string"
+    },
+    "hold_resolution": {
+      "type": "string",
+      "description": "What must happen to resume"
+    },
+    "hold_previous_status": {
+      "type": "string"
+    },
+    "hold_since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_reason": {
+      "type": "string"
+    },
+    "payment_note": {
+      "type": "string",
+      "description": "Studio record of payment received"
+    },
+    "payment_recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "production_authorized_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "state_version": {
+      "type": "number",
+      "description": "Incremented on every state change; used to detect concurrent edits",
+      "default": 0
+    },
+    "last_event_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [

@@ -1,0 +1,96 @@
+{
+  "name": "ProjectEvent",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "type": {
+      "type": "string",
+      "description": "Event type, e.g. status_changed, quote_sent, approval_decided, hold_placed"
+    },
+    "from_status": {
+      "type": "string"
+    },
+    "to_status": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Studio-facing description"
+    },
+    "client_summary": {
+      "type": "string",
+      "description": "Client-facing description; set only when visible_to_client"
+    },
+    "visible_to_client": {
+      "type": "boolean",
+      "default": false
+    },
+    "actor_email": {
+      "type": "string"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "actor_role": {
+      "type": "string",
+      "enum": [
+        "studio",
+        "client",
+        "system"
+      ]
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that produced this event"
+    },
+    "subject_type": {
+      "type": "string",
+      "description": "quote, approval, revision, consultation, file, task, delivery"
+    },
+    "subject_id": {
+      "type": "string"
+    },
+    "details": {
+      "type": "object",
+      "description": "Structured outcome data (never shown to clients)"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "project_id",
+    "type",
+    "occurred_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

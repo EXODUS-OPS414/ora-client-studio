@@ -1,0 +1,115 @@
+{
+  "name": "Approval",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "quote",
+        "artwork",
+        "revision",
+        "extra_revision",
+        "production"
+      ],
+      "description": "quote approval, artwork approval, creative revision acceptance, extra revision round acceptance, production authorization"
+    },
+    "subject_type": {
+      "type": "string"
+    },
+    "subject_id": {
+      "type": "string"
+    },
+    "subject_label": {
+      "type": "string"
+    },
+    "file_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "changes_requested",
+        "declined",
+        "cancelled",
+        "superseded"
+      ],
+      "default": "pending"
+    },
+    "decider": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "requested_by_email": {
+      "type": "string"
+    },
+    "requested_by_name": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "request_note": {
+      "type": "string"
+    },
+    "decided_by_email": {
+      "type": "string"
+    },
+    "decided_by_name": {
+      "type": "string"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "decision_note": {
+      "type": "string"
+    },
+    "command_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "kind",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "name": "Quote",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "version": {
+      "type": "number",
+      "description": "Quote version within the project, starting at 1"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "sent",
+        "accepted",
+        "changes_requested",
+        "declined",
+        "withdrawn",
+        "superseded"
+      ],
+      "default": "draft"
+    },
+    "currency": {
+      "type": "string",
+      "default": "USD"
+    },
+    "line_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "subtotal": {
+      "type": "number"
+    },
+    "discount": {
+      "type": "number"
+    },
+    "shipping": {
+      "type": "number"
+    },
+    "tax": {
+      "type": "number"
+    },
+    "total": {
+      "type": "number"
+    },
+    "deposit_percent": {
+      "type": "number"
+    },
+    "deposit_amount": {
+      "type": "number"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date"
+    },
+    "lead_time": {
+      "type": "string"
+    },
+    "terms": {
+      "type": "string"
+    },
+    "client_message": {
+      "type": "string",
+      "description": "Message shown to the client with the quote"
+    },
+    "internal_notes": {
+      "type": "string",
+      "description": "Studio only"
+    },
+    "internal_cost": {
+      "type": "number",
+      "description": "Supplier cost total, studio only"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sent_by": {
+      "type": "string"
+    },
+    "responded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "changes_requested",
+        "declined"
+      ]
+    },
+    "response_note": {
+      "type": "string"
+    },
+    "responded_by": {
+      "type": "string"
+    },
+    "approval_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "version",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

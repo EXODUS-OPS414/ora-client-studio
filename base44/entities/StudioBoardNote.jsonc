@@ -43,6 +43,28 @@
     },
     "author_name": {
       "type": "string"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "internal",
+        "client"
+      ],
+      "description": "Project boards: internal notes stay with the studio; client notes are visible to that project's client"
+    },
+    "author_role": {
+      "type": "string",
+      "enum": [
+        "studio",
+        "client"
+      ]
+    },
+    "author_email": {
+      "type": "string"
+    },
+    "parent_id": {
+      "type": "string",
+      "description": "Set on a comment: the note it replies to"
     }
   },
   "required": [
