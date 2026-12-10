@@ -12,7 +12,19 @@ async function act(page, title, fields = {}, { confirm = false, submit, timeout 
   if (confirm) await box.locator("input[type=checkbox]").last().check();
   const sub = submit ? box.getByRole("button", { name: submit, exact: true }) : box.locator("button[type=submit]"); await sub.click();
   await box.waitFor({ state: "detached", timeout }).catch(() => {});
-  const still = await box.isVisible().catch(() => false);
+  let still = await box.isVisible().catch(() => false);
+  // Base44's platform limit (entity_list: 210 per minute per caller) can refuse a save during the
+  // suite's rapid clicking. The form says how long to wait and offers Try again: do that once, as a
+  // person would, and log it so the report shows every occurrence.
+  const limited = still ? (await box.innerText().catch(() => "")).match(/Rate limit exceeded[^]*?Retry after (\d+)s/) : null;
+  if (limited) {
+    console.log(`NOTE rate-limited by Base44 on "${title}"; waiting ${limited[1]}s and trying again`);
+    fs.appendFileSync(path.join(OUT, "rate-limits.log"), `${new Date().toISOString()} ${title} ${limited[1]}s\n`);
+    await page.waitForTimeout((Number(limited[1]) + 2) * 1000);
+    const again = box.getByRole("button", { name: /Try again/i }); await ((await again.count()) ? again.first() : sub).click();
+    await box.waitFor({ state: "detached", timeout }).catch(() => {});
+    still = await box.isVisible().catch(() => false);
+  }
   // The error message sits at the end of the form, so keep the end of its text.
   return { ok: !still, error: still ? (await box.innerText().catch(() => "")).replace(/\s+/g, " ").slice(-280) : "" };
 }
