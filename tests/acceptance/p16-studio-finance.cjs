@@ -22,7 +22,7 @@ const { chromium, devices } = require("playwright"); const L = require("./lib.cj
   L.check(P, "No server errors", log.fails.length === 0 && log.errors.length === 0, JSON.stringify(log));
   const m = await L.signIn(b, "admin", { ...devices["iPhone 13"] }); const A = L.codes().a;
   await L.go(m.page, origin, `/studio/projects/${A}?tab=payments`); await L.until(m.page, /Balance/);
-  L.check(P, "Phone: project Payments tab shows balance and ledger", /Ledger/.test(await L.text(m.page)));
+  { const pay = await L.text(m.page); L.check(P, "Phone: project Payments tab shows balance and ledger", /Balance due/i.test(pay) && /Ledger \(\d+\)/i.test(pay), (pay.match(/Balance due[^]{0,20}/i) || [""])[0]); }
   await m.page.screenshot({ path: L.shot("p16-phone-payments.png"), fullPage: true });
   await b.close();
 })().catch((e) => { console.error("ERROR", String(e.message).split("\n")[0]); process.exit(1); });
