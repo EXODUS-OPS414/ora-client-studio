@@ -103,3 +103,34 @@ approving artwork or receiving an order. Known items:
    recovery point.
 4. As before: no card payments in the app (studio records Square payments), no size breakdown at
    intake, no separate sample workflow.
+
+## Production release record (December 10, 2026)
+
+**Published.** Authorized by the owner. `claude/ops-corrective` was merged into `main` as **3556ee5**
+(content identical to the tested release candidate), synced into Base44 main and published at
+18:56 UTC: Base44 checkpoint `6b1af5a90aab4f424eba50d4`, live on oracollectivestudios.com.
+
+**Stable baseline:** `main` at 3556ee5 = checkpoint `6b1af5a90aab4f424eba50d4`. Every later change goes on its
+own branch, is tested on a Base44 branch preview with Test Data, and reaches `main` only by an
+approved merge. The tag `release-2026-12-10` could not be created from the release session (tag
+pushes are blocked there); to add it: GitHub → Releases → Draft a new release → tag
+`release-2026-12-10`, target commit 3556ee5.
+
+**Live verification (after publish):**
+
+| Check | Result |
+|---|---|
+| Domain | `oracollectivestudios.com` 200; `www` and `http` 301 to it |
+| Desktop, iPhone 13, Pixel 7 | Home renders with the same design and imagery; no page errors, no server errors |
+| Signed-out portal | `/projects` goes to sign-in with the return path |
+| Administrator (desktop and phone) | Command Centre opens (New inquiries 4); ORA-2026-0002 and 0004 open at Inquiry received; read-only, no errors |
+| Release code live | Profitability on a project with no costs reads *Incomplete* |
+| Customer intake (phone, signed out) | Inquiry from the controlled test address created **ORA-2026-0005**; confirmation and studio alert both sent and received in the info@ inbox |
+| Email DNS | Still not added (the four records above); emails send from `no-reply@base44-apps.com` until then |
+
+**Housekeeping for the studio:** ORA-2026-0005 is the launch smoke test ("ORA launch check", notes say
+it is a test). Archive it with ORA-2026-0001 and 0003 when convenient. The real inquiries are
+ORA-2026-0002 (Darrell A Smith) and ORA-2026-0004 (billy, phone only).
+
+**Rollback, if ever needed:** on GitHub, revert merge 3556ee5 on `main` (keep `base44/entities`),
+sync Base44 main and publish. Don't restore a Base44 checkpoint.
