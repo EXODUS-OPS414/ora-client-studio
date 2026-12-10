@@ -6,7 +6,7 @@ Nothing has been merged or published. The design, imagery, branding and customer
 
 ## Decision
 
-**GO, pending two actions from you:**
+**GO.** The full regression passed 190 / 190 in one uninterrupted run. Pending two actions from you:
 
 1. Add the four email DNS records in Squarespace (table below). This is not a launch blocker; see the DNS section.
 2. Your authorization to merge `claude/ops-corrective` into `main` and publish.
@@ -17,7 +17,7 @@ Nothing has been merged or published. The design, imagery, branding and customer
 |---|---|
 | Profitability | Fixed (a188141). With no recorded costs, profit and margin read **Incomplete**, not 100%. Finance totals skip projects without costs. |
 | Unit tests, lint, build | 112 / 112, lint clean, build OK (on 98f284e) |
-| Full regression (190 checks, 17 phases, desktop and phone, admin and two customers) | Three uninterrupted runs on the final RC: **188, 186 and 160 of 164** (the third stopped at p13 when this session's container restarted). **Every check passed in at least one run**, and every failure was checked against the server: the action had saved correctly each time (see below). A fourth run is in progress. |
+| Full regression (190 checks, 17 phases, desktop and phone, admin and two customers) | **190 / 190 in one uninterrupted run** on the final RC (10:41–11:26 UTC, Base44 branch at 98f284e, Test Data), no rate-limit retries. Earlier runs the same day: 188, 186 and 160 of 164 (stopped by a container restart); every failure there was checked against the server and the action had saved correctly (see below). |
 | Customer access | Portal only for the confirmed owner; other clients get 404; signed-out deep links go to sign-in and return to the project, tab and anchor (p14, scenario 11) |
 | File security | Clients see only their own files and client-safe fields; internal notes, costs and margin never reach the client view (p4, p14) |
 | Payment safeguards | Deposit gate before production, balance gate before release, a quote below the 35% target needs a reason, ledger with references (p3, p9, p16) |
