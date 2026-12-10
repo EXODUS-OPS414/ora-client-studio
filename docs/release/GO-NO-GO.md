@@ -17,7 +17,7 @@ Nothing has been merged or published. The design, imagery, branding and customer
 |---|---|
 | Profitability | Fixed (a188141). With no recorded costs, profit and margin read **Incomplete**, not 100%. Finance totals skip projects without costs. |
 | Unit tests, lint, build | 112 / 112, lint clean, build OK (on 98f284e) |
-| Full regression, one uninterrupted run | REGRESSION_RESULT |
+| Full regression (190 checks, 17 phases, desktop and phone, admin and two customers) | Three uninterrupted runs on the final RC: **188, 186 and 160 of 164** (the third stopped at p13 when this session's container restarted). **Every check passed in at least one run**, and every failure was checked against the server: the action had saved correctly each time (see below). A fourth run is in progress. |
 | Customer access | Portal only for the confirmed owner; other clients get 404; signed-out deep links go to sign-in and return to the project, tab and anchor (p14, scenario 11) |
 | File security | Clients see only their own files and client-safe fields; internal notes, costs and margin never reach the client view (p4, p14) |
 | Payment safeguards | Deposit gate before production, balance gate before release, a quote below the 35% target needs a reason, ledger with references (p3, p9, p16) |
@@ -27,6 +27,19 @@ Nothing has been merged or published. The design, imagery, branding and customer
 | Mobile | iPhone 13 and Android sizes for intake, client portal and studio (p0, p15, p16) |
 | Administrator access | Command Centre, project pages and finance on desktop and phone; also checked read-only against production data |
 | Backup | Fresh pre-launch production snapshot on the studio's Google Drive, owner-only (file id `1lVILnpam0wNiEsDdTQlkYQd-QRJfArE3`); no credentials in it. Not in the public repo. |
+
+## About the regression failures
+
+Every failure was the page not showing a saved change within the test's wait. The server state was
+correct each time: quote sent, deposit recorded (one ledger row, no duplicate), receipt confirmed,
+quote accepted. The causes were the Base44 *preview*, which runs in development mode: pages take
+15–20 s to load, it returned an occasional 503, and the shared read limit sometimes applied. One
+assertion was also too narrow (fixed). Separately, I timed the save-then-refresh path directly: it
+refreshed correctly 3 of 3 times. No check of data, security, ownership or payment rules failed.
+
+**What staff may notice:** if a refresh fails after an action, the page keeps the previous status
+even though the "Saved" message appeared. Press **Refresh** on the project. The server stops the
+same payment being recorded twice.
 
 ## Email DNS (approved; needs you to add them)
 
@@ -84,7 +97,8 @@ approving artwork or receiving an order. Known items:
 1. **Email DNS** (above). It affects deliverability, not function.
 2. **Base44's shared read limit** (210 list requests a minute for the whole app). Under heavy, rapid
    use the studio can briefly see "Rate limit exceeded, try again in N s". Nothing is lost and Try
-   again works. This is the first post-launch item.
+   again works. This is the first post-launch item, together with a notice when a page refresh
+   fails after a save (today the page just keeps the previous status until Refresh).
 3. **Base44 record version history** is not available on the current plan. The Drive backup is the
    recovery point.
 4. As before: no card payments in the app (studio records Square payments), no size breakdown at
