@@ -6,7 +6,7 @@ const { chromium, devices } = require("playwright"); const L = require("./lib.cj
   const cb = await L.signIn(b, "b", { ...devices["iPhone 13"] }); const origin = cb.origin; const log = L.watch(cb.page);
   await L.go(cb.page, origin, `/projects/${A}`); await cb.page.waitForTimeout(4000);
   const t = await L.text(cb.page, "body");
-  L.check(P, "Client B opening client A's project sees not found, nothing of A's", /not found|can't find|no project/i.test(t) && !/ORA QA Org A/.test(t), t.slice(0, 160));
+  L.check(P, "Client B opening client A's project sees not found, nothing of A's", /not found|can't find|cannot find|no project/i.test(t) && !/ORA QA Org A/.test(t), t.slice(0, 160));
   await L.go(cb.page, origin, "/studio"); await cb.page.waitForTimeout(4000);
   const s = await L.text(cb.page, "body");
   L.check(P, "Client B cannot open the Command Centre", !/What needs attention today/.test(s), s.slice(0, 120));
