@@ -21,6 +21,12 @@ BASE44_BRANCH_ID=<branch id of the imported claude/ops-corrective branch> tests/
 Without `BASE44_BRANCH_ID` the helpers use the frozen `claude/ops-foundation` branch (76fec5c),
 whose screens differ from the corrective release.
 
+Running again: leave at least 10 minutes between runs, or the intake returns the previous run's
+projects as duplicates (p0 fails if it does). The submission limits also apply on Test Data: 5
+inquiries per visitor address in 15 minutes and 6 per email in 24 hours, and each run sends 2. A
+single phase can be re-run on its own (`node p11-resend.cjs`) once p0 has written `.out/codes.json`;
+p11 needs `python3 make-failed-delivery.py` first.
+
 Results are written to `tests/acceptance/.out/results.json` and screenshots to
 `tests/acceptance/.out/`. That folder is not committed.
 
