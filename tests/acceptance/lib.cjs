@@ -13,7 +13,8 @@ async function act(page, title, fields = {}, { confirm = false, submit, timeout 
   const sub = submit ? box.getByRole("button", { name: submit, exact: true }) : box.locator("button[type=submit]"); await sub.click();
   await box.waitFor({ state: "detached", timeout }).catch(() => {});
   const still = await box.isVisible().catch(() => false);
-  return { ok: !still, error: still ? await box.innerText().catch(() => "") : "" };
+  // The error message sits at the end of the form, so keep the end of its text.
+  return { ok: !still, error: still ? (await box.innerText().catch(() => "")).replace(/\s+/g, " ").slice(-280) : "" };
 }
 async function toast(page, re, timeout = 20000) { try { await page.getByText(re).first().waitFor({ timeout }); return true; } catch { return false; } }
 const codes = () => JSON.parse(fs.readFileSync(path.join(OUT, "codes.json"), "utf8"));
