@@ -33,4 +33,24 @@ const codes = () => JSON.parse(fs.readFileSync(path.join(OUT, "codes.json"), "ut
 const FIX = path.join(__dirname, "..", "live", "fixtures") + path.sep;
 const shot = (name) => path.join(OUT, name);
 module.exports = { signIn, go, hydrated, EMAIL, OUT, FIX, shot, check, watch, text, act, toast, codes };
-module.exports.until = async (page, re, ms = 30000, sel = "main") => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (re.test(await text(page, sel))) return Date.now() - t0; await page.waitForTimeout(250); } return -1; };
+// Wait for text to appear. If the page shows Base44's rate-limit message instead (the platform's
+// shared read limit), wait as told and press Try again, as a person would, and log it. On a timeout,
+// print what the page showed so a failure can be diagnosed.
+module.exports.until = async (page, re, ms = 30000, sel = "main") => {
+  const t0 = Date.now(); let deadline = t0 + ms; let retries = 0;
+  while (Date.now() < deadline) {
+    if (re.test(await text(page, sel))) return Date.now() - t0;
+    const limited = retries < 2 ? (await text(page, "body")).match(/Rate limit exceeded[^]*?Retry after (\d+)s/) : null;
+    if (limited) {
+      retries += 1; const wait = (Number(limited[1]) + 2) * 1000;
+      console.log(`NOTE rate-limited by Base44 while waiting for ${re}; waiting ${limited[1]}s and pressing Try again`);
+      fs.appendFileSync(path.join(OUT, "rate-limits.log"), `${new Date().toISOString()} wait ${re} ${limited[1]}s\n`);
+      await page.waitForTimeout(wait); deadline += wait;
+      const again = page.getByRole("button", { name: /Try again/i }); if (await again.count()) await again.first().click().catch(() => {}); else await page.reload({ waitUntil: "load" }).catch(() => {});
+      continue;
+    }
+    await page.waitForTimeout(250);
+  }
+  console.log(`DIAG waited ${ms}ms for ${re}; page showed: ${(await text(page, "body")).slice(0, 400)}`);
+  return -1;
+};
