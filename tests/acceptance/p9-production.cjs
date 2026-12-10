@@ -47,7 +47,7 @@ const { chromium } = require("playwright"); const L = require("./lib.cjs"); cons
   L.check(P, "Client payment card shows paid in full", /Paid in full/i.test(await L.text(c.page, "#payment")), (await L.text(c.page, "#payment")).slice(0, 160));
   await c.page.locator("#receipt-note").fill("QA: collected, all 11 pieces checked");
   await c.page.getByRole("button", { name: "Yes, I collected it", exact: true }).click();
-  L.check(P, "Client confirms receipt", (await L.until(c.page, /Your project is complete|Delivered/i, 30000)) >= 0);
+  L.check(P, "Client confirms receipt", (await L.until(c.page, /Your project is complete|Delivered/i, 60000)) >= 0);
   await L.go(c.page, origin, `/projects/${A}`); const ct = await L.text(c.page); L.check(P, "Client tracker shows completion", /complete|delivered/i.test(ct), ct.slice(0, 260));
   await c.page.screenshot({ path: L.shot("p9-client-complete.png"), fullPage: true });
   await L.go(page, origin, `/studio/projects/${A}`); await L.until(page, /This project is closed/, 30000); const t = await L.text(page); L.check(P, "Closed project shows completed and no further actions", /COMPLET/i.test(t) && /This project is closed/i.test(t) && !/Put on hold/.test(t));

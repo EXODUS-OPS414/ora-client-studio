@@ -21,7 +21,9 @@ const { chromium, devices } = require("playwright"); const L = require("./lib.cj
   const anon = await b.newContext({ viewport: { width: 1280, height: 860 } }); const ap = await anon.newPage();
   const pv = JSON.parse(require("fs").readFileSync(require("path").join(L.OUT, "links.json"), "utf8"));
   const token = new URL(pv.links[Object.keys(pv.links)[0]]).searchParams.get("_preview_token");
-  await ap.goto(`${origin}/projects/${A}?tab=overview&_preview_token=${token}&base44_data_env=dev#payment`, { waitUntil: "load", timeout: 120000 }); await ap.waitForTimeout(6000);
+  await ap.goto(`${origin}/projects/${A}?tab=overview&_preview_token=${token}&base44_data_env=dev#payment`, { waitUntil: "load", timeout: 120000 });
+  // The dev-mode preview takes 10–15 s to hydrate before the app redirects: wait for the sign-in page, not a fixed time.
+  await ap.waitForURL(/login/, { timeout: 60000 }).catch(() => {});
   // The preview gate nests the return address inside its own sign-in URL, encoded twice: decode fully.
   let loginUrl = ap.url(); for (let i = 0; i < 3; i++) loginUrl = decodeURIComponent(loginUrl);
   L.check(P, "Signed-out deep link goes to sign-in carrying the project, tab and #payment", /login/.test(loginUrl) && new RegExp(`/projects/${A}\\?tab=overview[^]*#payment`).test(loginUrl), loginUrl.replace(/^.*return(?:_url|To)=/, "…").slice(0, 200));
