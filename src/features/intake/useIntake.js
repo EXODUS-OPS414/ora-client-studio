@@ -5,9 +5,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { submitLandingIntake } from "@/lib/intake-fns";
-import { MAX_FILES, checkUploadCandidate, parseContact, validateChapter } from "./schema";
+import { MAX_FILES, checkUploadCandidate, parseContact, parseQuantity, validateChapter } from "./schema";
 
-const DRAFT_KEY = "ora-landing-intake-v1";
+// v2: exact quantities, who it's for, decoration and delivery. A v1 draft keeps the answers
+// that still mean the same thing (type, stage, involvement, notes, files, name, contact); its
+// garment and quantity-range choices no longer exist, so those are asked again.
+const DRAFT_KEY = "ora-landing-intake-v2";
+const V1_DRAFT_KEY = "ora-landing-intake-v1";
+const V1_CARRIED = ["project_type", "development_stage", "involvement", "details", "files", "name", "contact", "idempotency_key", "started_at"];
 export const CHAPTER_COUNT = 3;
 
 const newKey = () =>
@@ -17,10 +22,16 @@ const newKey = () =>
 
 const blankDraft = () => ({
   project_type: "",
+  order_type: "",
+  organization_name: "",
   garments: [],
-  quantity: "",
+  quantity_exact: "",
+  quantity_undecided: false,
   development_stage: "",
+  decoration_methods: [],
   involvement: "",
+  fulfilment_method: "",
+  requested_date: "",
   details: "",
   files: [],
   name: "",
@@ -49,7 +60,10 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   // Restore a draft after hydration (browser storage is never read during render).
   useEffect(() => {
     try {
-      const stored = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null");
+      let stored = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null");
+      const v1 = JSON.parse(window.localStorage.getItem(V1_DRAFT_KEY) || "null");
+      if (!stored && v1) stored = Object.fromEntries(V1_CARRIED.filter((key) => key in v1).map((key) => [key, v1[key]]));
+      if (v1) window.localStorage.removeItem(V1_DRAFT_KEY);
       if (stored?.idempotency_key && stored.started_at) {
         setDraft({ ...blankDraft(), ...stored });
         setRestored(true);
@@ -88,6 +102,20 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
         else if (!has) garments = garments.filter((g) => g !== "Not sure yet");
         setErrors((e) => ({ ...e, garments: undefined }));
         return { ...prev, started_at: prev.started_at || Date.now(), garments };
+      }),
+    [],
+  );
+
+  // Multi-select where "Not sure yet" (undecided) excludes the specific choices, and vice versa.
+  const toggleDecoration = useCallback(
+    (method) =>
+      setDraft((prev) => {
+        const has = prev.decoration_methods.includes(method);
+        let list = has ? prev.decoration_methods.filter((m) => m !== method) : [...prev.decoration_methods, method];
+        if (!has && method === "undecided") list = ["undecided"];
+        else if (!has) list = list.filter((m) => m !== "undecided");
+        setErrors((e) => ({ ...e, decoration_methods: undefined }));
+        return { ...prev, started_at: prev.started_at || Date.now(), decoration_methods: list };
       }),
     [],
   );
@@ -185,8 +213,14 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
         data: {
           idempotency_key: draft.idempotency_key,
           project_type: draft.project_type,
+          order_type: draft.order_type,
+          organization_name: draft.order_type === "organization" ? draft.organization_name.trim() : "",
           garments: draft.garments,
-          quantity: draft.quantity,
+          quantity_exact: draft.quantity_undecided ? null : parseQuantity(draft.quantity_exact),
+          quantity_undecided: !!draft.quantity_undecided,
+          decoration_methods: draft.decoration_methods,
+          fulfilment_method: draft.fulfilment_method,
+          requested_date: draft.requested_date,
           development_stage: draft.development_stage,
           involvement: draft.involvement,
           details: draft.details.trim(),
@@ -234,6 +268,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     contact: parseContact(draft.contact),
     update,
     toggleGarment,
+    toggleDecoration,
     next,
     back,
     jump,

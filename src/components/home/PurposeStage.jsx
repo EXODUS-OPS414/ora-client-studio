@@ -73,7 +73,7 @@ export function PurposeStage() {
       </fieldset>
 
       <Link
-        to="/begin"
+        to="/" hash="begin"
         search={{ purpose: purpose || undefined, involvement: involvement || undefined }}
         className="mt-8 inline-flex min-h-[52px] items-center gap-12 bg-foreground px-5 text-[10px] uppercase tracking-[0.2em] text-primary-foreground transition-opacity hover:opacity-90"
       >

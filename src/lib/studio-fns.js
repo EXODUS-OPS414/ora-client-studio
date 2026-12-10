@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
+import { ensureAssignment } from "@/lib/workflow.server";
 import { PRODUCTION_STAGES, stageTotals } from "@/lib/productionStages";
 
 const STAGE_VALUES = PRODUCTION_STAGES.map((stage) => stage.value);
@@ -272,17 +273,7 @@ export const assignProductionMember = createServerFn({ method: "POST" })
     const project = await sr.entities.Project.get(data.project_id);
     const email = lower(data.email);
 
-    const existing = await sr.entities.ProjectAssignment.filter({ project_id: project.id, email });
-    if (existing.items?.length) return { assignment: existing.items[0] };
-
-    const assignment = await sr.entities.ProjectAssignment.create({
-      project_id: project.id,
-      project_code: project.project_code,
-      email,
-      name: data.name || "",
-      assigned_by: context.user.email || "",
-    });
-    return { assignment };
+    return ensureAssignment(sr, project, { email, name: data.name || "", by: context.user.email || "" });
   });
 
 export const unassignProductionMember = createServerFn({ method: "POST" })
@@ -320,7 +311,13 @@ export const reviewProjectFile = createServerFn({ method: "POST" })
 
 async function boardNotes(sr, { sharedOnly }) {
   const page = await sr.entities.StudioBoardNote.list({ sort: "-created_date", limit: 60 });
-  const notes = (page.items ?? []).filter((note) => (sharedOnly ? note.shared === true : true));
+  // The shared board is seen by every signed-in client, so it carries only general studio notes
+  // marked shared: nothing tied to a project, nothing internal, no project codes.
+  const notes = (page.items ?? []).filter((note) =>
+    sharedOnly
+      ? note.shared === true && !!note.shared_confirmed_at && !note.project_id && !note.project_code && note.visibility !== "internal" && !note.parent_id
+      : true,
+  );
   return Promise.all(
     notes.map(async (note) => {
       let imageUrl = "";
@@ -337,8 +334,10 @@ async function boardNotes(sr, { sharedOnly }) {
         kind: note.kind,
         title: note.title,
         body: note.body || "",
-        project_code: note.project_code || "",
+        project_code: sharedOnly ? "" : note.project_code || "",
         shared: note.shared === true,
+        // Shared under the old default (before confirmation existed): hidden from clients until re-shared.
+        needs_share_confirmation: note.shared === true && !note.shared_confirmed_at,
         author_name: note.author_name || "",
         created_date: note.created_date,
         imageUrl,
@@ -371,20 +370,26 @@ export const addBoardNote = createServerFn({ method: "POST" })
       title: z.string().min(2).max(120),
       body: optionalText(2000),
       image_uri: optionalText(500),
-      project_code: optionalText(40),
       shared: z.boolean().optional(),
+      // Required to share: the screen echoes who will see it.
+      confirm_audience: z.literal("all_clients").optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     if (!isAdmin(context.user)) deny("Studio access required");
+    if (data.shared === true && data.confirm_audience !== "all_clients") {
+      return { ok: false, code: "confirm_recipient", message: "Confirm that every signed-in client will see this note." };
+    }
     const sr = context.getBase44().asServiceRole;
     const note = await sr.entities.StudioBoardNote.create({
       kind: data.kind,
       title: data.title,
       body: data.body || "",
       image_uri: data.image_uri || "",
-      project_code: data.project_code || "",
-      shared: data.shared !== false,
+      project_code: "", // project notes belong on the project's own board
+      shared: data.shared === true,
+      shared_confirmed_at: data.shared === true ? new Date().toISOString() : "",
+      shared_confirmed_by: data.shared === true ? context.user.email || "" : "",
       author_name: context.user.full_name || context.user.email || "Studio",
     });
     return { note: { id: note.id } };
@@ -399,13 +404,21 @@ export const updateBoardNote = createServerFn({ method: "POST" })
       title: optionalText(120),
       body: optionalText(2000),
       kind: z.enum(["concept", "sketch", "mockup", "note", "idea"]).optional(),
+      confirm_audience: z.literal("all_clients").optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     if (!isAdmin(context.user)) deny("Studio access required");
+    if (data.shared === true && data.confirm_audience !== "all_clients") {
+      return { ok: false, code: "confirm_recipient", message: "Confirm that every signed-in client will see this note." };
+    }
     const sr = context.getBase44().asServiceRole;
     const patch = {};
-    if (data.shared !== undefined) patch.shared = data.shared;
+    if (data.shared !== undefined) {
+      patch.shared = data.shared;
+      patch.shared_confirmed_at = data.shared ? new Date().toISOString() : "";
+      patch.shared_confirmed_by = data.shared ? context.user.email || "" : "";
+    }
     if (data.title) patch.title = data.title;
     if (data.body !== undefined) patch.body = data.body;
     if (data.kind) patch.kind = data.kind;

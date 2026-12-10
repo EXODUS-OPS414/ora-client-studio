@@ -1,0 +1,93 @@
+{
+  "name": "NotificationDelivery",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "description": "Notification type, e.g. quote_sent"
+    },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "recipient": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "sent",
+        "failed",
+        "held",
+        "skipped"
+      ],
+      "default": "pending"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "last_attempt_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Exact email content, so a retry resends the same message"
+    },
+    "command_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "recipient",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

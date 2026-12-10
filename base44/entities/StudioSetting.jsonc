@@ -48,6 +48,18 @@
       "type": "string",
       "default": "Do not be afraid. I bring you good news that will cause great joy for all the people.",
       "description": "Scripture text, without quotation marks (the page adds them)"
+    },
+    "default_deposit_percent": {
+      "type": "number",
+      "description": "Standard deposit (percent of the approved total)"
+    },
+    "target_gross_margin": {
+      "type": "number",
+      "description": "Target gross margin percent (internal reference)"
+    },
+    "net_terms_enabled": {
+      "type": "boolean",
+      "description": "Net-15 / Net-30 may be granted by explicit admin approval"
     }
   },
   "required": [],

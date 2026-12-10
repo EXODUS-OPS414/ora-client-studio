@@ -6,6 +6,7 @@ import { Chip, ErrorText, OptionTile, Question, TextArea, TextField } from "@/co
 // Every field's DOM id is `q-<field>` so the container can move focus to the first problem.
 
 export function ChapterVision({ draft, errors, options, onChange, onToggleGarment }) {
+  const typedQuantity = String(draft.quantity_exact ?? "");
   return (
     <div className="space-y-12">
       <Question id="q-project_type" number="01" legend="What are we creating?" error={errors.project_type}>
@@ -24,9 +25,37 @@ export function ChapterVision({ draft, errors, options, onChange, onToggleGarmen
         </div>
       </Question>
 
+      <Question id="q-order_type" number="02" legend="Who is it for?" error={errors.order_type}>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {options.orderTypes.map((type) => (
+            <OptionTile
+              key={type.value}
+              name="order_type"
+              value={type.value}
+              label={type.label}
+              note={type.note}
+              checked={draft.order_type === type.value}
+              onChange={() => onChange({ order_type: type.value })}
+            />
+          ))}
+        </div>
+        {draft.order_type === "organization" ? (
+          <TextField
+            id="q-organization_name"
+            className="mt-5 max-w-[460px]"
+            label="Organization or business name"
+            placeholder="e.g. Lakeside Hockey Association"
+            autoComplete="organization"
+            value={draft.organization_name}
+            error={errors.organization_name}
+            onChange={(event) => onChange({ organization_name: event.target.value })}
+          />
+        ) : null}
+      </Question>
+
       <Question
         id="q-garments"
-        number="02"
+        number="03"
         legend="Which garments?"
         hint="Select all that apply."
         error={errors.garments}
@@ -46,30 +75,46 @@ export function ChapterVision({ draft, errors, options, onChange, onToggleGarmen
         </div>
       </Question>
 
-      <Question
-        id="q-quantity"
-        number="03"
-        legend="Approximately how many?"
-        hint={options.quantityNote}
-        error={errors.quantity}
-      >
-        <div className="flex flex-wrap gap-2">
-          {options.quantities.map((quantity) => (
+      <Question id="q-quantity" number="04" legend="How many pieces?" hint={options.quantityNote} error={errors.quantity}>
+        <div className="flex flex-wrap items-center gap-2">
+          {options.quantityPresets.map((n) => (
             <Chip
-              key={quantity}
+              key={n}
               type="radio"
-              name="quantity"
-              value={quantity}
-              checked={draft.quantity === quantity}
-              onChange={() => onChange({ quantity })}
+              name="quantity_preset"
+              value={String(n)}
+              checked={!draft.quantity_undecided && typedQuantity === String(n)}
+              onChange={() => onChange({ quantity_exact: String(n), quantity_undecided: false, quantity: undefined })}
             >
-              {quantity}
+              {n}
             </Chip>
           ))}
+          <Chip
+            type="radio"
+            name="quantity_preset"
+            value="undecided"
+            checked={!!draft.quantity_undecided}
+            onChange={() => onChange({ quantity_undecided: true, quantity_exact: "", quantity: undefined })}
+          >
+            Not sure yet
+          </Chip>
         </div>
+        <TextField
+          id="q-quantity_exact"
+          className="mt-4 max-w-[220px]"
+          label="Or type the exact number"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete="off"
+          placeholder="e.g. 11"
+          value={draft.quantity_undecided ? "" : typedQuantity}
+          onChange={(event) =>
+            onChange({ quantity_exact: event.target.value.replace(/[^\d,]/g, "").slice(0, 7), quantity_undecided: false, quantity: undefined })
+          }
+        />
       </Question>
 
-      <Question id="q-development_stage" number="04" legend="Where is it today?" error={errors.development_stage}>
+      <Question id="q-development_stage" number="05" legend="Where is it today?" error={errors.development_stage}>
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {options.stages.map((stage) => (
             <OptionTile
@@ -189,12 +234,43 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
   );
 }
 
-export function ChapterPreferences({ draft, errors, options, uploads, onChange, onAddFiles, onRemoveFile }) {
+export function ChapterPreferences({
+  draft,
+  errors,
+  options,
+  uploads,
+  onChange,
+  onToggleDecoration,
+  onAddFiles,
+  onRemoveFile,
+}) {
   return (
     <div className="space-y-12">
       <Question
+        id="q-decoration_methods"
+        number="06"
+        legend="How should it be decorated?"
+        hint="Select all that apply."
+        error={errors.decoration_methods}
+      >
+        <div className="flex flex-wrap gap-2">
+          {options.decorations.map((method) => (
+            <Chip
+              key={method.value}
+              name="decoration_methods"
+              value={method.value}
+              checked={draft.decoration_methods.includes(method.value)}
+              onChange={() => onToggleDecoration(method.value)}
+            >
+              {method.label}
+            </Chip>
+          ))}
+        </div>
+      </Question>
+
+      <Question
         id="q-involvement"
-        number="05"
+        number="07"
         legend="How involved would you like ORA to be?"
         error={errors.involvement}
       >
@@ -211,6 +287,40 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
             />
           ))}
         </div>
+      </Question>
+
+      <Question
+        id="q-fulfilment_method"
+        number="08"
+        legend="How should it reach you?"
+        error={errors.fulfilment_method}
+      >
+        <div className="flex flex-wrap gap-2">
+          {options.fulfilment.map((option) => (
+            <Chip
+              key={option.value}
+              type="radio"
+              name="fulfilment_method"
+              value={option.value}
+              checked={draft.fulfilment_method === option.value}
+              onChange={() => onChange({ fulfilment_method: option.value })}
+            >
+              {option.label}
+            </Chip>
+          ))}
+        </div>
+        <TextField
+          id="q-requested_date"
+          className="mt-5 max-w-[260px]"
+          type="date"
+          label="Date you need it by (optional)"
+          hint="We confirm dates with you before production."
+          min={options.today}
+          style={{ colorScheme: "dark" }}
+          value={draft.requested_date}
+          error={errors.requested_date}
+          onChange={(event) => onChange({ requested_date: event.target.value })}
+        />
       </Question>
 
       <UploadDrop

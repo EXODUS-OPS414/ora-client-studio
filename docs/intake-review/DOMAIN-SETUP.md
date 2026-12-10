@@ -1,6 +1,6 @@
 # Connecting oracollectivestudios.com to ORA Client Studio
 
-Prepared 2026-12-09 for approval. **Nothing here has been changed yet.**
+Prepared 2026-12-09 for approval. **Nothing here has been changed yet.** The site was published on 2026-12-09 (DEPLOYMENT-PLAN.md §17), so §4 step 1 is done. DNS was rechecked after publishing and still matches §1 exactly. The DNS cutover waits for your approval.
 
 Sources:
 - the domain's public DNS, read through dns.google;
@@ -112,3 +112,68 @@ The custom domain serves whatever is **published**. No Base44 page redirects are
 Email links already accept `oracollectivestudios.com`. When a request arrives on that host, links use it.
 
 The fallback for an untrusted host is still `https://uppish-ora-studio-flow.base44.app`. Once the domain is verified, it should become `https://oracollectivestudios.com`. That is a one-line change on PR #1, made only after the domain works.
+
+## 7. Cutover results (2026-12-09)
+
+**Before the change:**
+- The published site showed the approved intake (live `2e49e3e`). Read-only production checks passed 8/8.
+- A snapshot of the public DNS was kept for rollback.
+
+**DNS, as changed in Squarespace by the owner:**
+- ALIAS `@` → `base44.onrender.com`; CNAME `www` → `base44.onrender.com`.
+- The Squarespace Defaults were removed: four A records, the HTTPS record, and `www` → `ext-sq`.
+
+Public DNS afterwards:
+- `@` resolves to `216.24.57.16` and `216.24.57.18`. No AAAA, no HTTPS record.
+- MX `1 smtp.google.com`, SPF and `_domainconnect` are unchanged.
+- DKIM is byte-identical to the pre-cutover copy.
+
+**Base44:**
+- Domain added through the API (`6b193ec62dec8564a705fa59`) and linked.
+- Verified on the first status check.
+- Base44's share URL is now `https://oracollectivestudios.com`.
+
+**Checks on the domain:**
+
+| Check | Result |
+| --- | --- |
+| HTTPS | Certificate `CN=oracollectivestudios.com`, issued by Google Trust Services WE1, valid until 2027-03-09. Root answers HTTP/2 200. |
+| Homepage | The approved intake: title "Begin your project — ORA Collective Studios"; the "Begin your project" button is visible in a browser. |
+| www | 301 to `https://oracollectivestudios.com/`, keeping path and query. |
+| Privacy | Anonymous reads of `StudioSetting`, `SubmissionThrottle`, `Project`, `ProjectFile` and `ClientProfile` through the domain return `[]`. The HTML has no private settings or studio address. |
+| Studio alert | One labelled test inquiry was sent through the domain. "New project inquiry" arrived in the info@ inbox (Gmail Updates tab, not spam) at 12:41:34 UTC. |
+| Customer confirmation | "We have your project request" arrived at `info+customer-test@oracollectivestudios.com` (info@ mailbox, Updates tab) at 12:41:35 UTC. |
+| Clean-up | The test inquiry and its rows were deleted. Production equals the pre-release backup again. |
+
+### Open issue: customer replies
+
+- Base44's built-in emails come from `no-reply@base44-apps.com`, and Base44 states they cannot set a separate reply-to.
+- The customer confirmation says "Reply to this message and you reach the studio directly", but a reply would go to the no-reply address.
+- **Fix, needs approval:** §5's optional sending address. Domains → **Sending address** → **Use your domain**, sender `ORA Collective Studios`, address `info`.
+  - It adds the CNAME records Base44 lists. MX and the inbox stay as they are.
+  - About 2 credits per email.
+  - Replies then reach info@.
+
+## 8. Custom sending address (prepared 2026-12-09, awaiting DNS approval)
+
+**Base44 setup:** started through the API.
+- Sender name `ORA Collective Studios`, from address `info@oracollectivestudios.com`.
+- Status: `pending_user_dns_configuration`; email domain id `6b194f967530d832182ab6aa`.
+- Until the records verify, Base44 keeps sending from its default address, so the live site is unaffected.
+
+**Records Base44 issued.** Add them in Squarespace as Custom Records, with Name only (Squarespace adds the domain) and TTL at its default:
+
+| # | Type | Name | Data |
+| --- | --- | --- | --- |
+| 1 | CNAME | `em` | `u120439145.wl146.sendgrid.net` |
+| 2 | CNAME | `s1._domainkey` | `s1.domainkey.u120439145.wl146.sendgrid.net` |
+| 3 | CNAME | `s2._domainkey` | `s2.domainkey.u120439145.wl146.sendgrid.net` |
+| 4 (recommended) | TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r; pct=100` |
+
+**Safety:**
+- `em`, `s1._domainkey`, `s2._domainkey` and `_dmarc` do not exist today, so nothing is overwritten.
+- Google Workspace stays as it is: MX, SPF at `@`, and `google._domainkey`. The Base44 records sit beside them, and Base44 needs no SPF or DKIM TXT change.
+- DMARC with `p=none` only reports; it never blocks mail. Workspace DKIM (`d=oracollectivestudios.com`) already aligns.
+
+**Rollback:** delete the added records. Mail falls back to Base44's default address once sending is disabled.
+

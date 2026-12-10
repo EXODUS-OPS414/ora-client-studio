@@ -21,6 +21,7 @@ function fakeBase44({ settings = {}, emailFails = false, existingFiles = [], exi
     ProjectActivity: [],
     StudioTask: [],
     AutomationLog: [],
+    ProjectClaim: [],
     StudioSetting: [{ studio_email: "studio@example.test", response_hours: 24, ...settings }],
   };
   const emails = [];
@@ -77,8 +78,12 @@ const submission = (overrides = {}) =>
   intakeSubmissionSchema.parse({
     idempotency_key: "key-12345678",
     project_type: "uniforms",
-    garments: ["T-shirts", "Hoodies & sweats"],
-    quantity: "50–99",
+    order_type: "organization",
+    organization_name: "Riverside Youth League",
+    garments: ["T-shirts", "Hoodies"],
+    quantity_exact: 60,
+    decoration_methods: ["printing"],
+    fulfilment_method: "shipping",
     development_stage: "Artwork ready",
     involvement: "guided",
     details: "Navy and cream.",
@@ -107,12 +112,51 @@ describe("contact parsing", () => {
 });
 
 describe("chapter validation", () => {
-  const blank = { project_type: "", garments: [], quantity: "", development_stage: "", involvement: "", details: "", name: "", contact: "" };
-  test("chapter I requires all four answers", () => {
-    assert.deepEqual(Object.keys(validateChapter(0, blank)).sort(), ["development_stage", "garments", "project_type", "quantity"]);
+  const blank = {
+    project_type: "",
+    order_type: "",
+    organization_name: "",
+    garments: [],
+    quantity_exact: "",
+    quantity_undecided: false,
+    development_stage: "",
+    decoration_methods: [],
+    involvement: "",
+    fulfilment_method: "",
+    requested_date: "",
+    details: "",
+    name: "",
+    contact: "",
+  };
+  test("chapter I asks what, for whom, which garments, how many and the stage", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, blank)).sort(), [
+      "development_stage",
+      "garments",
+      "order_type",
+      "project_type",
+      "quantity",
+    ]);
   });
-  test("chapter II requires involvement only", () => {
-    assert.deepEqual(Object.keys(validateChapter(1, blank)), ["involvement"]);
+  test("an organization needs its name; an individual does not", () => {
+    const base = { ...blank, project_type: "uniforms", garments: ["Polos"], quantity_exact: "11", development_stage: "Artwork ready" };
+    assert.deepEqual(Object.keys(validateChapter(0, { ...base, order_type: "organization" })), ["organization_name"]);
+    assert.deepEqual(validateChapter(0, { ...base, order_type: "organization", organization_name: "LHA" }), {});
+    assert.deepEqual(validateChapter(0, { ...base, order_type: "individual" }), {});
+  });
+  test("a single piece is a valid order; zero, decimals and words are not; Not sure yet is fine", () => {
+    const base = { ...blank, project_type: "creative_design", order_type: "individual", garments: ["Jackets"], development_stage: "Just an idea" };
+    assert.deepEqual(validateChapter(0, { ...base, quantity_exact: "1" }), {});
+    assert.deepEqual(validateChapter(0, { ...base, quantity_exact: "1,200" }), {});
+    for (const bad of ["0", "2.5", "lots", ""]) assert.ok(validateChapter(0, { ...base, quantity_exact: bad }).quantity, bad);
+    assert.deepEqual(validateChapter(0, { ...base, quantity_undecided: true }), {});
+  });
+  test("chapter II asks decoration, involvement and delivery; the date is optional but must be real and not past", () => {
+    assert.deepEqual(Object.keys(validateChapter(1, blank)).sort(), ["decoration_methods", "fulfilment_method", "involvement"]);
+    const ok = { ...blank, decoration_methods: ["undecided"], involvement: "guided", fulfilment_method: "pickup" };
+    assert.deepEqual(validateChapter(1, ok), {});
+    assert.ok(validateChapter(1, { ...ok, requested_date: "2026-02-30" }).requested_date);
+    assert.ok(validateChapter(1, { ...ok, requested_date: "2020-01-01" }).requested_date);
+    assert.deepEqual(validateChapter(1, { ...ok, requested_date: "2099-06-01" }), {});
   });
   test("chapter III requires a name and an email or phone", () => {
     assert.deepEqual(Object.keys(validateChapter(2, blank)).sort(), ["contact", "name"]);
@@ -139,6 +183,35 @@ describe("submission schema", () => {
   test("accepts a complete submission and drops unknown fields such as budget", () => {
     const parsed = submission({ budget_range: "$10,000+" });
     assert.equal(parsed.budget_range, undefined);
+  });
+  test("exact count or Not sure yet is required; an organization needs a name", () => {
+    assert.equal(submission({ quantity_exact: 1 }).quantity_exact, 1);
+    assert.equal(submission({ quantity_exact: null, quantity_undecided: true }).quantity_undecided, true);
+    assert.throws(() => submission({ quantity_exact: null }));
+    assert.throws(() => submission({ quantity_exact: 0 }));
+    assert.throws(() => submission({ quantity_exact: 2.5 }));
+    assert.throws(() => submission({ organization_name: "" }));
+    assert.equal(submission({ order_type: "individual", organization_name: "" }).order_type, "individual");
+    assert.throws(() => submission({ decoration_methods: [] }));
+    assert.throws(() => submission({ decoration_methods: ["screenprint"] }));
+    assert.throws(() => submission({ fulfilment_method: "drone" }));
+    assert.throws(() => submission({ requested_date: "2026-13-01" }));
+  });
+  test("a page loaded before this update (range quantity, old garment names, no new fields) is still accepted", () => {
+    const legacy = intakeSubmissionSchema.parse({
+      idempotency_key: "key-legacy-0001",
+      project_type: "uniforms",
+      garments: ["Hoodies & sweats", "Headwear"],
+      quantity: "50–99",
+      development_stage: "Artwork ready",
+      involvement: "guided",
+      name: "Jordan Ellis",
+      contact: "jordan@example.com",
+      intake_seconds: 40,
+    });
+    assert.deepEqual(legacy.decoration_methods, ["undecided"]);
+    assert.equal(legacy.fulfilment_method, "undecided");
+    assert.equal(legacy.order_type, undefined);
   });
   test("rejects unknown options, missing garments, bad contact and too many files", () => {
     assert.throws(() => submission({ project_type: "pricing" }));
@@ -172,7 +245,17 @@ describe("processLandingIntake", () => {
     assert.equal(project.budget_range, undefined);
     assert.equal(project.email_status, "sent");
     assert.equal(project.file_count, 1);
+    assert.equal(project.order_type, "organization");
+    assert.equal(project.organization_name, "Riverside Youth League");
+    assert.equal(project.title, "Riverside Youth League — Uniforms & team apparel");
+    assert.equal(project.quantity_exact, 60);
+    assert.equal(project.quantity_range, "60 pieces");
+    assert.deepEqual(project.decoration_methods, ["printing"]);
+    assert.equal(project.fulfilment_method, "shipping");
+    assert.match(project.client_summary, /For — Riverside Youth League/);
+    assert.match(project.client_summary, /Decoration — Printing/);
     assert.equal(db.ProjectLineItem.length, 2);
+    assert.equal(db.ProjectLineItem[0].quantity, "", "several garments: the split is settled at quoting");
     assert.equal(db.ProjectFile[0].file_uri, logoFile.file_uri);
     assert.equal(db.ProjectFile[0].review_status, "pending");
     assert.equal(db.ProjectActivity.length, 1);
@@ -184,6 +267,121 @@ describe("processLandingIntake", () => {
     ]);
     assert.equal(emails[0].variables.studio_url, `https://ora.test/studio/projects/${result.project_code}`);
     assert.equal(db.AutomationLog.filter((l) => l.status === "failed").length, 0);
+  });
+
+  test("a single piece for an individual, picked up, with a requested date", async () => {
+    const { sr, db, emails } = fakeBase44();
+    await processLandingIntake(
+      sr,
+      submission({
+        order_type: "individual",
+        organization_name: "",
+        garments: ["Jackets"],
+        quantity_exact: 1,
+        decoration_methods: ["embroidery"],
+        fulfilment_method: "pickup",
+        requested_date: "2027-03-15",
+      }),
+      { origin: "https://ora.test", fetchImpl: fakeStorage({}) },
+    );
+    const [project] = db.Project;
+    assert.equal(project.title, "Jordan Ellis — Uniforms & team apparel");
+    assert.equal(project.quantity_range, "1 piece");
+    assert.equal(project.quantity_undecided, false);
+    assert.equal(project.target_date, "2027-03-15");
+    assert.equal(project.fulfilment_method, "pickup");
+    assert.equal(db.ProjectLineItem[0].quantity, "1");
+    assert.match(project.client_summary, /Requested by — March 15, 2027 \(not yet confirmed\)/);
+    const alert = emails.find((e) => e.template_name === "StudioInquiryAlert");
+    assert.equal(alert.variables.organization, "Individual client");
+    assert.equal(alert.variables.quantity, "1 piece");
+    assert.match(alert.variables.timeline, /March 15, 2027/);
+    assert.match(emails.find((e) => e.template_name === "InquiryConfirmation").variables.timeline, /confirm the date/);
+  });
+
+  test("the LHA order: 11 embroidered women's quarter-zips for an organization", async () => {
+    const { sr, db, emails } = fakeBase44();
+    await processLandingIntake(
+      sr,
+      submission({
+        order_type: "organization",
+        organization_name: "LHA",
+        garments: ["Quarter-zips"],
+        quantity_exact: 11,
+        decoration_methods: ["embroidery"],
+        details: "Women's fit, left-chest logo.",
+      }),
+      { origin: "https://ora.test", fetchImpl: fakeStorage({}) },
+    );
+    assert.equal(db.Project[0].quantity_range, "11 pieces");
+    assert.deepEqual(db.Project[0].garment_categories, ["Quarter-zips"]);
+    assert.equal(db.ProjectLineItem[0].quantity, "11");
+    assert.equal(emails.find((e) => e.template_name === "StudioInquiryAlert").variables.organization, "LHA");
+  });
+
+  test("Not sure yet on quantity is stored as undecided, never as a number", async () => {
+    const { sr, db } = fakeBase44();
+    await processLandingIntake(sr, submission({ quantity_exact: null, quantity_undecided: true, garments: ["Not sure yet"] }), {
+      fetchImpl: fakeStorage({}),
+    });
+    assert.equal(db.Project[0].quantity_undecided, true);
+    assert.equal(db.Project[0].quantity_exact, undefined);
+    assert.equal(db.Project[0].quantity_range, "Not sure yet");
+  });
+
+  test("a submission from a page loaded before the update keeps its range label", async () => {
+    const { sr, db } = fakeBase44();
+    const legacy = intakeSubmissionSchema.parse({
+      idempotency_key: "key-legacy-0002",
+      project_type: "merchandise",
+      garments: ["Headwear"],
+      quantity: "100–249",
+      development_stage: "Just an idea",
+      involvement: "ora_led",
+      name: "Jordan Ellis",
+      contact: "jordan@example.com",
+      intake_seconds: 40,
+    });
+    await processLandingIntake(sr, legacy, { fetchImpl: fakeStorage({}) });
+    assert.equal(db.Project[0].quantity_range, "100–249");
+    assert.equal(db.Project[0].quantity_undecided, false);
+    assert.equal(db.Project[0].order_type, undefined);
+    assert.equal(db.Project[0].fulfilment_method, "undecided");
+  });
+
+  test("an anonymous lead stays unlinked and its confirmation carries a single-use claim link", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const result = await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}) });
+    assert.equal(db.Project[0].client_link_status, "pending");
+    const url = emails.find((e) => e.template_name === "InquiryConfirmation").variables.portal_url;
+    assert.match(url, new RegExp(`^https://ora\\.test/projects/claim\\?t=[a-f0-9]{64}&next=%2Fprojects%2F${result.project_code}$`));
+    assert.equal(db.ProjectClaim.length, 1);
+    assert.equal(db.ProjectClaim[0].email, "jordan@example.com");
+    assert.equal(url.includes(db.ProjectClaim[0].token_hash), false, "the stored value is a hash, not the token");
+  });
+
+  test("signed in as the same address: linked at once, direct link; a different account: not linked", async () => {
+    let { sr, db, emails } = fakeBase44();
+    await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "Jordan@Example.com" } });
+    assert.equal(db.Project[0].client_link_status, "confirmed");
+    assert.equal(db.Project[0].client_confirmed_via, "signed_in_submission");
+    assert.match(emails.at(-1).variables.portal_url, /^https:\/\/ora\.test\/projects\/ORA-\d{4}-\d{4}$/);
+    ({ sr, db } = fakeBase44());
+    await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "someone-else@example.com" } });
+    assert.equal(db.Project[0].client_link_status, "pending");
+  });
+
+  test("the same request from the same contact within minutes is one project, not two", async () => {
+    const { sr, db, emails } = fakeBase44();
+    const now = Date.parse("2026-12-09T15:00:00Z");
+    const first = await processLandingIntake(sr, submission(), { fetchImpl: fakeStorage({}), now });
+    const second = await processLandingIntake(sr, submission({ idempotency_key: "key-other-999" }), { fetchImpl: fakeStorage({}), now: now + 60_000 });
+    assert.equal(second.duplicate, true);
+    assert.equal(second.project_code, first.project_code);
+    assert.equal(db.Project.length, 1);
+    assert.equal(emails.length, 2, "no second round of emails");
+    const later = await processLandingIntake(sr, submission({ idempotency_key: "key-later-999" }), { fetchImpl: fakeStorage({}), now: now + 11 * 60_000 });
+    assert.equal(later.duplicate, false);
   });
 
   test("past the hourly ceiling the lead is saved and its emails are held, not sent", async () => {
@@ -689,9 +887,11 @@ describe("submission rate limiting (per visitor IP, server side)", async () => {
     const root = new URL("../../", import.meta.url).pathname;
     assert.match(readFileSync(root + "src/lib/intake-fns.js", "utf8"), /guardSubmission\(sr, "landing", \{ contact: data\.contact \}\)/);
     const fns = readFileSync(root + "src/lib/server-fns.js", "utf8");
-    assert.match(fns, /submitInquiry[\s\S]*?guardSubmission\(sr, "inquiry", \{ contact: data\.client_email \}\)[\s\S]*?export const/);
     assert.match(fns, /sendStudioMessage[\s\S]*?guardSubmission\(sr, "message", \{ contact: data\.email \}\)[\s\S]*?StudioMessage\.create/);
-    assert.match(fns, /submitOrder[\s\S]*?guardSubmission\(sr, "order", \{ contact: data\.client_email \|\| data\.client_phone \}\)[\s\S]*?export const/);
+    // The retired intakes (/begin, /order) have no server handlers left to abuse.
+    for (const retired of ["submitInquiry", "submitOrder", "getOrderDefaults", "reorderLastOrder"]) {
+      assert.equal(new RegExp(`export const ${retired}\\b`).test(fns), false, retired);
+    }
   });
 
   test("the guard reads the hash secret from Base44 secrets and reports its outcome without the address", async () => {
@@ -738,4 +938,32 @@ describe("outgoing emails", async () => {
     assert.equal(emailProjectTitle(""), "your project");
     assert.ok(emailProjectTitle("x".repeat(500)).length <= 120);
   });
+});
+
+describe("sign-in return path (email deep links)", async () => {
+  const { sanitizeReturnTo } = await import("../../src/lib/authReturnTo.js");
+  const withWindow = (fn) => {
+    const had = Object.prototype.hasOwnProperty.call(globalThis, "window");
+    const previous = globalThis.window;
+    globalThis.window = { location: { origin: "https://ora.test", search: "" } };
+    try {
+      return fn();
+    } finally {
+      if (had) globalThis.window = previous;
+      else delete globalThis.window;
+    }
+  };
+  test("an email link's tab and card anchor survive sign-in", () =>
+    withWindow(() => {
+      assert.equal(sanitizeReturnTo("https://ora.test/projects/ORA-2026-0007?tab=overview#payment"), "/projects/ORA-2026-0007?tab=overview#payment");
+      assert.equal(sanitizeReturnTo("/studio/projects/ORA-2026-0007?tab=payments&focus=finance"), "/studio/projects/ORA-2026-0007?tab=payments&focus=finance");
+    }));
+  test("anything but a plain element id after # is dropped; other sites and auth pages are refused", () =>
+    withWindow(() => {
+      assert.equal(sanitizeReturnTo("/projects/X#javascript:alert(1)"), "/projects/X");
+      assert.equal(sanitizeReturnTo("/projects/X#a%20b"), "/projects/X");
+      assert.equal(sanitizeReturnTo("https://evil.test/projects/X#payment"), "/");
+      assert.equal(sanitizeReturnTo("/.//evil.test#payment"), "/");
+      assert.equal(sanitizeReturnTo("/reset-password?token=abc#x"), "/");
+    }));
 });

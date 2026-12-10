@@ -1,0 +1,102 @@
+{
+  "name": "RevisionRound",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "number": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "in_progress",
+        "delivered",
+        "accepted",
+        "changes_requested",
+        "cancelled"
+      ],
+      "default": "requested"
+    },
+    "included": {
+      "type": "boolean",
+      "description": "Within the project's revision allowance"
+    },
+    "requested_by_email": {
+      "type": "string"
+    },
+    "requested_by_role": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "request_note": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "delivered_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "delivered_note": {
+      "type": "string"
+    },
+    "file_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approval_id": {
+      "type": "string",
+      "description": "Client acceptance of the delivered round"
+    },
+    "extra_approval_id": {
+      "type": "string",
+      "description": "Client acceptance of an extra round"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    }
+  },
+  "required": [
+    "project_id",
+    "number",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

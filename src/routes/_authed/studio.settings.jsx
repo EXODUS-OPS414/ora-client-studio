@@ -21,6 +21,9 @@ const DEFAULTS = {
   intake_open: true,
   delivery_buffer_days: 14,
   intake_closed_message: "",
+  default_deposit_percent: 50,
+  target_gross_margin: 35,
+  net_terms_enabled: true,
 };
 
 function StudioSettingsPage() {
@@ -56,6 +59,9 @@ function StudioSettingsPage() {
           intake_open: !!form.intake_open,
           delivery_buffer_days: Number(form.delivery_buffer_days) || 0,
           intake_closed_message: form.intake_closed_message || "",
+          default_deposit_percent: Math.min(100, Math.max(0, Number(form.default_deposit_percent) || 0)),
+          target_gross_margin: Math.min(95, Math.max(0, Number(form.target_gross_margin) || 0)),
+          net_terms_enabled: !!form.net_terms_enabled,
         },
       });
       toast.success("Studio settings saved");
@@ -153,6 +159,29 @@ function StudioSettingsPage() {
                 placeholder="We are at capacity for new programs until March. Send a message and we will reply personally."
               />
             </Field>
+
+            <fieldset className="space-y-4 border border-border p-4">
+              <legend className="px-1 text-[12.5px] font-medium">Payment policy</legend>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field id="default_deposit_percent" label="Standard deposit (%)" hint="Asked before production. The balance is due before shipping or pickup.">
+                  <TextInput id="default_deposit_percent" type="number" min="0" max="100" value={form.default_deposit_percent} onChange={set("default_deposit_percent")} />
+                </Field>
+                <Field id="target_gross_margin" label="Target gross margin (%)" hint="Internal. Quotes and projects below it ask for an explanation.">
+                  <TextInput id="target_gross_margin" type="number" min="0" max="95" value={form.target_gross_margin} onChange={set("target_gross_margin")} />
+                </Field>
+              </div>
+              <div className="flex items-start gap-3">
+                <input id="net_terms_enabled" type="checkbox" checked={!!form.net_terms_enabled} onChange={set("net_terms_enabled")} className="mt-0.5 h-4 w-4 accent-foreground" />
+                <div>
+                  <label htmlFor="net_terms_enabled" className="text-[12.5px] font-medium">
+                    Allow Net 15 / Net 30 by approval
+                  </label>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                    Credit terms are never automatic, for schools and organizations included: each one is approved on its quote with a reason. Switch off to refuse them altogether.
+                  </p>
+                </div>
+              </div>
+            </fieldset>
 
             <button
               type="submit"

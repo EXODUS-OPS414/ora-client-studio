@@ -95,12 +95,6 @@ function LandingPage() {
       <LandingFooter
         links={
           <>
-            <Link to="/order" className={footerLink}>
-              Know your sizes? Place a direct order
-            </Link>
-            <Link to="/begin" className={footerLink}>
-              Detailed guided intake
-            </Link>
             <Link to="/projects" className={footerLink}>
               My projects
             </Link>

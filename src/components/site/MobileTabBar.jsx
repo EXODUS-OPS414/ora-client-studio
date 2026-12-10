@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { to: "/", label: "Studio", Icon: House },
-  { to: "/begin", label: "Begin", Icon: ArrowUpRight },
+  { to: "/", hash: "begin", label: "Begin", Icon: ArrowUpRight },
   { to: "/projects", label: "Projects", Icon: FolderOpen },
   { to: "/", hash: "studio", label: "Contact", Icon: MessageCircle },
 ];

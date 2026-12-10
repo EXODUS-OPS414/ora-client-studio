@@ -16,7 +16,7 @@ export function ProjectList({ projects, email }) {
           {email ? <p className="mt-2 text-[12.5px] text-muted-foreground">Projects submitted with {email}</p> : null}
         </div>
         <Link
-          to="/begin"
+          to="/" hash="begin"
           className="inline-flex min-h-[48px] items-center gap-2 bg-foreground px-5 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
         >
           Begin a project
@@ -33,7 +33,7 @@ export function ProjectList({ projects, email }) {
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link
-              to="/begin"
+              to="/" hash="begin"
               className="inline-flex min-h-[46px] items-center bg-foreground px-5 text-[12.5px] text-primary-foreground"
             >
               Begin a project
@@ -59,6 +59,7 @@ export function ProjectList({ projects, email }) {
                 <Link
                   to="/projects/$code"
                   params={{ code: project.project_code }}
+                  search={project.action ? { tab: project.action.tab } : {}}
                   className="block border border-border bg-card p-5 transition-colors hover:border-foreground/40"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -73,7 +74,9 @@ export function ProjectList({ projects, email }) {
                   <dl className="mt-4 grid gap-3 text-[12px] sm:grid-cols-3">
                     <div>
                       <dt className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">Next step</dt>
-                      <dd className="mt-1 text-foreground">{project.next_action || "With the studio"}</dd>
+                      <dd className={`mt-1 ${project.action ? "font-medium text-foreground" : "text-foreground"}`}>
+                        {project.action ? project.action.label : ["completed", "cancelled"].includes(project.status) ? "None" : "With the studio"}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">Requested date</dt>

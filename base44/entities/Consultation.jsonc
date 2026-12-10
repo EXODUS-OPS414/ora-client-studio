@@ -1,0 +1,123 @@
+{
+  "name": "Consultation",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "required",
+        "proposed",
+        "scheduled",
+        "completed",
+        "cancelled"
+      ],
+      "default": "required"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "duration_minutes": {
+      "type": "number",
+      "default": 30
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "proposed_slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "scheduled_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scheduled_end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "attendee_email": {
+      "type": "string"
+    },
+    "calendar_event_id": {
+      "type": "string"
+    },
+    "calendar_link": {
+      "type": "string"
+    },
+    "meet_link": {
+      "type": "string"
+    },
+    "calendar_status": {
+      "type": "string"
+    },
+    "calendar_error": {
+      "type": "string"
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "next_action": {
+      "type": "string"
+    },
+    "requested_by": {
+      "type": "string"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancelled_reason": {
+      "type": "string"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    }
+  },
+  "required": [
+    "project_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

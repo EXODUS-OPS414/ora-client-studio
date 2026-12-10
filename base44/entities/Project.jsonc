@@ -226,6 +226,241 @@
     },
     "idempotency_key": {
       "type": "string"
+    },
+    "revision_allowance": {
+      "type": "number",
+      "description": "Creative revision rounds included",
+      "default": 2
+    },
+    "review_outcome": {
+      "type": "string",
+      "description": "Outcome recorded when the inquiry was reviewed"
+    },
+    "scope_outcome": {
+      "type": "string",
+      "description": "Outcome recorded at scope review"
+    },
+    "hold_reason": {
+      "type": "string"
+    },
+    "hold_resolution": {
+      "type": "string",
+      "description": "What must happen to resume"
+    },
+    "hold_previous_status": {
+      "type": "string"
+    },
+    "hold_since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_reason": {
+      "type": "string"
+    },
+    "payment_note": {
+      "type": "string",
+      "description": "Studio record of payment received"
+    },
+    "payment_recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "production_authorized_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "state_version": {
+      "type": "number",
+      "description": "Incremented on every state change; used to detect concurrent edits",
+      "default": 0
+    },
+    "last_event_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_command_id": {
+      "type": "string",
+      "description": "Idempotency key of the last workflow command applied to this project"
+    },
+    "client_link_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed"
+      ],
+      "description": "Whether the contact email has been confirmed by its owner. Unset on projects created before this field existed (treated as pending)."
+    },
+    "client_confirmed_at": {
+      "type": "string"
+    },
+    "client_confirmed_via": {
+      "type": "string",
+      "description": "signed_in_submission | claim_link | studio_attestation"
+    },
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "individual",
+        "organization"
+      ]
+    },
+    "quantity_exact": {
+      "type": "number",
+      "description": "Exact piece count when the client knows it"
+    },
+    "quantity_undecided": {
+      "type": "boolean"
+    },
+    "decoration_methods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "embroidery, printing, custom_development, undecided"
+    },
+    "fulfilment_method": {
+      "type": "string",
+      "enum": [
+        "shipping",
+        "pickup",
+        "undecided"
+      ]
+    },
+    "ship_to": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "line1": {
+          "type": "string"
+        },
+        "line2": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "postal_code": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        }
+      }
+    },
+    "expected_ship_date": {
+      "type": "string",
+      "description": "Studio's internal expected ship/ready date (YYYY-MM-DD)"
+    },
+    "payment_terms": {
+      "type": "string",
+      "enum": [
+        "deposit",
+        "full_upfront",
+        "net15",
+        "net30"
+      ]
+    },
+    "terms_reason": {
+      "type": "string",
+      "description": "Why terms differ from the standard 50% deposit"
+    },
+    "terms_approved_by": {
+      "type": "string"
+    },
+    "terms_approved_at": {
+      "type": "string"
+    },
+    "approved_total": {
+      "type": "number"
+    },
+    "paid_total": {
+      "type": "number"
+    },
+    "refunded_total": {
+      "type": "number"
+    },
+    "credit_total": {
+      "type": "number"
+    },
+    "balance_due": {
+      "type": "number"
+    },
+    "deposit_required": {
+      "type": "number"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "not_due",
+        "deposit_due",
+        "deposit_paid",
+        "paid_in_full",
+        "on_terms",
+        "overpaid",
+        "refunded"
+      ]
+    },
+    "invoice_due_date": {
+      "type": "string",
+      "description": "Net terms: date the balance is due"
+    },
+    "qc_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "passed",
+        "failed"
+      ]
+    },
+    "qc_passed_at": {
+      "type": "string"
+    },
+    "fulfilment_status": {
+      "type": "string",
+      "enum": [
+        "not_started",
+        "packed",
+        "shipped",
+        "ready_for_pickup",
+        "delivered"
+      ]
+    },
+    "shipped_at": {
+      "type": "string"
+    },
+    "delivered_at": {
+      "type": "string"
+    },
+    "delivery_confirmed_by": {
+      "type": "string",
+      "enum": [
+        "client",
+        "studio"
+      ]
+    },
+    "archived_at": {
+      "type": "string"
+    },
+    "archived_by": {
+      "type": "string"
+    },
+    "reorder_of_project_id": {
+      "type": "string"
+    },
+    "reorder_of_code": {
+      "type": "string"
+    },
+    "margin_exception_reason": {
+      "type": "string",
+      "description": "Internal: why this project is accepted below the target gross margin"
+    },
+    "delay_count": {
+      "type": "number"
     }
   },
   "required": [

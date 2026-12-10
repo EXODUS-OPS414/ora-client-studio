@@ -16,7 +16,39 @@ import {
   fileExtension,
   parseContact,
 } from "@/features/intake/schema";
-import { INVOLVEMENT_OPTION_LABEL, PROJECT_TYPE_LABEL } from "@/features/intake/content";
+import {
+  DECORATION_LABEL,
+  FULFILMENT_LABEL,
+  INVOLVEMENT_OPTION_LABEL,
+  PROJECT_TYPE_LABEL,
+  quantityLabel,
+} from "@/features/intake/content";
+import { issueClaim } from "@/lib/workflow.server";
+
+// A second submission from the same contact with the same request inside this window is treated
+// as a double send (a re-tap, a second tab, a back-button resubmit), not a new project.
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+
+/** The quantity as the studio reads it. A page from before exact counts sends a range label instead. */
+export function intakeQuantityLabel(data) {
+  return quantityLabel(data) || (data.quantity ? String(data.quantity) : "Not sure yet");
+}
+
+/** "2026-12-20" → "December 20, 2026" for messages people read. */
+const longDay = (day) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+const sameRequest = (row, data) =>
+  row.purpose === data.project_type &&
+  String(row.quantity_range ?? "") === intakeQuantityLabel(data) &&
+  [...(row.garment_categories ?? [])].sort().join("|") === [...(data.garments ?? [])].sort().join("|");
+
+async function recentTwin(sr, contact, data, now) {
+  const query = contact.kind === "email" ? { client_email: contact.value } : { client_phone: contact.value };
+  const found = await sr.entities.Project.filter(query, { sort: "-created_date", limit: 5 });
+  const list = Array.isArray(found) ? found : (found?.items ?? []);
+  return list.find((row) => now - new Date(row.created_date ?? row.submitted_at ?? 0).getTime() < DUPLICATE_WINDOW_MS && sameRequest(row, data));
+}
 
 /* ------------------------------------------------------------------ */
 /* Upload verification                                                  */
@@ -114,12 +146,22 @@ function refusal(status, message) {
 /* ------------------------------------------------------------------ */
 
 function buildLandingBrief(data, contact) {
+  const forWhom =
+    data.order_type === "organization"
+      ? `For — ${data.organization_name}`
+      : data.order_type === "individual"
+        ? "For — an individual"
+        : "";
   return [
     `Project type — ${PROJECT_TYPE_LABEL[data.project_type] ?? data.project_type}`,
+    forWhom,
     `Garments — ${data.garments.join(", ")}`,
-    `Approximate quantity — ${data.quantity}`,
+    `Quantity — ${intakeQuantityLabel(data)}`,
+    `Decoration — ${(data.decoration_methods ?? []).map((m) => DECORATION_LABEL[m] ?? m).join(", ") || "Not sure yet"}`,
     `Development stage — ${data.development_stage}`,
     `Involvement — ${INVOLVEMENT_OPTION_LABEL[data.involvement] ?? data.involvement}`,
+    `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Not sure yet"}`,
+    data.requested_date ? `Requested by — ${longDay(data.requested_date)} (not yet confirmed)` : "",
     data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
     data.details.trim() ? `Details — ${data.details.trim()}` : "",
     `Reply by — ${contact.kind === "email" ? "email" : "phone"} (${contact.value})`,
@@ -132,7 +174,7 @@ function buildLandingBrief(data, contact) {
  * The submission itself, independent of the HTTP layer so it can be tested with a
  * stand-in Base44 client. `sr` is the service-role client; `data` is already validated.
  */
-export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch, holdEmails = false } = {}) {
+export async function processLandingIntake(sr, data, { origin = "", fetchImpl = fetch, holdEmails = false, user = null, now = Date.now() } = {}) {
   if (data.honeypot) throw refusal(400, "Submission rejected");
   if (data.intake_seconds < MIN_HUMAN_SECONDS) throw refusal(400, "Submission rejected");
 
@@ -154,11 +196,29 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   }
 
   const contact = parseContact(data.contact);
+  const twin = await recentTwin(sr, contact, data, now);
+  if (twin) {
+    return {
+      project_code: twin.project_code,
+      contact_kind: contact.kind,
+      email_status: twin.email_status,
+      response_hours: settings.response_hours,
+      business_hours: settings.business_hours,
+      duplicate: true,
+    };
+  }
   const files = await verifyFiles(sr, data.files, fetchImpl);
+  // The project joins a portal account only when ownership of the address is shown: here, by
+  // submitting while signed in as that same address. Otherwise the confirmation email carries a
+  // single-use claim link, and until it is used the project appears in nobody's portal.
+  const signedInMatch = contact.kind === "email" && !!user?.email && String(user.email).toLowerCase() === contact.value;
   const name = data.name.trim();
+  const organization = data.order_type === "organization" ? data.organization_name.trim() : "";
+  const qtyLabel = intakeQuantityLabel(data);
+  const exact = data.quantity_undecided ? null : (data.quantity_exact ?? null);
   const typeLabel = PROJECT_TYPE_LABEL[data.project_type] ?? "Project";
   const projectCode = await nextProjectCode(sr);
-  const title = `${name} — ${typeLabel}`;
+  const title = `${organization || name} — ${typeLabel}`;
   const owner = settings.default_owner_email || settings.studio_email || "";
   const dueDate = addBusinessHours(settings.response_hours);
   const brief = buildLandingBrief(data, contact);
@@ -176,7 +236,14 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     preferred_contact: contact.kind === "email" ? "Email" : "Phone",
     description: data.details.trim(),
     garment_categories: data.garments,
-    quantity_range: data.quantity,
+    quantity_range: qtyLabel,
+    ...(data.order_type ? { order_type: data.order_type } : {}),
+    organization_name: organization,
+    ...(exact ? { quantity_exact: exact } : {}),
+    quantity_undecided: !!data.quantity_undecided,
+    decoration_methods: data.decoration_methods ?? [],
+    fulfilment_method: data.fulfilment_method || "undecided",
+    target_date: data.requested_date || "",
     development_stage: data.development_stage,
     artwork_status: files.length ? "Files attached at intake" : "",
     client_summary: brief,
@@ -184,11 +251,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     owner_email: owner,
     next_action: "Review inquiry and confirm scope",
     next_action_due: dueDate,
-    submitted_at: new Date().toISOString(),
+    submitted_at: new Date(now).toISOString(),
     intake_seconds: data.intake_seconds,
     file_count: files.length,
     email_status: "pending",
     idempotency_key: data.idempotency_key,
+    client_link_status: signedInMatch ? "confirmed" : "pending",
+    ...(signedInMatch ? { client_confirmed_at: new Date(now).toISOString(), client_confirmed_via: "signed_in_submission" } : {}),
   });
 
   await sr.entities.ProjectLineItem.bulkCreate(
@@ -196,8 +265,9 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
       project_id: project.id,
       project_code: projectCode,
       garment_category: garment,
-      quantity: data.quantity,
-      notes: "",
+      // One garment: the whole count is its count. Several: the split is settled at quoting.
+      quantity: data.garments.length === 1 ? (exact ? String(exact) : qtyLabel) : "",
+      notes: data.garments.length > 1 ? `Part of ${qtyLabel.toLowerCase()} in total` : "",
       sort_order: index,
     })),
   );
@@ -244,7 +314,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     project_id: project.id,
     project_code: projectCode,
     title: `Review new inquiry — ${title}`,
-    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${data.quantity}.`,
+    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${qtyLabel}.${data.requested_date ? ` Requested by ${longDay(data.requested_date)}.` : ""}`,
     assignee_email: owner,
     due_date: dueDate,
     priority: "high",
@@ -263,13 +333,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         project_code: projectCode,
         project_title: title,
         client_name: name,
-        organization: "Individual client",
+        organization: organization || "Individual client",
         email: contact.kind === "email" ? contact.value : "Not provided — reply by phone",
         phone: contact.kind === "phone" ? contact.value : "Not provided",
         purpose: typeLabel,
         garments,
-        quantity: data.quantity,
-        timeline: "Not asked at intake — see brief",
+        quantity: qtyLabel,
+        timeline: data.requested_date ? `Requested by ${longDay(data.requested_date)} (not yet confirmed)` : "No date requested",
         budget: "Not requested at intake",
         summary: brief,
         studio_url: origin ? `${origin}/studio/projects/${projectCode}` : "",
@@ -290,6 +360,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   // Confirmation to the client — by email when they gave one.
   let emailStatus = "not_applicable";
   if (contact.kind === "email") {
+    const projectPath = `/projects/${projectCode}`;
+    let portalUrl = "";
+    if (origin) {
+      portalUrl = signedInMatch
+        ? `${origin}${projectPath}`
+        : `${origin}/projects/claim?t=${await issueClaim(sr, project, { email: contact.value, purpose: "confirm", command_id: `intake-${data.idempotency_key}`, created_by: "intake" })}&next=${encodeURIComponent(projectPath)}`;
+    }
     const sent = await sendAndLog(sr, {
       hold: holdEmails,
       to: contact.value,
@@ -300,11 +377,13 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         project_title: emailProjectTitle(title),
         purpose: typeLabel,
         garments,
-        quantity: data.quantity,
-        timeline: "To be confirmed with the studio",
+        quantity: qtyLabel,
+        timeline: data.requested_date
+          ? `You asked for ${longDay(data.requested_date)}; we'll confirm the date with you`
+          : "To be confirmed with the studio",
         response_window: `within ${settings.response_hours} business hours`,
         business_hours: settings.business_hours,
-        portal_url: origin ? `${origin}/projects` : "",
+        portal_url: portalUrl,
         app_name: "ORA Collective Studios",
       },
       event: "inquiry_confirmation_email",

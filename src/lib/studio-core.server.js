@@ -29,7 +29,7 @@ export function addBusinessHours(hours) {
 // Links in outgoing emails use only these hosts. A visitor controls X-Forwarded-Host and the
 // origin a form sends, so any other host falls back to the published address; otherwise anyone
 // could make the studio's confirmation emails link to a site of their choosing.
-export const PUBLISHED_ORIGIN = "https://uppish-ora-studio-flow.base44.app";
+export const PUBLISHED_ORIGIN = "https://oracollectivestudios.com";
 const TRUSTED_HOSTS = [
   /^uppish-ora-studio-flow\.base44\.app$/,
   /^(?:[a-z0-9-]+\.)?oracollectivestudios\.com$/, // the domain, www or a studio subdomain
@@ -40,7 +40,8 @@ const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 export function trustedOrigin(candidate) {
   try {
     const host = new URL(candidate).host.toLowerCase();
-    if (LOCAL_HOST.test(host)) return `http://${host}`;
+    // Local development only: a production build never puts a localhost link in an email.
+    if (LOCAL_HOST.test(host)) return process.env.NODE_ENV === "production" ? null : `http://${host}`;
     return TRUSTED_HOSTS.some((pattern) => pattern.test(host)) ? `https://${host}` : null;
   } catch {
     return null;
@@ -109,27 +110,59 @@ export async function logAutomation(sr, { event, status, message, project, recip
 export const EMAILS_HELD_MESSAGE =
   "Not sent: unusually many submissions in the last hour, so automatic emails were held. Retry from the studio.";
 
-export async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body, hold = false }) {
+// Every email is also recorded as a NotificationDelivery holding the exact message, so a failed
+// or held email can be resent from the studio's Failed notifications queue without repeating
+// the action that triggered it. Recording is best effort: it never blocks the email or the caller.
+async function recordDelivery(sr, { to, payload, event, project, outcome, audience }) {
+  try {
+    const at = new Date().toISOString();
+    await sr.entities.NotificationDelivery.create({
+      project_id: project?.id ?? "",
+      project_code: project?.project_code ?? "",
+      kind: event,
+      audience: audience ?? (String(event).startsWith("studio_") ? "studio" : "client"),
+      recipient: to,
+      subject: payload.subject || payload.template_name || event,
+      status: outcome.held ? "held" : outcome.status === "sent" ? "sent" : "failed",
+      attempts: outcome.held ? 0 : 1,
+      last_error: outcome.status === "sent" ? "" : String(outcome.message ?? "").slice(0, 300),
+      last_attempt_at: outcome.held ? "" : at,
+      ...(outcome.status === "sent" ? { sent_at: at } : {}),
+      payload,
+    });
+  } catch {
+    // The AutomationLog row above still records the outcome.
+  }
+}
+
+export async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body, hold = false, audience }) {
   if (!to) return { status: "failed", message: "No recipient configured" };
+  const payload = template_name ? { to, template_name, variables } : { to, subject, body };
   if (hold) {
     await logAutomation(sr, { event, status: "failed", message: EMAILS_HELD_MESSAGE, project, recipient: to });
+    await recordDelivery(sr, { to, payload, event, project, audience, outcome: { status: "failed", message: EMAILS_HELD_MESSAGE, held: true } });
     return { status: "failed", message: EMAILS_HELD_MESSAGE, held: true };
   }
+  let outcome;
   try {
-    const payload = template_name ? { to, template_name, variables } : { to, subject, body };
     const result = await sr.integrations.Core.SendEmail(payload);
     if (result && result.success === false) {
-      const reason = result.message || result.reason || "Email refused by provider";
-      await logAutomation(sr, { event, status: "failed", message: reason, project, recipient: to });
-      return { status: "failed", message: reason };
+      outcome = { status: "failed", message: result.message || result.reason || "Email refused by provider" };
+    } else {
+      outcome = { status: "sent" };
     }
-    await logAutomation(sr, { event, status: "success", message: "Handed to email provider", project, recipient: to });
-    return { status: "sent" };
   } catch (error) {
-    const reason = String(error?.message ?? error).slice(0, 300);
-    await logAutomation(sr, { event, status: "failed", message: reason, project, recipient: to });
-    return { status: "failed", message: reason };
+    outcome = { status: "failed", message: String(error?.message ?? error).slice(0, 300) };
   }
+  await logAutomation(sr, {
+    event,
+    status: outcome.status === "sent" ? "success" : "failed",
+    message: outcome.status === "sent" ? "Handed to email provider" : outcome.message,
+    project,
+    recipient: to,
+  });
+  await recordDelivery(sr, { to, payload, event, project, audience, outcome });
+  return outcome;
 }
 
 export async function nextProjectCode(sr) {

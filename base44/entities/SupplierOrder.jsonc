@@ -1,0 +1,93 @@
+{
+  "name": "SupplierOrder",
+  "type": "object",
+  "description": "Supplier and decorator orders for a project.",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "garments",
+        "decoration",
+        "digitization",
+        "packaging",
+        "other"
+      ]
+    },
+    "supplier_name": {
+      "type": "string"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Supplier or decorator order reference"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "ordered",
+        "in_progress",
+        "received",
+        "issue",
+        "cancelled"
+      ]
+    },
+    "ordered_at": {
+      "type": "string"
+    },
+    "expected_at": {
+      "type": "string"
+    },
+    "received_at": {
+      "type": "string"
+    },
+    "cost": {
+      "type": "number",
+      "description": "Internal cost; counted in profitability"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "recorded_by": {
+      "type": "string"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created it"
+    }
+  },
+  "required": [
+    "project_id",
+    "role",
+    "supplier_name",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -41,7 +41,48 @@
       "default": false,
       "description": "Only shared notes appear on the client-facing studio board"
     },
+    "shared_confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When a studio admin confirmed sharing with every signed-in client. Notes shared before this field existed stay hidden until re-confirmed."
+    },
+    "shared_confirmed_by": {
+      "type": "string"
+    },
     "author_name": {
+      "type": "string"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "internal",
+        "client"
+      ],
+      "description": "Project boards: internal notes stay with the studio; client notes are visible to that project's client"
+    },
+    "author_role": {
+      "type": "string",
+      "enum": [
+        "studio",
+        "client"
+      ]
+    },
+    "author_email": {
+      "type": "string"
+    },
+    "parent_id": {
+      "type": "string",
+      "description": "Set on a comment: the note it replies to"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    },
+    "removed_at": {
+      "type": "string",
+      "description": "Set when a client removes their note; replies are kept"
+    },
+    "removed_by": {
       "type": "string"
     }
   },

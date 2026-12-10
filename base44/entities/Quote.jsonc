@@ -1,0 +1,215 @@
+{
+  "name": "Quote",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "description": "Project this record belongs to"
+    },
+    "project_code": {
+      "type": "string",
+      "description": "Project reference, e.g. ORA-2026-0001"
+    },
+    "version": {
+      "type": "number",
+      "description": "Quote version within the project, starting at 1"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "sent",
+        "accepted",
+        "changes_requested",
+        "declined",
+        "withdrawn",
+        "superseded"
+      ],
+      "default": "draft"
+    },
+    "currency": {
+      "type": "string",
+      "default": "USD"
+    },
+    "line_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "unit",
+              "fixed"
+            ],
+            "description": "unit: quantity \u00d7 unit price; fixed: the line total is set and the unit price is derived"
+          },
+          "line_total": {
+            "type": "number",
+            "description": "Set for fixed-total lines"
+          }
+        }
+      }
+    },
+    "subtotal": {
+      "type": "number"
+    },
+    "discount": {
+      "type": "number"
+    },
+    "shipping": {
+      "type": "number"
+    },
+    "tax": {
+      "type": "number"
+    },
+    "total": {
+      "type": "number"
+    },
+    "deposit_percent": {
+      "type": "number"
+    },
+    "deposit_amount": {
+      "type": "number"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date"
+    },
+    "lead_time": {
+      "type": "string"
+    },
+    "terms": {
+      "type": "string"
+    },
+    "client_message": {
+      "type": "string",
+      "description": "Message shown to the client with the quote"
+    },
+    "internal_notes": {
+      "type": "string",
+      "description": "Studio only"
+    },
+    "internal_cost": {
+      "type": "number",
+      "description": "Supplier cost total, studio only"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sent_by": {
+      "type": "string"
+    },
+    "responded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "response": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "changes_requested",
+        "declined"
+      ]
+    },
+    "response_note": {
+      "type": "string"
+    },
+    "responded_by": {
+      "type": "string"
+    },
+    "approval_id": {
+      "type": "string"
+    },
+    "payment_terms": {
+      "type": "string",
+      "enum": [
+        "deposit",
+        "full_upfront",
+        "net15",
+        "net30"
+      ]
+    },
+    "deposit_mode": {
+      "type": "string",
+      "enum": [
+        "percent",
+        "amount"
+      ]
+    },
+    "terms_reason": {
+      "type": "string"
+    },
+    "terms_approved": {
+      "type": "boolean",
+      "description": "Net terms explicitly approved by a studio administrator when sent"
+    },
+    "estimated_costs": {
+      "type": "object",
+      "description": "Internal cost estimate by category",
+      "properties": {
+        "garments": {
+          "type": "number"
+        },
+        "decoration": {
+          "type": "number"
+        },
+        "digitization": {
+          "type": "number"
+        },
+        "shipping": {
+          "type": "number"
+        },
+        "fulfillment": {
+          "type": "number"
+        },
+        "other": {
+          "type": "number"
+        }
+      }
+    },
+    "margin_exception_reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "version",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

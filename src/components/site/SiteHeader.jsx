@@ -20,7 +20,7 @@ export function SiteHeader() {
               Studio
             </Link>
           ) : null}
-          <Link to="/begin" className={link}>
+          <Link to="/" hash="begin" className={link}>
             Begin
           </Link>
           {isLoadingAuth ? null : isAuthenticated ? (

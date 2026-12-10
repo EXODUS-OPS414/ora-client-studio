@@ -2,14 +2,16 @@ import { useRef, useState } from "react";
 import { Loader2, Paperclip, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { WHITEBOARD_KINDS } from "@/lib/productionStages";
+import { ConfirmShare } from "@/components/workflow/ConfirmShare";
 
 export function BoardComposer({ onAdd }) {
   const inputRef = useRef(null);
   const [kind, setKind] = useState("concept");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [projectCode, setProjectCode] = useState("");
-  const [shared, setShared] = useState(true);
+  // Private by default. Notes for one project belong on that project's board, not here.
+  const [shared, setShared] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [image, setImage] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -30,36 +32,44 @@ export function BoardComposer({ onAdd }) {
     }
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
-    if (title.trim().length < 2) {
-      setError("Give the note a short title.");
-      return;
-    }
+  const save = async (share) => {
     setSaving(true);
     setError("");
     const ok = await onAdd({
       kind,
       title: title.trim(),
       body: body.trim(),
-      project_code: projectCode.trim(),
       image_uri: image?.file_uri ?? "",
-      shared,
+      shared: share,
+      ...(share ? { confirm_audience: "all_clients" } : {}),
     });
     setSaving(false);
     if (ok) {
       setTitle("");
       setBody("");
-      setProjectCode("");
       setImage(null);
+      setShared(false);
     }
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (title.trim().length < 2) {
+      setError("Give the note a short title.");
+      return;
+    }
+    if (shared) {
+      setConfirming(true);
+      return;
+    }
+    await save(false);
   };
 
   return (
     <form onSubmit={submit} className="border border-border bg-card p-4">
       <h2 className="text-[11px] uppercase tracking-[0.18em]">Add to the board</h2>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3">
         <div>
           <label htmlFor="board-kind" className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
             Type
@@ -76,18 +86,6 @@ export function BoardComposer({ onAdd }) {
               </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label htmlFor="board-project" className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-            Project (optional)
-          </label>
-          <input
-            id="board-project"
-            value={projectCode}
-            onChange={(event) => setProjectCode(event.target.value)}
-            placeholder="ORA-2026-0142"
-            className="mt-1 min-h-[38px] w-full border border-border bg-card px-2.5 text-[12.5px] outline-none focus:border-foreground"
-          />
         </div>
       </div>
 
@@ -153,7 +151,8 @@ export function BoardComposer({ onAdd }) {
           onChange={(event) => setShared(event.target.checked)}
           className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
         />
-        Share with clients on the live studio board
+        Also show on the client studio board (every signed-in client will see it). For one client's project,
+        use the board on that project instead.
       </label>
 
       {error ? <p className="mt-2 text-[11.5px] text-destructive">{error}</p> : null}
@@ -164,8 +163,18 @@ export function BoardComposer({ onAdd }) {
         className="mt-3 inline-flex min-h-[40px] items-center gap-2 bg-foreground px-4 text-[11.5px] uppercase tracking-[0.14em] text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        {saving ? "Saving…" : "Pin to board"}
+        {saving ? "Saving…" : shared ? "Pin and share…" : "Pin privately"}
       </button>
+
+      <ConfirmShare
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={title.trim()}
+        recipient="Every signed-in client account on the ORA portal"
+        detail="It is not tied to any project. You can make it internal again at any time."
+        confirmLabel="Share with every client"
+        onConfirm={() => save(true)}
+      />
     </form>
   );
 }

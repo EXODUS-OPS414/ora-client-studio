@@ -68,7 +68,7 @@ export function HomeLower() {
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
-              to="/begin"
+              to="/" hash="begin"
               search={{ purpose: "reorder" }}
               className="flex min-h-[48px] items-center justify-between gap-3 border border-border bg-card px-4 text-[13px] transition-colors hover:border-foreground/40"
             >
@@ -76,7 +76,7 @@ export function HomeLower() {
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
-              to="/begin"
+              to="/" hash="begin"
               search={{ purpose: "guidance" }}
               className="flex min-h-[48px] items-center justify-between gap-3 border border-border bg-card px-4 text-[13px] transition-colors hover:border-foreground/40"
             >
