@@ -68,7 +68,7 @@ and a real paying customer:
 - **A legacy project has no ledger entries.** Payments recorded before this release exist only as `payment_recorded_at`, so §8 step 3 applies.
 - **Requested dates are requests.** Only the studio's promised date is a commitment. That is deliberate.
 - **Email deliverability depends on the held DNS change.**
-- **Projected costs are not recorded costs.** The internal costs typed on a quote give the projected margin (38.9% for LHA). The project's Profitability panel counts only costs recorded on the project or its supplier orders, so it reads 100% margin until those are entered. Seen in the browser run; by design, but worth knowing.
+- **Projected costs are not recorded costs.** The internal costs typed on a quote give the projected margin (38.9% for LHA). The project's Profitability panel counts only costs recorded on the project or its supplier orders. Until any are recorded it shows profit and margin as *Incomplete* (it used to read 100%).
 - **Base44 has no record version history by default.** Enable it before release so a mistaken edit can be traced (§9).
 
 ## 6. Verification

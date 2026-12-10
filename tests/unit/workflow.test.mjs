@@ -457,6 +457,12 @@ describe("payments and release", () => {
     assert.equal(profit.gross_profit, 136);
     assert.equal(profit.gross_margin, 38.9);
     assert.equal(profit.below_target, false);
+    // No cost recorded: profit and margin are incomplete, never a 100% margin.
+    const bare = profitability({ acceptedQuote: quote, costs: [], supplierOrders: [] });
+    assert.equal(bare.costs_recorded, false);
+    assert.equal(bare.gross_profit, null);
+    assert.equal(bare.gross_margin, null);
+    assert.equal(bare.below_target, false);
   });
 
   test("a repeated payment reference needs confirmation and refunds can't exceed receipts", async () => {

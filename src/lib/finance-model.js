@@ -248,13 +248,16 @@ export function profitability({ project, acceptedQuote, payments = [], costs = [
     byCategory[key] = money(byCategory[key] + money(order.cost));
   }
   const totalCost = money(Object.values(byCategory).reduce((s, v) => s + v, 0));
-  const grossProfit = money(revenue - totalCost);
-  const margin = revenue > 0 ? Math.round((grossProfit / revenue) * 1000) / 10 : null;
+  // With no cost recorded the profit is unknown, not 100%: report it as incomplete (null).
+  const costsRecorded = totalCost > 0;
+  const grossProfit = costsRecorded ? money(revenue - totalCost) : null;
+  const margin = costsRecorded && revenue > 0 ? Math.round((grossProfit / revenue) * 1000) / 10 : null;
   const below = margin !== null && totalCost > 0 && margin + 0.05 < policy.target_gross_margin;
   return {
     revenue,
     costs: byCategory,
     total_cost: totalCost,
+    costs_recorded: costsRecorded,
     gross_profit: grossProfit,
     gross_margin: margin,
     target_margin: policy.target_gross_margin,

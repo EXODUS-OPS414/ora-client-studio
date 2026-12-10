@@ -125,13 +125,16 @@ export function PaymentsTab() {
               <dl className="grid grid-cols-2 gap-x-6 px-4 py-2">
                 <KeyValue label="Revenue">{formatMoney(profit.revenue)}</KeyValue>
                 <KeyValue label="Costs">{formatMoney(profit.total_cost)}</KeyValue>
-                <KeyValue label="Gross profit">{formatMoney(profit.gross_profit)}</KeyValue>
+                <KeyValue label="Gross profit">{profit.costs_recorded ? formatMoney(profit.gross_profit) : "Incomplete"}</KeyValue>
                 <KeyValue label="Margin">
                   <span className={profit.below_target ? "text-destructive" : ""}>
-                    {profit.gross_margin === null ? "—" : `${profit.gross_margin}%`} (target {profit.target_margin}%)
+                    {profit.gross_margin === null ? (profit.costs_recorded ? "—" : "Incomplete") : `${profit.gross_margin}%`} (target {profit.target_margin}%)
                   </span>
                 </KeyValue>
               </dl>
+              {profit.costs_recorded ? null : (
+                <p className="border-t border-border px-4 py-2 text-[11.5px] text-muted-foreground">No costs recorded yet, so profit and margin are incomplete. Record costs below.</p>
+              )}
               <ul className="border-t border-border px-4 py-3 text-[11.5px] text-muted-foreground">
                 {Object.entries(profit.costs).map(([key, amount]) => (
                   <li key={key} className="flex justify-between py-0.5">
