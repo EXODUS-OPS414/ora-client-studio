@@ -28,10 +28,14 @@ async function lead(page, origin, who) {
   return { who, ok, code, reviewOk, signedIn, alert: ok ? "" : (await page.getByRole("alert").allTextContents()).join(" | ") };
 }
 (async () => {
+  // The intake returns the earlier reference for the same request within 10 minutes, so a re-run
+  // inside that window would reuse the previous run's projects. Fail loudly instead.
+  const CODES = require("path").join(L.OUT, "codes.json"); const before = fs.existsSync(CODES) ? Object.values(JSON.parse(fs.readFileSync(CODES, "utf8"))) : [];
   const b = await chromium.launch(); const out = {};
   for (const who of ["a", "b"]) { const { ctx, page: p, origin } = await signIn(b, who); const r = await lead(p, origin, who); console.log(JSON.stringify(r));
     L.check("0 intake", `Client ${who.toUpperCase()}: review shows organization, 11 pieces, embroidery, pickup`, r.reviewOk);
     L.check("0 intake", `Client ${who.toUpperCase()}: still signed in at submit`, r.signedIn);
-    L.check("0 intake", `Client ${who.toUpperCase()}: inquiry submitted`, r.ok && !!r.code, r.alert); out[who] = r.code; await ctx.close(); }
+    L.check("0 intake", `Client ${who.toUpperCase()}: inquiry submitted`, r.ok && !!r.code, r.alert);
+    L.check("0 intake", `Client ${who.toUpperCase()}: a new project, not the previous run's`, !!r.code && !before.includes(r.code), r.code + (before.includes(r.code) ? " (re-run within 10 minutes of the last one: wait and run again)" : "")); out[who] = r.code; await ctx.close(); }
   fs.writeFileSync(require("path").join(L.OUT, "codes.json"), JSON.stringify(out)); await b.close();
 })().catch((e) => { console.error(String(e.message).split("\n")[0]); process.exit(1); });
