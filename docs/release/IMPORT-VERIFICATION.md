@@ -117,3 +117,6 @@ is recorded in `docs/release/GO-NO-GO.md` on `main`.
 On 2026-12-15 the production records were re-checked read-only, by code, time and status. The new
 projects ORA-2026-0003 to 0005 and their related records match that report. None was created by
 this session.
+
+The owner confirmed on 2026-12-15 that they approved the 2026-12-10 merge and publish. Every
+production change since the baseline is therefore accounted for.
