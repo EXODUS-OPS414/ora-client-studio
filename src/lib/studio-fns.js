@@ -3,7 +3,8 @@ import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
 import { ensureAssignment } from "@/lib/workflow.server";
-import { deadlineOf, syncProjectDeadline } from "@/lib/calendar-deadline.server";
+import { calendarEnv, syncProjectDeadline } from "@/lib/calendar-deadline.server";
+import { deadlineOf } from "@/lib/deadline";
 import { PRODUCTION_STAGES, stageTotals } from "@/lib/productionStages";
 
 const STAGE_VALUES = PRODUCTION_STAGES.map((stage) => stage.value);
@@ -69,6 +70,8 @@ const projectSummary = (project) => ({
   organization_name: project.organization_name,
   status: project.status,
   target_date: project.target_date,
+  // The date the studio is working to, with what kind of date it is, so a list can label it.
+  deadline: deadlineOf(project),
   quantity_range: project.quantity_range,
   garment_categories: project.garment_categories ?? [],
   next_action: project.next_action,
@@ -455,21 +458,42 @@ export const syncProjectCalendar = createServerFn({ method: "POST" })
   });
 
 // Puts every live project with a deadline on the calendar — the first run, and the repair run
-// after a connection problem. Closed and archived projects are left alone.
+// after a connection problem. A completed, cancelled or archived project keeps no reminder: its
+// event is taken off the calendar rather than left looking like an active deadline.
 export const syncAllDeadlines = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     if (!isAdmin(context.user)) deny("Studio access required");
     const sr = context.getBase44().asServiceRole;
-    const page = await sr.entities.Project.list({ sort: "confirmed_delivery", limit: 200 });
-    const live = (page.items ?? []).filter(
-      (project) => !CLOSED_STATUSES.includes(project.status) && !project.archived_at && deadlineOf(project),
-    );
+    const env = calendarEnv();
+    const page = await sr.entities.Project.list({ sort: "confirmed_delivery", limit: 500 });
+    const projects = page.items ?? [];
+    const isClosed = (project) => CLOSED_STATUSES.includes(project.status) || !!project.archived_at;
+
+    const recordPage = await sr.entities.ProjectCalendarEvent.list({ limit: 500 });
+    const records = recordPage.items ?? [];
+    const onCalendar = new Set(records.filter((record) => record.event_id).map((record) => record.project_id));
+
     const results = [];
-    for (const project of live) results.push(await syncProjectDeadline(sr, project));
+    for (const project of projects) {
+      const closed = isClosed(project);
+      const needsWork = closed ? onCalendar.has(project.id) : !!deadlineOf(project) || onCalendar.has(project.id);
+      if (!needsWork) continue;
+      results.push(await syncProjectDeadline(sr, project, { env, closed }));
+    }
+    // A record whose project is gone from this database is a leftover from a test run, not a
+    // deadline: take it off, but only for records written from this database.
+    const known = new Set(projects.map((project) => project.id));
+    for (const record of records) {
+      if (!record.event_id || known.has(record.project_id) || (record.env || "prod") !== env) continue;
+      results.push(
+        await syncProjectDeadline(sr, { id: record.project_id, project_code: record.project_code }, { env, closed: true }),
+      );
+    }
+
     return {
-      total: live.length,
-      synced: results.filter((record) => record?.status === "synced").length,
+      total: results.filter((record) => record?.status === "synced").length,
+      removed: results.filter((record) => record?.status === "removed").length,
       failed: results.filter((record) => record?.status === "failed").length,
       errors: results
         .filter((record) => record?.status === "failed")

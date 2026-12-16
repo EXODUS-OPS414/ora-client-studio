@@ -14,7 +14,20 @@
     },
     "deadline_kind": {
       "type": "string",
-      "description": "Which date the event came from: promised, expected or requested"
+      "description": "Which date the event came from: promised (studio commitment), expected (studio estimate) or requested (client's preference)"
+    },
+    "env": {
+      "type": "string",
+      "enum": [
+        "prod",
+        "test"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "prod",
+      "description": "Which database this record was written from: prod, or test for an event created while the editor was on the Test database. A test event is labelled [TEST] on the calendar."
     },
     "event_id": {
       "type": "string",

@@ -161,9 +161,9 @@ export function ProductionTab() {
       <div className="space-y-5">
         <Panel title="Dates" id="schedule">
           <dl className="grid gap-x-6 px-4 py-2">
-            <KeyValue label="Requested by client">{project.target_date ? formatDate(project.target_date) : "Not given"}</KeyValue>
-            <KeyValue label="Promised to client">{project.confirmed_delivery ? formatDate(project.confirmed_delivery) : "Not promised yet"}</KeyValue>
-            <KeyValue label="Expected ready / ship">{project.expected_ship_date ? formatDate(project.expected_ship_date) : "—"}</KeyValue>
+            <KeyValue label="Promised delivery">{project.confirmed_delivery ? formatDate(project.confirmed_delivery) : "Not promised yet"}</KeyValue>
+            <KeyValue label="Expected ready">{project.expected_ship_date ? formatDate(project.expected_ship_date) : "No estimate yet"}</KeyValue>
+            <KeyValue label="Requested delivery">{project.target_date ? formatDate(project.target_date) : "Not given"}</KeyValue>
             {project.delay_count ? <KeyValue label="Delays recorded">{project.delay_count}</KeyValue> : null}
           </dl>
           <div className="space-y-3 border-t border-border px-4 py-4">

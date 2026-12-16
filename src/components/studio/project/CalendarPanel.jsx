@@ -7,9 +7,9 @@ import { CalendarDays, ExternalLink } from "lucide-react";
 import { Button, Panel } from "@/components/workflow/ui";
 import { useProject } from "@/components/studio/project/context";
 import { syncProjectCalendar } from "@/lib/studio-fns";
+import { DEADLINE_KIND, deadlineChain, deadlineOf } from "@/lib/deadline";
 import { formatDate, formatDateTime } from "@/lib/format";
 
-const KIND = { promised: "Promised delivery", expected: "Expected ready", requested: "Requested date" };
 const STATUS = {
   synced: "On the studio calendar",
   failed: "Not on the calendar",
@@ -24,7 +24,9 @@ export function CalendarPanel() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
-  const hasDeadline = !!(project.confirmed_delivery || project.expected_ship_date || project.target_date);
+  const deadline = deadlineOf(project);
+  // The dates the calendar would fall back to if the one in use is cleared.
+  const fallbacks = deadlineChain(project).filter((entry) => entry.kind !== deadline?.kind);
   const status = calendar?.status ?? "";
   const eventLink = calendar?.event_link || "";
 
@@ -45,22 +47,35 @@ export function CalendarPanel() {
   return (
     <Panel title="Deadline calendar" id="calendar">
       <div className="space-y-3 px-4 py-4">
-        {hasDeadline ? (
-          <p className="text-[12.5px]">
-            {KIND[calendar?.deadline_kind] ?? "Deadline"}: {calendar?.deadline_day ? formatDate(calendar.deadline_day) : "not synced yet"}
-            <span className="block text-[11px] text-muted-foreground">
-              {STATUS[status] ?? "Not synced yet"}
-              {calendar?.synced_at ? ` · last attempt ${formatDateTime(calendar.synced_at)}` : ""}
-            </span>
-          </p>
+        {deadline ? (
+          <div className="text-[12.5px]">
+            <p>
+              <span className="uppercase tracking-[0.12em] text-muted-foreground">{deadline.label}</span>
+              <span className="block text-[15px] tabular-nums">{formatDate(deadline.day)}</span>
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{deadline.note}</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              {fallbacks.length
+                ? `If this date is cleared, the calendar moves to ${DEADLINE_KIND[fallbacks[0].kind].label.toLowerCase()}, ${formatDate(fallbacks[0].day)}.`
+                : "Clearing this date takes the project off the calendar."}
+            </p>
+          </div>
         ) : (
           <p className="text-[12.5px]">
             No deadline yet.
             <span className="block text-[11px] text-muted-foreground">
-              A promised or expected date puts this project on the studio calendar the moment it is set.
+              A promised, expected or requested date puts this project on the studio calendar the moment it is set.
             </span>
           </p>
         )}
+
+        {deadline || calendar ? (
+          <p className="text-[11px] text-muted-foreground">
+            {STATUS[status] ?? "Not synced yet"}
+            {calendar?.synced_at ? ` · last attempt ${formatDateTime(calendar.synced_at)}` : ""}
+            {calendar?.env === "test" ? " · test entry, marked [TEST] on the calendar" : ""}
+          </p>
+        ) : null}
 
         {eventLink ? (
           <a href={eventLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12px] underline underline-offset-4">
@@ -75,7 +90,7 @@ export function CalendarPanel() {
         ) : null}
         {message ? <p className="text-[11.5px] text-muted-foreground">{message}</p> : null}
 
-        {hasDeadline ? (
+        {deadline ? (
           <Button variant="secondary" pending={pending} onClick={run} className="w-full sm:w-auto">
             <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
             {status === "synced" ? "Sync again" : "Sync deadline"}

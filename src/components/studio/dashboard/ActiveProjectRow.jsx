@@ -3,9 +3,11 @@ import { ArrowUpRight, Paperclip } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { StageTrack } from "@/components/studio/dashboard/StageTrack";
 import { formatDate } from "@/lib/format";
+import { deadlineOf } from "@/lib/deadline";
 
 export function ActiveProjectRow({ project }) {
   const counts = project.counts ?? {};
+  const deadline = project.deadline ?? deadlineOf(project);
 
   return (
     <Link
@@ -50,7 +52,8 @@ export function ActiveProjectRow({ project }) {
       </div>
 
       <p className="mt-2 text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">
-        {project.target_date ? `Needed by ${formatDate(project.target_date)}` : "No date set"}
+        {deadline ? `${deadline.label} ${formatDate(deadline.day)}` : "No date set"}
+        {deadline && deadline.kind !== "promised" ? ` (${deadline.note.toLowerCase()})` : ""}
         {project.assignees?.length ? ` · ${project.assignees.join(", ")}` : " · Unassigned"}
       </p>
     </Link>

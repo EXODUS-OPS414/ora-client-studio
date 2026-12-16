@@ -1,5 +1,6 @@
-// Backfills every live project's deadline onto the studio calendar. Deadlines set from here on
-// sync themselves; this is for the first run, and to repair after a connection problem.
+// Backfills every live project's deadline onto the studio calendar, and clears the reminders of
+// completed, cancelled and archived projects. Deadlines set from here on sync themselves; this is
+// for the first run, and to repair after a connection problem.
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,13 +18,11 @@ export function SyncDeadlinesButton() {
     setMessage("");
     try {
       const result = await syncAll();
-      setMessage(
-        result.total === 0
-          ? "No live projects have a deadline yet."
-          : result.failed
-            ? `${result.synced} of ${result.total} synced. ${result.errors[0] ?? ""}`
-            : `${result.synced} deadline${result.synced === 1 ? "" : "s"} on the calendar.`,
-      );
+      const parts = [];
+      if (result.total) parts.push(`${result.total} deadline${result.total === 1 ? "" : "s"} on the calendar`);
+      if (result.removed) parts.push(`${result.removed} reminder${result.removed === 1 ? "" : "s"} removed`);
+      if (result.failed) parts.push(`${result.failed} failed (${result.errors[0] ?? "see the projects"})`);
+      setMessage(parts.length ? `${parts.join("; ")}.` : "No live projects have a deadline yet.");
       await router.invalidate();
     } catch (error) {
       setMessage(error?.message || "The sync did not go through.");

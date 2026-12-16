@@ -40,7 +40,8 @@ import { loadSettings, resolveOrigin, emailFirstName, emailProjectTitle, nextPro
 import { composeActionRequest, composeClientUpdate } from "@/lib/client-message.server";
 import { attemptDelivery, deliveryView, renderEmail } from "@/lib/notification-email.server";
 import { buildCommunicationTimeline } from "@/lib/communication-timeline";
-import { deadlineOf, projectCalendarRecord, syncProjectDeadline } from "@/lib/calendar-deadline.server";
+import { projectCalendarRecord, syncProjectDeadline } from "@/lib/calendar-deadline.server";
+import { deadlineOf } from "@/lib/deadline";
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
