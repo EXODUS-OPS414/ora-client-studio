@@ -1,0 +1,99 @@
+{
+  "name": "ClientActionRequest",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "request": {
+      "type": "string",
+      "description": "What the studio asked the client to do"
+    },
+    "due_date": {
+      "type": "string",
+      "description": "Optional date the client was asked to respond by (YYYY-MM-DD)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "outstanding",
+        "resolved",
+        "cancelled"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "outstanding"
+    },
+    "requested_by_email": {
+      "type": "string"
+    },
+    "requested_by_name": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolution_note": {
+      "type": "string",
+      "description": "How the request was closed. Kept with the request after it is resolved."
+    },
+    "resolved_by_email": {
+      "type": "string"
+    },
+    "resolved_by_name": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_reason": {
+      "type": "string"
+    },
+    "cancelled_by_email": {
+      "type": "string"
+    },
+    "cancelled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    }
+  },
+  "required": [
+    "project_id",
+    "request",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

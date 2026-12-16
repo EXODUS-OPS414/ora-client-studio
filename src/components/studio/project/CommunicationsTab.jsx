@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatDateTime } from "@/lib/format";
-import { markMessageHandled, retryCalendar, retryNotification } from "@/lib/workflow-fns";
+import { retryCalendar } from "@/lib/workflow-fns";
 import { describeError } from "@/lib/useCommand";
 import { useDraft } from "@/lib/useDraft";
 import { TextInput } from "@/components/intake/fields";
-import { Button, Empty, ErrorNotice, KeyValue, Panel } from "@/components/workflow/ui";
+import { Button, ErrorNotice, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, draftKey, useProject } from "@/components/studio/project/context";
+import { ActionRequests } from "@/components/studio/project/ActionRequests";
+import { ProjectTimeline } from "@/components/studio/project/ProjectTimeline";
 
 /* ---------------- Communications ---------------- */
 
@@ -14,111 +16,40 @@ export function CommunicationsTab() {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-5">
-        <Consultations />
-        <Messages />
-        <Panel title="Post an update" id="post-update">
-          <div className="px-4 py-4">
-            <CommandAction command="post_update" label="Write an update or internal note" />
+        <Panel title="Send to the client" id="post-update">
+          <div className="space-y-4 px-4 py-4">
+            <CommandAction
+              command="post_update"
+              label="Send client update"
+              hint="Customer-visible and emailed by default when the project has an address."
+            />
+            <CommandAction
+              command="internal_note"
+              label="Add internal note"
+              hint="Private to the studio. Never notifies the client."
+            />
+            <CommandAction
+              command="request_client_action"
+              label="Request client action"
+              hint="Recorded as outstanding until you mark it resolved or cancelled."
+            />
+            <CommandAction
+              command="log_phone_follow_up"
+              label="Log phone follow-up"
+              hint="Records a call you made. Sends nothing automatically."
+            />
           </div>
         </Panel>
+        <ActionRequests />
+        <Consultations />
       </div>
-      <Deliveries />
+      <ProjectTimeline />
     </div>
   );
 }
 
-function Deliveries() {
-  const { view, reload } = useProject();
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState(null);
-  const retry = async (delivery) => {
-    if (busy) return;
-    setBusy(delivery.id);
-    setError(null);
-    try {
-      const result = await retryNotification({ data: { id: delivery.id, attempts: delivery.attempts } });
-      if (result.ok) toast.success(result.already ? "Already sent." : "Sent.");
-      else setError({ message: result.message || "Still failing. The message is kept; try again later.", retryable: true, id: delivery.id });
-      await reload();
-    } catch (err) {
-      setError({ ...describeError(err), id: delivery.id });
-    } finally {
-      setBusy("");
-    }
-  };
-  return (
-    <Panel title={`Notifications (${view.deliveries.length})`} id="notifications">
-      {view.deliveries.length ? (
-        <ul className="divide-y divide-border">
-          {view.deliveries.map((d) => (
-            <li key={d.id} id={`delivery-${d.id}`} className="scroll-mt-24 px-4 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[12.5px]">{d.subject}</p>
-                  <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-                    To {d.audience === "studio" ? "studio" : "client"} ({d.recipient || "no recipient"}) · {d.attempts} attempt{d.attempts === 1 ? "" : "s"} · {formatDateTime(d.last_attempt_at || d.created_date)}
-                  </p>
-                  {d.status !== "sent" && d.last_error ? <p className="mt-1 text-[11.5px] text-destructive">{d.last_error}</p> : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-[11px] ${d.status === "sent" ? "text-muted-foreground" : "text-destructive"}`}>{d.status}</span>
-                  {d.retryable ? (
-                    <Button variant="secondary" className="min-h-[36px]" pending={busy === d.id} onClick={() => retry(d)}>
-                      Resend
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-              {error?.id === d.id ? <ErrorNotice error={error} onRetry={() => retry(d)} className="mt-2" /> : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>No notifications recorded for this project yet.</Empty>
-      )}
-      <p className="border-t border-border px-4 py-2 text-[10.5px] text-muted-foreground">Resending sends the same message again. It never repeats the action that triggered it.</p>
-    </Panel>
-  );
-}
-
-function Messages() {
-  const { view, reload } = useProject();
-  const [busy, setBusy] = useState("");
-  const toggle = async (message) => {
-    setBusy(message.id);
-    try {
-      await markMessageHandled({ data: { id: message.id, status: message.status === "new" ? "handled" : "new" } });
-      await reload();
-    } catch (err) {
-      toast.error(describeError(err).message);
-    } finally {
-      setBusy("");
-    }
-  };
-  return (
-    <Panel title={`Client messages (${view.messages.length})`} id="messages">
-      {view.messages.length ? (
-        <ul className="divide-y divide-border">
-          {view.messages.map((m) => (
-            <li key={m.id} id={`message-${m.id}`} className="scroll-mt-24 px-4 py-3">
-              <p className="whitespace-pre-line text-[12.5px] leading-relaxed">{m.message}</p>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10.5px] text-muted-foreground">
-                  {m.name} · {formatDateTime(m.created_date)} · {m.source === "portal" ? "project page" : "website"}
-                </p>
-                <Button variant="secondary" className="min-h-[36px]" pending={busy === m.id} onClick={() => toggle(m)}>
-                  {m.status === "new" ? "Mark handled" : "Reopen"}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>No messages from the client.</Empty>
-      )}
-    </Panel>
-  );
-}
+// The separate deliveries and messages panels were replaced by one consolidated timeline
+// (ProjectTimeline.jsx) so a message and its delivery appear once, together.
 
 const CONSULT_STATUS = { required: "Times needed", proposed: "Times proposed — waiting on the client", scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled" };
 

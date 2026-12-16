@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/auth-middleware";
 import { COMMANDS, QUEUE_KEYS, QUEUES, clientConfirmed, quoteTotals } from "@/lib/workflow-model";
 import { COST_CATEGORY_KEYS, PAYMENT_METHOD_KEYS, PAYMENT_TERM_KEYS, financeSummary, policyFrom, profitability } from "@/lib/finance-model";
 import { requireAdmin, loadSettings, resolveOrigin } from "@/lib/studio-core.server";
+import { renderEmail } from "@/lib/notification-email.server";
+import { composeActionRequest, composeClientUpdate } from "@/lib/client-message.server";
 import {
   CommandError,
   clientProjectSummary,
@@ -109,6 +111,16 @@ const INPUTS = {
   }),
   set_revision_allowance: z.object({ allowance: z.number().int().min(0).max(10), reason: text(500) }),
   post_update: z.object({ message: text(2000), visible_to_client: z.boolean().optional(), send_email: z.boolean().optional() }),
+  internal_note: z.object({ message: z.string().trim().min(2).max(2000) }),
+  request_client_action: z.object({ request: z.string().trim().min(2).max(2000), due_date: optionalText(10), send_email: z.boolean().optional() }),
+  resolve_client_action: z.object({ action_id: id, resolution: z.string().trim().min(2).max(1000) }),
+  cancel_client_action: z.object({ action_id: id, reason: z.string().trim().min(2).max(1000) }),
+  log_phone_follow_up: z.object({
+    occurred_at: isoDate,
+    outcome: z.string().trim().min(2).max(1000),
+    notes: optionalText(2000),
+    next_follow_up_at: optionalText(10),
+  }),
   review_file: z.object({ file_id: id, outcome: z.enum(["accepted", "needs_replacement"]), note: optionalText(1000) }),
   add_files: z.object({ files: z.array(fileInput).min(1).max(10), visible_to_client: z.boolean().optional() }),
   share_file: z.object({ file_id: id, visible_to_client: z.boolean() }),
@@ -398,6 +410,48 @@ export const deleteQuoteDraft = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 /* Notifications and calendar                                          */
 /* ------------------------------------------------------------------ */
+
+// What the client will actually receive, rendered by the same composer and the same renderer the
+// delivery uses. Nothing is sent and nothing is written: the studio is only looking.
+export const previewClientMessage = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      project_id: id,
+      command: z.enum(["post_update", "request_client_action"]),
+      message: optionalText(2000),
+      request: optionalText(2000),
+      due_date: optionalText(10),
+      origin: optionalText(200),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    requireAdmin(context.user);
+    const sr = context.getBase44().asServiceRole;
+    const project = await findProject(sr, { project_id: data.project_id });
+    if (!project) fail(404, "Project not found");
+    const settings = await loadSettings(sr);
+    const studioEmail = settings.studio_email || "";
+    const recipient = String(project.client_email ?? "").trim().toLowerCase();
+    const note =
+      data.command === "request_client_action"
+        ? composeActionRequest(project, { request: data.request, due_date: data.due_date }, { studioEmail })
+        : composeClientUpdate(project, { message: data.message }, { studioEmail });
+    return {
+      has_email: !!recipient,
+      recipient,
+      reply_to: studioEmail,
+      project_reference: project.project_code,
+      client_confirmed: clientConfirmed(project),
+      subject: note.subject,
+      heading: note.heading,
+      rows: note.rows,
+      body: note.body,
+      cta: note.cta,
+      // Without an address nothing is delivered, so no email is shown as if it would be sent.
+      html: recipient ? renderEmail({ ...note, href: `${resolveOrigin(data.origin)}${note.cta.path}` }) : "",
+    };
+  });
 
 export const retryNotification = createServerFn({ method: "POST" })
   .middleware([requireUser])

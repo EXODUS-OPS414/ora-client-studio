@@ -20,6 +20,12 @@ export const QC_CHECKLIST = [
 ];
 
 const due = (label = "Due", offset = 1) => ({ name: "next_action_due", label, type: "date", required: true, defaultValue: todayInput(offset) });
+// A local "now" for a form that records when something happened.
+const nowInput = () => {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+};
 const nextAction = (hint) => ({ name: "next_action", label: "Next action", required: true, hint });
 
 export const ACTION_SPECS = {
@@ -341,16 +347,77 @@ export const ACTION_SPECS = {
     tone: "danger",
     fields: [{ name: "reason", label: "Reason", type: "textarea", required: true, hint: "Internal." }, nextAction("e.g. “Send revised quote”"), due("Due", 1)],
   },
-  post_update: {
-    title: "Post an update",
-    submit: "Post",
-    success: "Posted.",
+  // The three separate communication actions. A client update is customer-visible and emailed by
+  // default whenever the project has an address; an internal note can never reach the client.
+  post_update: (project) => ({
+    title: "Send client update",
+    submit: "Send update",
+    success: "Update saved.",
+    preview: "client_message",
     fields: [
-      { name: "message", label: "Message", type: "textarea", required: true },
-      { name: "visible_to_client", label: "Show on the client's project page", type: "checkbox" },
-      { name: "send_email", label: "Also email the client", type: "checkbox", showIf: (v) => v.visible_to_client },
+      { name: "message", label: "Update", type: "textarea", required: true, hint: "The client sees this on their project page." },
+      { name: "visible_to_client", label: "Show on the client's project page", type: "checkbox", defaultValue: true },
+      ...(project.client_email
+        ? [{ name: "send_email", label: `Also email ${project.client_email}`, type: "checkbox", defaultValue: true, showIf: (v) => v.visible_to_client }]
+        : []),
+    ],
+  }),
+  internal_note: {
+    title: "Add internal note",
+    submit: "Save note",
+    success: "Internal note saved. The client is not notified.",
+    fields: [
+      {
+        name: "message",
+        label: "Internal note",
+        type: "textarea",
+        required: true,
+        hint: "Studio only. Never shown to the client and never emailed.",
+      },
     ],
   },
+  request_client_action: {
+    title: "Request a client action",
+    submit: "Send request",
+    success: "Request recorded.",
+    preview: "client_message",
+    fields: [
+      { name: "request", label: "What do you need from the client?", type: "textarea", required: true, hint: "e.g. “Confirm the size run” or “Approve the artwork proof”." },
+      { name: "due_date", label: "Respond by (optional)", type: "day", hint: "Recorded as the deadline and shown in the request email." },
+    ],
+  },
+  resolve_client_action: {
+    title: "Mark resolved",
+    submit: "Mark resolved",
+    success: "Request marked resolved.",
+    fields: [
+      {
+        name: "resolution",
+        label: "How it was resolved",
+        type: "textarea",
+        required: true,
+        hint: "Internal record. A reply from the client does not resolve a request by itself.",
+      },
+    ],
+  },
+  cancel_client_action: {
+    title: "Cancel request",
+    submit: "Cancel request",
+    success: "Request cancelled.",
+    tone: "danger",
+    fields: [{ name: "reason", label: "Why it is cancelled", type: "textarea", required: true, hint: "Kept with the request in its history." }],
+  },
+  log_phone_follow_up: () => ({
+    title: "Log phone follow-up",
+    submit: "Save call",
+    success: "Phone follow-up logged. Nothing was sent to the client.",
+    fields: [
+      { name: "occurred_at", label: "Date and time", type: "datetime", required: true, defaultValue: nowInput() },
+      { name: "outcome", label: "Outcome", type: "textarea", required: true, hint: "What was agreed on the call." },
+      { name: "notes", label: "Internal notes", type: "textarea", hint: "Studio only." },
+      { name: "next_follow_up_at", label: "Next follow-up (optional)", type: "day" },
+    ],
+  }),
   require_consultation: {
     title: "Flag consultation required",
     submit: "Flag",

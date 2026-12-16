@@ -303,11 +303,53 @@ export const COMMANDS = {
   },
   post_update: {
     actor: "studio",
-    label: "Post update",
+    label: "Send client update",
     from: ["*any"],
     to: null,
     versioned: false,
     requires: ["message"],
+  },
+  // The studio's three separate communication actions. An internal note can never notify the
+  // client; a client action request is recorded as outstanding until someone closes it.
+  internal_note: {
+    actor: "studio",
+    label: "Add internal note",
+    from: ["*any"],
+    to: null,
+    versioned: false,
+    requires: ["message"],
+  },
+  request_client_action: {
+    actor: "studio",
+    label: "Request client action",
+    from: ["*any"],
+    to: null,
+    versioned: false,
+    requires: ["request"],
+  },
+  resolve_client_action: {
+    actor: "studio",
+    label: "Mark action resolved",
+    from: ["*any"],
+    to: null,
+    versioned: false,
+    requires: ["action_id", "resolution"],
+  },
+  cancel_client_action: {
+    actor: "studio",
+    label: "Cancel action request",
+    from: ["*any"],
+    to: null,
+    versioned: false,
+    requires: ["action_id", "reason"],
+  },
+  log_phone_follow_up: {
+    actor: "studio",
+    label: "Log phone follow-up",
+    from: ["*any"],
+    to: null,
+    versioned: false,
+    requires: ["occurred_at", "outcome"],
   },
   review_file: {
     actor: "studio",
@@ -700,6 +742,26 @@ export function checkCommand(command, project, input = {}, facts = {}) {
     case "request_consultation":
       if (facts.openConsultation) return fail("duplicate", "A consultation is already open for this project.");
       break;
+    case "request_client_action": {
+      const due = String(input.due_date ?? "").trim();
+      if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return fail("invalid_input", "Enter the respond-by date as a calendar date.", ["due_date"]);
+      break;
+    }
+    case "resolve_client_action":
+    case "cancel_client_action": {
+      const action = facts.action;
+      if (!action) return fail("not_found", "Action request not found.");
+      if (action.status !== "outstanding") return fail("invalid_subject", "That request is already closed.");
+      break;
+    }
+    case "log_phone_follow_up": {
+      const at = Date.parse(String(input.occurred_at ?? ""));
+      if (Number.isNaN(at)) return fail("invalid_input", "Enter the date and time of the call.", ["occurred_at"]);
+      if (input.next_follow_up_at && !/^\d{4}-\d{2}-\d{2}$/.test(String(input.next_follow_up_at).trim())) {
+        return fail("invalid_input", "Enter the next follow-up as a calendar date.", ["next_follow_up_at"]);
+      }
+      break;
+    }
     case "review_file":
       if (!facts.file) return fail("not_found", "File not found.");
       if (!["accepted", "needs_replacement"].includes(input.outcome)) return fail("invalid_input", "Choose an outcome.");

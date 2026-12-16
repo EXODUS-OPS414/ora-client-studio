@@ -5,6 +5,7 @@ import { useCommand } from "@/lib/useCommand";
 import { studioCommand } from "@/lib/workflow-fns";
 import { ActionForm, ActionToggle } from "@/components/workflow/ui";
 import { actionSpec } from "@/components/studio/project/actions";
+import { ClientMessagePreview } from "@/components/studio/project/ClientMessagePreview";
 
 const ProjectCtx = createContext(null);
 
@@ -52,6 +53,11 @@ export function CommandAction({ command, label, hint, variant = "secondary", hid
           cmd.clearError();
           setOpenAction("");
         }}
+        preview={
+          spec.preview === "client_message"
+            ? (values) => <ClientMessagePreview project={view.project} command={command} values={values} clientLink={view.client_link} />
+            : undefined
+        }
         onSubmit={async (input) => {
           const result = await cmd.run(command, spec.transform ? spec.transform(input) : input, { success: spec.success });
           if (result.ok) setOpenAction("");

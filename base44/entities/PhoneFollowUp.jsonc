@@ -1,0 +1,66 @@
+{
+  "name": "PhoneFollowUp",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the call or message exchange happened"
+    },
+    "outcome": {
+      "type": "string",
+      "description": "What came of the conversation"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes. Never shown to the client."
+    },
+    "next_follow_up_at": {
+      "type": "string",
+      "description": "Optional date for the next follow-up (YYYY-MM-DD)"
+    },
+    "logged_by_email": {
+      "type": "string"
+    },
+    "logged_by_name": {
+      "type": "string"
+    },
+    "command_id": {
+      "type": "string",
+      "description": "Idempotency key of the command that created this record"
+    }
+  },
+  "required": [
+    "project_id",
+    "occurred_at",
+    "outcome"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

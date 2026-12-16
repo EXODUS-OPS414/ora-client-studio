@@ -36,7 +36,10 @@ import {
 } from "@/lib/workflow-model";
 import { PAYMENT_METHODS, PAYMENT_TERMS, clientFinance, financeCache, financeSummary, isNetTerms, money, policyFrom, profitability } from "@/lib/finance-model";
 import { STATUS_LABEL } from "@/lib/intakeOptions";
-import { loadSettings, resolveOrigin, logAutomation, emailFirstName, emailProjectTitle, nextProjectCode, sendAndLog } from "@/lib/studio-core.server";
+import { loadSettings, resolveOrigin, emailFirstName, emailProjectTitle, nextProjectCode, sendAndLog } from "@/lib/studio-core.server";
+import { composeActionRequest, composeClientUpdate } from "@/lib/client-message.server";
+import { attemptDelivery, deliveryView, renderEmail } from "@/lib/notification-email.server";
+import { buildCommunicationTimeline } from "@/lib/communication-timeline";
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -93,7 +96,7 @@ export const isOwner = (user, project) =>
 
 export async function loadFacts(sr, project) {
   const project_id = project.id;
-  const [quotes, approvals, rounds, consultations, files, payments, costs, supplierOrders, qcChecks, fulfillments, issues, settings] = await Promise.all([
+  const [quotes, approvals, rounds, consultations, files, payments, costs, supplierOrders, qcChecks, fulfillments, issues, actionRequests, phoneFollowUps, settings] = await Promise.all([
     rows(sr.entities.Quote, { project_id }, "-version", 50),
     rows(sr.entities.Approval, { project_id }, "-created_date", 100),
     rows(sr.entities.RevisionRound, { project_id }, "number", 50),
@@ -105,6 +108,8 @@ export async function loadFacts(sr, project) {
     rows(sr.entities.QualityCheck, { project_id }, "-created_date", 20),
     rows(sr.entities.ProjectFulfillment, { project_id }, "-created_date", 5),
     rows(sr.entities.ProjectIssue, { project_id }, "-created_date", 50),
+    rows(sr.entities.ClientActionRequest, { project_id }, "-created_date", 100),
+    rows(sr.entities.PhoneFollowUp, { project_id }, "-occurred_at", 100),
     loadSettings(sr),
   ]);
   const acceptedQuote = quotes.find((q) => q.status === "accepted") ?? null;
@@ -124,6 +129,8 @@ export async function loadFacts(sr, project) {
     qcChecks,
     fulfillment: fulfillments[0] ?? null,
     issues,
+    actionRequests,
+    phoneFollowUps,
     settings,
     finance,
     acceptedQuote,
@@ -142,6 +149,7 @@ function subjectFacts(command, facts, input) {
   if (input.approval_id) out.approval = facts.approvals.find((a) => a.id === input.approval_id) ?? null;
   if (input.consultation_id) out.consultation = facts.consultations.find((c) => c.id === input.consultation_id) ?? null;
   if (input.file_id) out.file = facts.files.find((f) => f.id === input.file_id) ?? null;
+  if (input.action_id) out.action = facts.actionRequests.find((a) => a.id === input.action_id) ?? null;
   if (input.file_ids) {
     const wanted = new Set(input.file_ids);
     out.files = facts.files.filter((f) => wanted.has(f.id));
@@ -959,23 +967,103 @@ function planCommand(command, ctx) {
     }
 
     case "post_update": {
-      const visible = input.visible_to_client === true;
-      event(visible ? "studio_update" : "internal_note", clip(input.message, 2000), {
-        client_summary: visible ? clip(input.message, 2000) : "",
+      // Client update: customer-visible and emailed by default when the project has an address.
+      // The note comes from the same composer the studio previews, so the two always agree.
+      const visible = input.visible_to_client !== false;
+      const message = clip(input.message, 2000);
+      const emailed = visible && input.send_email !== false && !!lower(project.client_email);
+      event(visible ? "studio_update" : "internal_note", message, {
+        client_summary: visible ? message : "",
         visible_to_client: visible,
+        details: { emailed, client_email: lower(project.client_email) },
       });
-      if (visible && input.send_email) {
-        plan.notify.push({
-          audience: "client",
-          kind: "studio_update",
-          subject: `An update on your project — ${code}`,
-          heading: "An update from the studio.",
-          intro: `About ${emailProjectTitle(project.title)}:`,
-          rows: [["Project reference", code]],
-          body: clip(input.message, 2000),
-          cta: { label: "Open your project", path: `/projects/${code}?tab=messages` },
-        });
-      }
+      if (emailed) plan.notify.push(composeClientUpdate(project, { message }, { studioEmail: facts.settings?.studio_email }));
+      break;
+    }
+
+    case "internal_note": {
+      // Private to the studio: no client summary and never a notification.
+      event("internal_note", clip(input.message, 2000), { visible_to_client: false, details: { internal: true } });
+      break;
+    }
+
+    case "request_client_action": {
+      const request = clip(input.request, 2000);
+      const due = String(input.due_date ?? "").trim();
+      const emailed = input.send_email !== false && !!lower(project.client_email);
+      plan.ops.push({
+        op: "create",
+        entity: "ClientActionRequest",
+        as: "action",
+        data: {
+          project_id: project.id,
+          project_code: code,
+          request,
+          due_date: due,
+          status: "outstanding",
+          requested_by_email: actor.email,
+          requested_by_name: by,
+          requested_at: at,
+        },
+      });
+      event("client_action_requested", request, {
+        client_summary: request,
+        visible_to_client: true,
+        subject_type: "ClientActionRequest",
+        details: { due_date: due, emailed },
+      });
+      if (emailed) plan.notify.push(composeActionRequest(project, { request, due_date: due }, { studioEmail: facts.settings?.studio_email }));
+      break;
+    }
+
+    case "resolve_client_action": {
+      const action = facts.action;
+      plan.ops.push({
+        op: "update",
+        entity: "ClientActionRequest",
+        id: action.id,
+        data: {
+          status: "resolved",
+          resolution_note: clip(input.resolution, 1000),
+          resolved_by_email: actor.email,
+          resolved_by_name: by,
+          resolved_at: at,
+        },
+      });
+      event("client_action_resolved", `${clip(action.request, 200)} — resolved: ${clip(input.resolution, 800)}`, { details: { action_id: action.id } });
+      break;
+    }
+
+    case "cancel_client_action": {
+      const action = facts.action;
+      plan.ops.push({
+        op: "update",
+        entity: "ClientActionRequest",
+        id: action.id,
+        data: { status: "cancelled", cancel_reason: clip(input.reason, 1000), cancelled_by_email: actor.email, cancelled_at: at },
+      });
+      event("client_action_cancelled", `${clip(action.request, 200)} — cancelled: ${clip(input.reason, 800)}`, { details: { action_id: action.id } });
+      break;
+    }
+
+    case "log_phone_follow_up": {
+      const next = String(input.next_follow_up_at ?? "").trim();
+      plan.ops.push({
+        op: "create",
+        entity: "PhoneFollowUp",
+        as: "call",
+        data: {
+          project_id: project.id,
+          project_code: code,
+          occurred_at: nowIso(input.occurred_at),
+          outcome: clip(input.outcome, 1000),
+          notes: clip(input.notes, 2000),
+          next_follow_up_at: next,
+          logged_by_email: actor.email,
+          logged_by_name: by,
+        },
+      });
+      event("phone_follow_up", `Phone follow-up: ${clip(input.outcome, 800)}${next ? ` · next ${next}` : ""}`, { details: { next_follow_up_at: next } });
       break;
     }
 
@@ -1632,41 +1720,6 @@ async function ensureDelivery(sr, { note, project, command_id, event_id, setting
   return attemptDelivery(sr, delivery, project);
 }
 
-async function attemptDelivery(sr, delivery, project) {
-  const at = new Date().toISOString();
-  let status = "sent";
-  let error = "";
-  try {
-    const result = await sr.integrations.Core.SendEmail(delivery.payload);
-    if (result && result.success === false) {
-      status = "failed";
-      error = result.message || result.reason || "Email refused by provider";
-    }
-  } catch (err) {
-    status = "failed";
-    error = String(err?.message ?? err).slice(0, 300);
-  }
-  const updated = await sr.entities.NotificationDelivery.update(delivery.id, {
-    status,
-    attempts: Number(delivery.attempts ?? 0) + 1,
-    last_attempt_at: at,
-    last_error: error,
-    ...(status === "sent" ? { sent_at: at } : {}),
-  });
-  try {
-    await logAutomation(sr, {
-      event: `${delivery.kind}_email`,
-      status: status === "sent" ? "success" : "failed",
-      message: status === "sent" ? "Handed to email provider" : error,
-      project: project ?? { id: delivery.project_id, project_code: delivery.project_code },
-      recipient: delivery.recipient,
-    });
-  } catch {
-    // The delivery record is the source of truth; the log is a convenience.
-  }
-  return { ...delivery, ...updated };
-}
-
 // Resends exactly the stored message. attempts is the count the caller saw: a second tap, or a
 // retry someone else already made, returns the current record instead of sending again.
 export async function retryDelivery(sr, { id, attempts }) {
@@ -1688,54 +1741,8 @@ export async function retryDelivery(sr, { id, attempts }) {
   return { ok: updated.status === "sent", delivery: deliveryView(updated), message: updated.status === "sent" ? "" : updated.last_error };
 }
 
-export const deliveryView = (d) => ({
-  id: d.id,
-  project_id: d.project_id,
-  project_code: d.project_code,
-  kind: d.kind,
-  audience: d.audience,
-  recipient: d.recipient,
-  subject: d.subject,
-  status: d.status,
-  attempts: d.attempts ?? 0,
-  last_error: d.last_error ?? "",
-  last_attempt_at: d.last_attempt_at ?? "",
-  sent_at: d.sent_at ?? "",
-  created_date: d.created_date,
-  retryable: d.status !== "sent" && !!d.payload,
-});
-
-const escapeHtml = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-
-// The layout of the studio's MJML templates (base44/emails), rendered as plain table HTML so
-// workflow emails need no new template files. Every dynamic value is escaped.
-export function renderEmail({ eyebrow, heading, intro, rows: lines = [], body, href, cta }) {
-  const paragraphs = String(body ?? "")
-    .split(/\n{2,}/)
-    .filter((p) => p.trim())
-    .map((p) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#252525">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-    .join("");
-  const table = lines
-    .map(([label, value]) => `<tr><td style="padding:6px 0;font-size:13px;color:#666055;width:150px;vertical-align:top">${escapeHtml(label)}</td><td style="padding:6px 0;font-size:13px;color:#252525">${escapeHtml(value)}</td></tr>`)
-    .join("");
-  const button = href && cta
-    ? `<tr><td style="padding:26px 36px 34px;background:#ffffff"><a href="${escapeHtml(href)}" style="display:inline-block;background:#252525;color:#F2EBDD;text-decoration:none;font-weight:600;font-size:14px;padding:14px 26px">${escapeHtml(cta.label)}</a></td></tr>`
-    : "";
-  const top = eyebrow
-    ? `<td style="background:#252525;padding:24px 36px;color:#F2EBDD;font-size:9px;letter-spacing:3px">${escapeHtml(eyebrow)}</td>`
-    : `<td style="background:#252525;padding:28px 36px"><div style="color:#F2EBDD;font-family:Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:3px">ORA</div><div style="color:#F2EBDD;font-size:9px;letter-spacing:3px;padding-top:6px">COLLECTIVE STUDIOS</div></td>`;
-  return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#F2EBDD;font-family:Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EBDD"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%">
-<tr>${top}</tr>
-<tr><td style="background:#ffffff;padding:36px 36px 8px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#252525">${escapeHtml(heading)}</div>${intro ? `<p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#666055">${escapeHtml(intro)}</p>` : ""}</td></tr>
-${table ? `<tr><td style="background:#ffffff;padding:18px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E2D9C8;padding-top:8px">${table}</table></td></tr>` : ""}
-${paragraphs ? `<tr><td style="background:#ffffff;padding:18px 36px 0">${paragraphs}</td></tr>` : ""}
-${button || `<tr><td style="background:#ffffff;padding:0 36px 30px"></td></tr>`}
-<tr><td style="padding:18px 36px 24px;font-size:11px;color:#666055">ORA Collective Studios · Reply to this email or use your project page to reach the studio.</td></tr>
-</table></td></tr></table></body></html>`;
-}
+// Rendering, the delivery view and one send attempt live in notification-email.server.js, so the
+// studio's preview and the delivered message come from the same renderer.
 
 /* ------------------------------------------------------------------ */
 /* Google Calendar (Base44 shared connector)                           */
@@ -2016,6 +2023,12 @@ export async function studioProjectView(sr, project) {
   );
   const board = await Promise.all(notes.map(async (n) => ({ ...boardNoteView(n), legacy_code_match: n.project_id !== project.id, imageUrl: await signedUrl(sr, n.image_uri) })));
   const revision = nextRevision(project, facts.rounds);
+  const events = [...history.events.map(eventView), ...history.legacy.map(legacyView)].sort((a, b) => String(b.occurred_at).localeCompare(String(a.occurred_at)));
+  const deliveryViews = deliveries.map(deliveryView);
+  const actionRequests = facts.actionRequests.map((action) => ({
+    ...action,
+    delivery: deliveryViews.find((d) => d.command_id && d.command_id === action.command_id && d.audience === "client") ?? null,
+  }));
   return {
     project,
     version: project.state_version ?? 0,
@@ -2040,11 +2053,13 @@ export async function studioProjectView(sr, project) {
     files,
     items,
     tasks,
-    deliveries: deliveries.map(deliveryView),
+    deliveries: deliveryViews,
+    action_requests: actionRequests,
+    timeline: buildCommunicationTimeline({ events, messages, deliveries: deliveryViews }),
     board,
     assignments,
     messages,
-    events: [...history.events.map(eventView), ...history.legacy.map(legacyView)].sort((a, b) => String(b.occurred_at).localeCompare(String(a.occurred_at))),
+    events,
   };
 }
 

@@ -82,7 +82,7 @@ export const todayInput = (offsetDays = 0) => new Date(Date.now() + offsetDays *
 // A form for one command, built from a field list. Text is kept as a draft on this device until
 // the command succeeds. fields: [{ name, label, type: text|textarea|date|day|datetime|checkbox|number|select,
 // required, hint, options, defaultValue, showIf }]
-export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, error, onReload, onCancel, confirm, tone = "primary", hidden = {} }) {
+export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, error, onReload, onCancel, confirm, tone = "primary", hidden = {}, preview }) {
   const initial = Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? (f.type === "checkbox" ? false : "")]));
   const [values, setValues, clearDraft, restored] = useDraft(draftKey, initial);
   const [confirmed, setConfirmed] = useState(false);
@@ -177,6 +177,7 @@ export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, e
           </Field>
         );
       })}
+      {preview ? preview(values) : null}
       {confirm ? (
         <label className="flex min-h-[40px] items-start gap-3 text-[12.5px]">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1 h-4 w-4 accent-foreground" />

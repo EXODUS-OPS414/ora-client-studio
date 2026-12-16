@@ -4,6 +4,7 @@ import { DashboardKpis } from "@/components/studio/dashboard/DashboardKpis";
 import { ActiveProjectRow } from "@/components/studio/dashboard/ActiveProjectRow";
 import { ArtworkQueue } from "@/components/studio/dashboard/ArtworkQueue";
 import { StageTrack } from "@/components/studio/dashboard/StageTrack";
+import { ProductionBoard } from "@/components/studio/dashboard/ProductionBoard";
 
 export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, onReviewFile, busyId }) {
   const projects = data?.projects ?? [];
@@ -49,6 +50,10 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
         ) : (
           <DashboardKpis kpis={data?.kpis ?? []} />
         )}
+      </div>
+
+      <div className="mt-8">
+        <ProductionBoard projects={projects} loading={loading && !data} />
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.65fr_1fr] lg:items-start">

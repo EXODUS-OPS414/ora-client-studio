@@ -11,10 +11,10 @@ import {
   ensureAssignment,
   reconcileProject,
   redeemClaim,
-  renderEmail,
   retryDelivery,
   runCommand,
 } from "../../src/lib/workflow.server.js";
+import { renderEmail } from "../../src/lib/notification-email.server.js";
 
 import { clientA, cmd, fakeBase44, fresh, seedProject, studio, toQuoteIssued, tomorrow } from "./support.mjs";
 
