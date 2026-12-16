@@ -6,6 +6,8 @@ import { PURPOSE_LABEL, STATUSES } from "@/lib/intakeOptions";
 import { downloadCsv, formatDate, isOverdue, toCsv } from "@/lib/format";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { QualificationBadge } from "@/components/studio/QualificationBadge";
+import { QUALIFICATION_LABEL, QUALIFICATION_ORDER, QUALIFICATION_VALUES } from "@/features/intake/qualification";
 
 const STATUS_VALUES = STATUSES.map((option) => option.value);
 
@@ -15,6 +17,7 @@ export const Route = createFileRoute("/_authed/studio/inquiries")({
   validateSearch: (search) => ({
     status: STATUS_VALUES.includes(search.status) ? search.status : undefined,
     purpose: typeof search.purpose === "string" && PURPOSE_LABEL[search.purpose] ? search.purpose : undefined,
+    qualification: QUALIFICATION_VALUES.includes(search.qualification) ? search.qualification : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q.slice(0, 80) : undefined,
     // Archived projects leave the working list; this shows them (and only them).
     archived: search.archived === true || search.archived === "true" ? true : undefined,
@@ -32,11 +35,13 @@ export function StudioInquiriesPage() {
   const here = useRouterState({ select: (state) => state.location.href });
   const status = filters.status ?? "";
   const purpose = filters.purpose ?? "";
+  const qualification = filters.qualification ?? "";
   const archived = !!filters.archived;
   const [search, setSearchText] = useState(filters.q ?? "");
   const setFilter = (patch) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   const setStatus = (value) => setFilter({ status: value || undefined });
   const setPurpose = (value) => setFilter({ purpose: value || undefined });
+  const setQualification = (value) => setFilter({ qualification: value || undefined });
   const setSearch = (value) => {
     setSearchText(value);
     setFilter({ q: value.trim() || undefined });
@@ -47,10 +52,11 @@ export function StudioInquiriesPage() {
     const query = {};
     if (status) query.status = status;
     if (purpose) query.purpose = purpose;
+    if (qualification) query.qualification = qualification;
     const page = await base44.entities.Project.filter(query, { sort: "-created_date", limit: 200 });
     setProjects(Array.isArray(page) ? page : (page.items ?? []));
     setLoading(false);
-  }, [status, purpose]);
+  }, [status, purpose, qualification]);
 
   useEffect(() => {
     load();
@@ -76,6 +82,8 @@ export function StudioInquiriesPage() {
       { label: "Email", value: (row) => row.client_email },
       { label: "Purpose", value: (row) => PURPOSE_LABEL[row.purpose] ?? row.purpose },
       { label: "Status", value: (row) => row.status },
+      { label: "Recommendation", value: (row) => QUALIFICATION_LABEL[row.qualification] ?? "" },
+      { label: "Missing information", value: (row) => (row.qualification_missing ?? []).join("; ") },
       { label: "Owner", value: (row) => row.owner_email },
       { label: "Quantity", value: (row) => (row.quantity_exact ? String(row.quantity_exact) : row.quantity_range) },
       { label: "Requested date", value: (row) => row.target_date },
@@ -118,7 +126,7 @@ export function StudioInquiriesPage() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-2 sm:grid-cols-[1.6fr_1fr_1fr]">
+        <div className="mt-5 grid gap-2 sm:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <label className="sr-only" htmlFor="search">
             Search projects
           </label>
@@ -155,6 +163,19 @@ export function StudioInquiriesPage() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filter by qualification"
+            value={qualification}
+            onChange={(event) => setQualification(event.target.value)}
+            className="min-h-[44px] border border-border bg-card px-3 text-[13px] focus:border-foreground focus:outline-none"
+          >
+            <option value="">All recommendations</option>
+            {QUALIFICATION_ORDER.map((value) => (
+              <option key={value} value={value}>
+                {QUALIFICATION_LABEL[value]}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -179,6 +200,7 @@ export function StudioInquiriesPage() {
                 <th className="px-4 py-3 font-medium">Project</th>
                 <th className="px-4 py-3 font-medium">Client</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Recommendation</th>
                 <th className="px-4 py-3 font-medium">Requested</th>
                 <th className="px-4 py-3 font-medium">Next action</th>
               </tr>
@@ -219,6 +241,23 @@ export function StudioInquiriesPage() {
                   <td className="px-4 py-3">
                     <StatusBadge status={project.status} />
                   </td>
+                  <td className="px-4 py-3">
+                    {project.qualification ? (
+                      <>
+                        <QualificationBadge value={project.qualification} />
+                        {project.qualification_missing?.length ? (
+                          <p className="mt-1 text-[10.5px] text-muted-foreground">
+                            Missing: {project.qualification_missing.length}
+                          </p>
+                        ) : null}
+                        {project.qualification_override_reason ? (
+                          <p className="mt-1 text-[10.5px] text-muted-foreground">Overridden</p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">—</span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3 text-[11.5px]">
                     {formatDate(project.target_date) || "Flexible"}
                   </td>
@@ -239,7 +278,7 @@ export function StudioInquiriesPage() {
               ))}
               {!loading && filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-[12.5px] text-muted-foreground">
                     No projects match these filters.
                   </td>
                 </tr>

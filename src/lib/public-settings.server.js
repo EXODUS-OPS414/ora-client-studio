@@ -1,4 +1,5 @@
-import { resolveSeasonalNote, SEASONAL_NOTE } from "@/features/intake/content";
+import { resolveSeasonalNote, SEASONAL_NOTE, GUIDELINE_DEFAULTS } from "@/features/intake/content";
+import { resolveGuidelines } from "@/features/intake/qualification";
 
 /*
  * StudioSetting holds private values (the studio notification address, the default owner's
@@ -9,6 +10,7 @@ import { resolveSeasonalNote, SEASONAL_NOTE } from "@/features/intake/content";
 export const PUBLIC_SETTINGS = {
   intake_open: true,
   intake_closed_message: "",
+  studio_phone: "",
 };
 
 // Public pages wait for this read, so a slow backend may delay them by at most this long.
@@ -20,11 +22,18 @@ export function toPublicSettings(row) {
     intake_open: typeof row?.intake_open === "boolean" ? row.intake_open : PUBLIC_SETTINGS.intake_open,
     intake_closed_message:
       typeof row?.intake_closed_message === "string" ? row.intake_closed_message : PUBLIC_SETTINGS.intake_closed_message,
+    studio_phone: typeof row?.studio_phone === "string" ? row.studio_phone : PUBLIC_SETTINGS.studio_phone,
     seasonal: resolveSeasonalNote(row),
+    // Production guidelines only — never the studio's margin, pricing or internal notes.
+    guidelines: resolveGuidelines(row),
   };
 }
 
-export const DEFAULT_PUBLIC_SETTINGS = { ...PUBLIC_SETTINGS, seasonal: { ...SEASONAL_NOTE } };
+export const DEFAULT_PUBLIC_SETTINGS = {
+  ...PUBLIC_SETTINGS,
+  seasonal: { ...SEASONAL_NOTE },
+  guidelines: { ...GUIDELINE_DEFAULTS },
+};
 
 /**
  * Reads StudioSetting with the service-role client (visitors can no longer read it) and returns

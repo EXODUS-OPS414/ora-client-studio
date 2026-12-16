@@ -1,0 +1,131 @@
+import { Chip, OptionTile, Question, TextField } from "@/components/landing/primitives";
+import { AUDIENCES, PROJECT_TYPES, PROJECT_TYPE_UNSURE } from "@/features/intake/content";
+import { asksDevelopment, asksGarments, asksQuantity, audienceIsAsked, effectiveAudience, orgNameChapter } from "@/features/intake/schema";
+import { DevelopmentQuestions } from "@/components/landing/DevelopmentQuestions";
+import { QuantityQuestion } from "@/components/landing/QuantityQuestion";
+import { ReorderQuestions } from "@/components/landing/ReorderQuestions";
+
+/** Chapter I: what the project is, who it's for, how much, and whether it needs development. */
+export function ChapterVision({ draft, errors, settings, options, onChange, onToggleGarment, onToggleReorderChange, onToggleEvaluation }) {
+  const showsAudience = audienceIsAsked(draft.project_type);
+  const orgHere = orgNameChapter(draft) === 0;
+
+  return (
+    <div className="space-y-12">
+      <Question id="q-project_type" number="01" legend="What are you looking to create?" error={errors.project_type}>
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {PROJECT_TYPES.map((type) => (
+            <OptionTile
+              key={type.value}
+              name="project_type"
+              value={type.value}
+              label={type.label}
+              note={type.note}
+              checked={draft.project_type === type.value}
+              onChange={() => onChange({ project_type: type.value })}
+            />
+          ))}
+        </div>
+        <div className="mt-3">
+          <OptionTile
+            name="project_type"
+            value={PROJECT_TYPE_UNSURE.value}
+            label={PROJECT_TYPE_UNSURE.label}
+            note={PROJECT_TYPE_UNSURE.note}
+            checked={draft.project_type === PROJECT_TYPE_UNSURE.value}
+            onChange={() => onChange({ project_type: PROJECT_TYPE_UNSURE.value })}
+          />
+        </div>
+      </Question>
+
+      {draft.project_type === "reorder" ? (
+        <ReorderQuestions
+          draft={draft}
+          errors={errors}
+          onChange={onChange}
+          onToggleChange={onToggleReorderChange}
+        />
+      ) : null}
+
+      {showsAudience ? (
+        <Question id="q-audience" number="02" legend="Who is this for?" error={errors.audience}>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {AUDIENCES.map((audience) => (
+              <OptionTile
+                key={audience.value}
+                name="audience"
+                value={audience.value}
+                label={audience.label}
+                note={audience.note}
+                checked={draft.audience === audience.value}
+                onChange={() => onChange({ audience: audience.value })}
+              />
+            ))}
+          </div>
+          {orgHere ? (
+            <TextField
+              id="q-organization_name"
+              className="mt-5 max-w-[460px]"
+              label="Organization or brand name"
+              optional={effectiveAudience(draft) === "brand"}
+              placeholder="e.g. Lakeside Hockey Association"
+              autoComplete="organization"
+              hint={effectiveAudience(draft) === "brand" ? "Leave blank if the brand doesn't have a name yet." : undefined}
+              value={draft.organization_name}
+              error={errors.organization_name}
+              onChange={(event) => onChange({ organization_name: event.target.value })}
+            />
+          ) : null}
+        </Question>
+      ) : null}
+
+      {asksGarments(draft) ? (
+        <Question
+          id="q-garments"
+          number="03"
+          legend="Which garments are you considering?"
+          hint="Select all that apply."
+          error={errors.garments}
+        >
+          <div className="flex flex-wrap gap-2">
+            {options.garments.map((garment) => (
+              <Chip
+                key={garment}
+                name="garments"
+                value={garment}
+                checked={draft.garments.includes(garment)}
+                onChange={() => onToggleGarment(garment)}
+              >
+                {garment}
+              </Chip>
+            ))}
+          </div>
+          {draft.garments.includes("Other") ? (
+            <TextField
+              id="q-garment_note"
+              className="mt-5 max-w-[460px]"
+              label="What else?"
+              optional
+              placeholder="e.g. aprons, tote bags, scarves"
+              value={draft.garment_note}
+              onChange={(event) => onChange({ garment_note: event.target.value })}
+            />
+          ) : null}
+        </Question>
+      ) : null}
+
+      {asksQuantity(draft) ? (
+        <QuantityQuestion draft={draft} errors={errors} settings={settings} onChange={onChange} />
+      ) : null}
+
+      {asksDevelopment(draft) ? (
+        <DevelopmentQuestions
+          draft={draft}
+          errors={errors}
+          onChange={onChange}
+          onToggleEvaluation={onToggleEvaluation}
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -17,12 +17,21 @@ import {
   parseContact,
 } from "@/features/intake/schema";
 import {
-  DECORATION_LABEL,
+  AUDIENCE_LABEL,
+  DEADLINE_KINDS,
+  DESIGN_COUNT_LABEL,
+  DEVELOPMENT_GOAL_LABEL,
+  EVALUATION_LABEL,
   FULFILMENT_LABEL,
-  INVOLVEMENT_OPTION_LABEL,
+  LOW_VOLUME_LABEL,
+  PROCESS_STAGE_LABEL,
   PROJECT_TYPE_LABEL,
+  QUANTITY_BAND_LABEL,
+  REORDER_CHANGE_LABEL,
+  SERVICE_LABEL,
   quantityLabel,
 } from "@/features/intake/content";
+import { nextStepCopy, nextStepFor, qualify } from "@/features/intake/qualification";
 import { issueClaim } from "@/lib/workflow.server";
 
 // A second submission from the same contact with the same request inside this window is treated
@@ -31,7 +40,9 @@ const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
 /** The quantity as the studio reads it. A page from before exact counts sends a range label instead. */
 export function intakeQuantityLabel(data) {
-  return quantityLabel(data) || (data.quantity ? String(data.quantity) : "Not sure yet");
+  const label = quantityLabel(data) || (data.quantity ? String(data.quantity) : "");
+  if (label) return label;
+  return data.sample_first ? "Sample or prototype first" : "Not sure yet";
 }
 
 /** "2026-12-20" → "December 20, 2026" for messages people read. */
@@ -145,26 +156,44 @@ function refusal(status, message) {
 /* Public: landing intake submission                                    */
 /* ------------------------------------------------------------------ */
 
+const deadlineText = (data) =>
+  data.deadline_kind === "fixed_date"
+    ? `${longDay(data.requested_date)} (requested, not confirmed)${data.deadline_is_event ? " — tied to a fixed event" : ""}`
+    : (DEADLINE_KINDS.find((k) => k.value === data.deadline_kind)?.label ?? "");
+
 function buildLandingBrief(data, contact) {
-  const forWhom =
-    data.order_type === "organization"
-      ? `For — ${data.organization_name}`
-      : data.order_type === "individual"
-        ? "For — an individual"
-        : "";
+  const forWhom = [AUDIENCE_LABEL[data.audience], data.organization_name].filter(Boolean).join(" — ");
+  const services = (data.services ?? []).map((s) => SERVICE_LABEL[s] ?? s);
+  const development = [
+    DEVELOPMENT_GOAL_LABEL[data.development_goal],
+    (data.development_evaluate ?? []).map((e) => EVALUATION_LABEL[e] ?? e).join(", "),
+    data.development_future_quantity
+      ? `later quantity ${QUANTITY_BAND_LABEL[data.development_future_quantity] ?? data.development_future_quantity}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return [
     `Project type — ${PROJECT_TYPE_LABEL[data.project_type] ?? data.project_type}`,
-    forWhom,
-    `Garments — ${data.garments.join(", ")}`,
-    `Quantity — ${intakeQuantityLabel(data)}`,
-    `Decoration — ${(data.decoration_methods ?? []).map((m) => DECORATION_LABEL[m] ?? m).join(", ") || "Not sure yet"}`,
-    `Development stage — ${data.development_stage}`,
-    `Involvement — ${INVOLVEMENT_OPTION_LABEL[data.involvement] ?? data.involvement}`,
-    `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Not sure yet"}`,
-    data.requested_date ? `Requested by — ${longDay(data.requested_date)} (not yet confirmed)` : "",
+    forWhom ? `For — ${forWhom}` : "",
+    data.garments.length ? `Garments — ${[...data.garments, data.garment_note].filter(Boolean).join(", ")}` : "",
+    `Quantity — ${intakeQuantityLabel(data)}${data.sample_first ? " (sample or prototype first)" : ""}`,
+    data.low_volume_reason
+      ? `Below the usual minimum because — ${LOW_VOLUME_LABEL[data.low_volume_reason] ?? data.low_volume_reason}`
+      : "",
+    services.length ? `ORA to handle — ${services.join(", ")}` : "",
+    data.process_stage ? `Stage — ${PROCESS_STAGE_LABEL[data.process_stage] ?? data.process_stage}` : "",
+    development ? `Development — ${development}` : "",
+    data.reorder_reference ? `Previous project — ${data.reorder_reference}` : "",
+    (data.reorder_changes ?? []).length
+      ? `Changing — ${data.reorder_changes.map((c) => REORDER_CHANGE_LABEL[c] ?? c).join(" ")}`
+      : "",
+    data.design_count ? `Separate designs — ${DESIGN_COUNT_LABEL[data.design_count] ?? data.design_count}` : "",
+    data.deadline_kind ? `Timing — ${deadlineText(data)}` : "",
+    `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Still determining"}`,
     data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
     data.details.trim() ? `Details — ${data.details.trim()}` : "",
-    `Reply by — ${contact.kind === "email" ? "email" : "phone"} (${contact.value})`,
+    `Reply by — ${data.preferred_contact === "phone" && data.phone ? `phone (${data.phone})` : `email (${contact.value})`}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -191,11 +220,12 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
       email_status: existing[0].email_status,
       response_hours: settings.response_hours,
       business_hours: settings.business_hours,
+      next_step: nextStepFor(existing[0].qualification),
       duplicate: true,
     };
   }
 
-  const contact = parseContact(data.contact);
+  const contact = parseContact(data.email || data.contact);
   const twin = await recentTwin(sr, contact, data, now);
   if (twin) {
     return {
@@ -204,16 +234,23 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
       email_status: twin.email_status,
       response_hours: settings.response_hours,
       business_hours: settings.business_hours,
+      next_step: nextStepFor(twin.qualification),
       duplicate: true,
     };
   }
+
+  // Qualification is computed here, on the server, from the answers — never trusted from the
+  // browser. It advises the studio; it never rejects, prices or approves the project.
+  const qualification = qualify(data, settings);
+  const nextStep = nextStepFor(qualification.outcome);
+  const nextStepMessage = nextStepCopy(qualification.outcome);
   const files = await verifyFiles(sr, data.files, fetchImpl);
   // The project joins a portal account only when ownership of the address is shown: here, by
   // submitting while signed in as that same address. Otherwise the confirmation email carries a
   // single-use claim link, and until it is used the project appears in nobody's portal.
   const signedInMatch = contact.kind === "email" && !!user?.email && String(user.email).toLowerCase() === contact.value;
   const name = data.name.trim();
-  const organization = data.order_type === "organization" ? data.organization_name.trim() : "";
+  const organization = data.organization_name.trim();
   const qtyLabel = intakeQuantityLabel(data);
   const exact = data.quantity_undecided ? null : (data.quantity_exact ?? null);
   const typeLabel = PROJECT_TYPE_LABEL[data.project_type] ?? "Project";
@@ -232,24 +269,48 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     priority: "normal",
     client_name: name,
     client_email: contact.kind === "email" ? contact.value : "",
-    client_phone: contact.kind === "phone" ? contact.value : "",
-    preferred_contact: contact.kind === "email" ? "Email" : "Phone",
+    client_phone: data.phone.trim() || (contact.kind === "phone" ? contact.value : ""),
+    preferred_contact: data.preferred_contact === "phone" && data.phone ? "Phone" : "Email",
     description: data.details.trim(),
     garment_categories: data.garments,
+    garment_note: data.garment_note || "",
     quantity_range: qtyLabel,
-    ...(data.order_type ? { order_type: data.order_type } : {}),
+    order_type: ["organization", "brand", "team"].includes(data.audience) ? "organization" : data.audience === "personal" ? "individual" : undefined,
+    audience: data.audience || "",
     organization_name: organization,
     ...(exact ? { quantity_exact: exact } : {}),
     quantity_undecided: !!data.quantity_undecided,
+    quantity_band: data.quantity_band || "",
+    sample_first: !!data.sample_first,
+    low_volume_reason: data.low_volume_reason || "",
+    design_count: data.design_count || "",
+    services: data.services ?? [],
+    process_stage: data.process_stage || "",
+    development_goal: data.development_goal || "",
+    development_evaluate: data.development_evaluate ?? [],
+    development_future_quantity: data.development_future_quantity || "",
+    reorder_reference: data.reorder_reference || "",
+    reorder_prior_email: data.reorder_prior_email || "",
+    reorder_changes: data.reorder_changes ?? [],
+    deadline_kind: data.deadline_kind || "",
+    deadline_is_event: !!data.deadline_is_event,
     decoration_methods: data.decoration_methods ?? [],
     fulfilment_method: data.fulfilment_method || "undecided",
     target_date: data.requested_date || "",
-    development_stage: data.development_stage,
     artwork_status: files.length ? "Files attached at intake" : "",
     client_summary: brief,
     internal_notes: "Source: landing intake",
     owner_email: owner,
-    next_action: "Review inquiry and confirm scope",
+    // Qualification advises the studio; production status stays exactly as the workflow owns it.
+    qualification: qualification.outcome,
+    qualification_reason: qualification.reason,
+    qualification_missing: qualification.missing,
+    qualification_next_action: qualification.nextAction,
+    qualification_guideline: qualification.guideline,
+    consultation_recommended: qualification.consultationRecommended,
+    manual_review_required: qualification.manualReviewRequired,
+    qualification_computed_at: new Date(now).toISOString(),
+    next_action: qualification.nextAction || "Review inquiry and confirm scope",
     next_action_due: dueDate,
     submitted_at: new Date(now).toISOString(),
     intake_seconds: data.intake_seconds,
@@ -260,17 +321,24 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     ...(signedInMatch ? { client_confirmed_at: new Date(now).toISOString(), client_confirmed_via: "signed_in_submission" } : {}),
   });
 
-  await sr.entities.ProjectLineItem.bulkCreate(
-    data.garments.map((garment, index) => ({
-      project_id: project.id,
-      project_code: projectCode,
-      garment_category: garment,
-      // One garment: the whole count is its count. Several: the split is settled at quoting.
-      quantity: data.garments.length === 1 ? (exact ? String(exact) : qtyLabel) : "",
-      notes: data.garments.length > 1 ? `Part of ${qtyLabel.toLowerCase()} in total` : "",
-      sort_order: index,
-    })),
-  );
+  if (data.garments.length) {
+    await sr.entities.ProjectLineItem.bulkCreate(
+      data.garments.map((garment, index) => ({
+        project_id: project.id,
+        project_code: projectCode,
+        garment_category: garment,
+        // One garment: the whole count is its count. Several: the split is settled at quoting.
+        quantity: data.garments.length === 1 ? (exact ? String(exact) : qtyLabel) : "",
+        notes:
+          garment === "Other" && data.garment_note
+            ? data.garment_note
+            : data.garments.length > 1
+              ? `Part of ${qtyLabel.toLowerCase()} in total`
+              : "",
+        sort_order: index,
+      })),
+    );
+  }
 
   if (files.length) {
     await sr.entities.ProjectFile.bulkCreate(
@@ -314,14 +382,22 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     project_id: project.id,
     project_code: projectCode,
     title: `Review new inquiry — ${title}`,
-    notes: `Reply by ${contact.kind} (${contact.value}). Quantity: ${qtyLabel}.${data.requested_date ? ` Requested by ${longDay(data.requested_date)}.` : ""}`,
+    notes: [
+      `Reply by ${data.preferred_contact === "phone" && data.phone ? `phone (${data.phone})` : `email (${contact.value})`}.`,
+      `Quantity: ${qtyLabel}.`,
+      `Recommendation: ${qualification.reason}`,
+      qualification.missing.length ? `Missing: ${qualification.missing.join("; ")}.` : "",
+      data.requested_date ? `Requested by ${longDay(data.requested_date)}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     assignee_email: owner,
     due_date: dueDate,
     priority: "high",
     status: "open",
   });
 
-  const garments = data.garments.join(", ");
+  const garments = [...data.garments, data.garment_note].filter(Boolean).join(", ") || "To be discussed with the studio";
 
   // Lead notification to the studio — always, whichever contact method the client chose.
   if (settings.studio_email) {
@@ -384,6 +460,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         response_window: `within ${settings.response_hours} business hours`,
         business_hours: settings.business_hours,
         portal_url: portalUrl,
+        next_step: `${nextStepMessage.title} ${nextStepMessage.body}`,
         app_name: "ORA Collective Studios",
       },
       event: "inquiry_confirmation_email",
@@ -399,6 +476,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     email_status: emailStatus,
     response_hours: settings.response_hours,
     business_hours: settings.business_hours,
+    next_step: nextStep,
     duplicate: false,
   };
 }

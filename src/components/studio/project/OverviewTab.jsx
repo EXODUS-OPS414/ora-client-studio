@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, isOverdue, relativeDays } from "@/lib/forma
 import { ProjectTasks } from "@/components/studio/ProjectTasks";
 import { Empty, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, useProject } from "@/components/studio/project/context";
+import { QualificationPanel } from "@/components/studio/project/QualificationPanel";
 
 const STATE_ACTIONS = ["review_inquiry", "start_creative", "resume_project", "hold_project", "cancel_project"];
 
@@ -15,6 +16,7 @@ export function OverviewTab() {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
+        <QualificationPanel />
         {project.status === "on_hold" ? (
           <Panel title="On hold" id="hold">
             <dl className="grid gap-x-6 px-4 py-2 sm:grid-cols-2">

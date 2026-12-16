@@ -5,6 +5,7 @@ import { optionalUser, requireUser } from "@/lib/auth-middleware";
 import { loadSettings, addBusinessHours, requireAdmin, sendAndLog, emailSafeText } from "@/lib/studio-core.server";
 import { isOwner } from "@/lib/workflow.server";
 import { guardSubmission } from "@/lib/submission-guard.server";
+import { QUALIFICATION_VALUES } from "@/features/intake/qualification";
 
 const optionalText = (max) => z.string().max(max).optional().or(z.literal(""));
 const emailField = z
@@ -145,6 +146,46 @@ export const studioUpdateProject = createServerFn({ method: "POST" })
     return { project: updated };
   });
 
+/**
+ * Records the studio's decision when it disagrees with the computed qualification. The original
+ * recommendation is preserved, the reason is required, and production status is never touched.
+ */
+export const studioOverrideQualification = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(3).max(60),
+      qualification: z.enum(QUALIFICATION_VALUES),
+      reason: z.string().trim().min(4).max(500),
+      next_action: optionalText(300),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    requireAdmin(context.user);
+    const sr = context.getBase44().asServiceRole;
+    const project = await sr.entities.Project.get(data.id);
+    const original = project.qualification_original || project.qualification || "";
+    const updated = await sr.entities.Project.update(project.id, {
+      qualification: data.qualification,
+      qualification_original: original,
+      qualification_override_reason: data.reason,
+      qualification_overridden_by: context.user.email,
+      qualification_overridden_at: new Date().toISOString(),
+      ...(data.next_action ? { next_action: data.next_action } : {}),
+      manual_review_required: false,
+    });
+    await sr.entities.ProjectActivity.create({
+      project_id: project.id,
+      project_code: project.project_code,
+      type: "note",
+      title: "Qualification overridden",
+      body: `${original || "No recommendation"} → ${data.qualification}. Reason: ${data.reason}`,
+      actor_name: context.user.full_name || context.user.email,
+      visible_to_client: false,
+    });
+    return { project: updated };
+  });
+
 export const studioPostUpdate = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -233,6 +274,13 @@ export const studioUpdateSettings = createServerFn({ method: "POST" })
       default_deposit_percent: z.number().min(0).max(100).optional(),
       target_gross_margin: z.number().min(0).max(95).optional(),
       net_terms_enabled: z.boolean().optional(),
+      studio_phone: optionalText(40),
+      // Production guidelines: qualification thresholds the studio owns. Never pricing.
+      guideline_embroidery: z.number().min(0).max(1000).optional(),
+      guideline_printing: z.number().min(0).max(1000).optional(),
+      guideline_outerwear: z.number().min(0).max(1000).optional(),
+      guideline_sample: z.number().min(0).max(1000).optional(),
+      guideline_design: z.number().min(0).max(1000).optional(),
     }),
   )
   .handler(async ({ data, context }) => {

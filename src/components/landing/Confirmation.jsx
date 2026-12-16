@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Eyebrow, outlineAction } from "@/components/landing/primitives";
+import { NEXT_STEP_COPY } from "@/features/intake/qualification";
 
 /** Shown in place of the chapters once the studio has the project. */
 export const Confirmation = forwardRef(function Confirmation(
@@ -8,16 +9,13 @@ export const Confirmation = forwardRef(function Confirmation(
   ref,
 ) {
   const byEmail = result.contact_kind === "email";
+  const nextStep = NEXT_STEP_COPY[result.next_step] ?? NEXT_STEP_COPY.production;
   const steps = [
     {
       title: "A person reads it",
       body: `Someone at ORA reviews your project within ${result.response_hours} business hours — ${result.business_hours}.`,
     },
-    {
-      title: byEmail ? "We reply by email" : "We call or text you",
-      body: "We'll confirm scope, ask anything we need, and suggest the right next step.",
-    },
-    { title: "Development begins", body: "Design, sourcing and production move forward with you at every approval." },
+    { title: byEmail ? "We reply by email" : "We call or text you", body: nextStep.body },
   ];
 
   return (
@@ -29,7 +27,7 @@ export const Confirmation = forwardRef(function Confirmation(
       <h2
         ref={ref}
         tabIndex={-1}
-        className="mt-6 max-w-[16ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
+        className="mt-6 max-w-[18ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
       >
         Thank you{firstName ? `, ${firstName}` : ""}.{" "}
         <span className="font-normal italic text-ora-parchment">Your vision is with the studio.</span>
@@ -51,7 +49,14 @@ export const Confirmation = forwardRef(function Confirmation(
         </p>
       </div>
 
-      <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
+      <div className="mt-10 border-t border-ora-line pt-6">
+        <Eyebrow>What happens next</Eyebrow>
+        <p className="mt-3 max-w-[34ch] font-ora-display text-[26px] font-medium leading-tight text-ora-text">
+          {nextStep.title}
+        </p>
+      </div>
+
+      <ol className="mt-6 grid gap-8 md:grid-cols-2 md:gap-6">
         {steps.map((step, i) => (
           <li key={step.title} className="border-t border-ora-line pt-5">
             <span className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">0{i + 1}</span>

@@ -5,15 +5,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { submitLandingIntake } from "@/lib/intake-fns";
-import { MAX_FILES, checkUploadCandidate, parseContact, parseQuantity, validateChapter } from "./schema";
+import {
+  MAX_FILES,
+  applyChange,
+  checkUploadCandidate,
+  parseContact,
+  parseQuantity,
+  toggleService,
+  validateChapter,
+} from "./schema";
 
-// v2: exact quantities, who it's for, decoration and delivery. A v1 draft keeps the answers
-// that still mean the same thing (type, stage, involvement, notes, files, name, contact); its
-// garment and quantity-range choices no longer exist, so those are asked again.
-const DRAFT_KEY = "ora-landing-intake-v2";
-const V1_DRAFT_KEY = "ora-landing-intake-v1";
-const V1_CARRIED = ["project_type", "development_stage", "involvement", "details", "files", "name", "contact", "idempotency_key", "started_at"];
+// v3: adaptive pathways (audience, quantity bands, development, reorder, services). A v2 draft
+// keeps every answer that still means the same thing; a v1 draft keeps what survived into v2.
+const DRAFT_KEY = "ora-landing-intake-v3";
+const OLD_DRAFT_KEYS = ["ora-landing-intake-v2", "ora-landing-intake-v1"];
 export const CHAPTER_COUNT = 3;
+
+const STAGE_CARRY = {
+  "Just an idea": "idea",
+  "References or sketches": "references",
+  "Artwork ready": "artwork_ready",
+  "Tech pack or samples": "sample_or_prototype",
+  "Ready for production": "complete_specs",
+};
+const SERVICE_CARRY = { embroidery: "embroidery", printing: "printing", custom_development: "custom_development" };
 
 const newKey = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
@@ -22,24 +37,68 @@ const newKey = () =>
 
 const blankDraft = () => ({
   project_type: "",
-  order_type: "",
+  audience: "",
   organization_name: "",
   garments: [],
+  garment_note: "",
+  quantity_band: "",
   quantity_exact: "",
   quantity_undecided: false,
-  development_stage: "",
-  decoration_methods: [],
-  involvement: "",
-  fulfilment_method: "",
+  sample_first: false,
+  low_volume_reason: "",
+  design_count: "",
+  services: [],
+  process_stage: "",
+  development_goal: "",
+  development_evaluate: [],
+  development_future_quantity: "",
+  reorder_reference: "",
+  reorder_prior_email: "",
+  reorder_changes: [],
+  deadline_kind: "",
+  deadline_is_event: false,
   requested_date: "",
+  fulfilment_method: "",
   details: "",
   files: [],
   name: "",
-  contact: "",
+  email: "",
+  phone: "",
+  preferred_contact: "email",
   chapter: 0,
   started_at: 0,
   idempotency_key: newKey(),
 });
+
+/** A saved draft from an earlier intake, translated to today's questions. */
+function carryDraft(stored) {
+  if (!stored?.idempotency_key || !stored?.started_at) return null;
+  if (stored.quantity_band !== undefined) return { ...blankDraft(), ...stored };
+  const contact = parseContact(stored.contact ?? "");
+  return {
+    ...blankDraft(),
+    idempotency_key: stored.idempotency_key,
+    started_at: stored.started_at,
+    project_type: stored.project_type === "creative_design" ? "sample_development" : (stored.project_type ?? ""),
+    audience: stored.order_type === "organization" ? "organization" : stored.order_type === "individual" ? "personal" : "",
+    organization_name: stored.organization_name ?? "",
+    garments: stored.garments ?? [],
+    quantity_exact: stored.quantity_undecided ? "" : String(stored.quantity_exact ?? ""),
+    quantity_undecided: !!stored.quantity_undecided,
+    services: (stored.decoration_methods ?? []).map((m) => SERVICE_CARRY[m]).filter(Boolean),
+    process_stage: STAGE_CARRY[stored.development_stage] ?? "",
+    deadline_kind: stored.requested_date ? "fixed_date" : "",
+    requested_date: stored.requested_date ?? "",
+    fulfilment_method: stored.fulfilment_method ?? "",
+    details: stored.details ?? "",
+    files: stored.files ?? [],
+    name: stored.name ?? "",
+    email: contact.kind === "email" ? stored.contact : "",
+    phone: contact.kind === "phone" ? stored.contact : "",
+    preferred_contact: contact.kind === "phone" ? "phone" : "email",
+    chapter: 0,
+  };
+}
 
 /** The default upload adapter: Base44 private storage (never a public URL). */
 async function uploadPrivate(file) {
@@ -47,7 +106,7 @@ async function uploadPrivate(file) {
   return file_uri;
 }
 
-export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake } = {}) {
+export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake, settings } = {}) {
   const [draft, setDraft] = useState(blankDraft);
   const [hydrated, setHydrated] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -61,11 +120,19 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   useEffect(() => {
     try {
       let stored = JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null");
-      const v1 = JSON.parse(window.localStorage.getItem(V1_DRAFT_KEY) || "null");
-      if (!stored && v1) stored = Object.fromEntries(V1_CARRIED.filter((key) => key in v1).map((key) => [key, v1[key]]));
-      if (v1) window.localStorage.removeItem(V1_DRAFT_KEY);
-      if (stored?.idempotency_key && stored.started_at) {
-        setDraft({ ...blankDraft(), ...stored });
+      if (!stored) {
+        for (const key of OLD_DRAFT_KEYS) {
+          const older = JSON.parse(window.localStorage.getItem(key) || "null");
+          if (older) {
+            stored = older;
+            break;
+          }
+        }
+      }
+      OLD_DRAFT_KEYS.forEach((key) => window.localStorage.removeItem(key));
+      const carried = carryDraft(stored);
+      if (carried) {
+        setDraft(carried);
         setRestored(true);
       }
     } catch {
@@ -83,51 +150,57 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     }
   }, [draft, hydrated, status.result]);
 
-  const update = useCallback((patch) => {
-    setDraft((prev) => ({ ...prev, started_at: prev.started_at || Date.now(), ...patch }));
-    setErrors((prev) => {
-      const next = { ...prev };
-      Object.keys(patch).forEach((key) => delete next[key]);
-      return next;
-    });
-  }, []);
+  /** One answer change, with everything it invalidates cleared. */
+  const update = useCallback(
+    (patch) => {
+      setDraft((prev) => ({ ...applyChange(prev, patch, settings), started_at: prev.started_at || Date.now() }));
+      setErrors((prev) => {
+        const next = { ...prev };
+        Object.keys(patch).forEach((key) => delete next[key]);
+        return next;
+      });
+    },
+    [settings],
+  );
+
+  const toggleIn = useCallback(
+    (field, value, exclusive) =>
+      setDraft((prev) => {
+        const list = prev[field] ?? [];
+        let next;
+        if (exclusive?.includes(value)) next = list.includes(value) ? [] : [value];
+        else {
+          const without = list.filter((item) => !exclusive?.includes(item));
+          next = without.includes(value) ? without.filter((item) => item !== value) : [...without, value];
+        }
+        setErrors((e) => ({ ...e, [field]: undefined }));
+        return { ...prev, started_at: prev.started_at || Date.now(), [field]: next };
+      }),
+    [],
+  );
 
   const toggleGarment = useCallback(
-    (garment) =>
+    (garment) => toggleIn("garments", garment, ["Not sure yet"]),
+    [toggleIn],
+  );
+  const toggleServiceItem = useCallback(
+    (value) =>
       setDraft((prev) => {
-        const has = prev.garments.includes(garment);
-        let garments = has ? prev.garments.filter((g) => g !== garment) : [...prev.garments, garment];
-        // "Not sure yet" is exclusive of specific garments.
-        if (!has && garment === "Not sure yet") garments = ["Not sure yet"];
-        else if (!has) garments = garments.filter((g) => g !== "Not sure yet");
-        setErrors((e) => ({ ...e, garments: undefined }));
-        return { ...prev, started_at: prev.started_at || Date.now(), garments };
+        setErrors((e) => ({ ...e, services: undefined }));
+        return { ...prev, started_at: prev.started_at || Date.now(), services: toggleService(prev.services ?? [], value) };
       }),
     [],
   );
+  const toggleReorderChange = useCallback((value) => toggleIn("reorder_changes", value, ["same"]), [toggleIn]);
+  const toggleEvaluation = useCallback((value) => toggleIn("development_evaluate", value), [toggleIn]);
 
-  // Multi-select where "Not sure yet" (undecided) excludes the specific choices, and vice versa.
-  const toggleDecoration = useCallback(
-    (method) =>
-      setDraft((prev) => {
-        const has = prev.decoration_methods.includes(method);
-        let list = has ? prev.decoration_methods.filter((m) => m !== method) : [...prev.decoration_methods, method];
-        if (!has && method === "undecided") list = ["undecided"];
-        else if (!has) list = list.filter((m) => m !== "undecided");
-        setErrors((e) => ({ ...e, decoration_methods: undefined }));
-        return { ...prev, started_at: prev.started_at || Date.now(), decoration_methods: list };
-      }),
-    [],
-  );
-
-  /** Returns true when the chapter is valid; otherwise sets errors and returns false. */
   const fail = (found) => {
     setErrors(found);
     setErrorSignal((n) => n + 1);
   };
 
   const check = (index) => {
-    const found = validateChapter(index, draft);
+    const found = validateChapter(index, draft, settings);
     if (Object.keys(found).length) {
       fail(found);
       return false;
@@ -149,7 +222,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   /** Jump to an earlier chapter, or a later one only if every chapter before it is complete. */
   const jump = (index) => {
     for (let i = 0; i < index; i += 1) {
-      const found = validateChapter(i, draft);
+      const found = validateChapter(i, draft, settings);
       if (Object.keys(found).length) {
         goTo(i);
         fail(found);
@@ -196,7 +269,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
 
   const send = async () => {
     for (let i = 0; i < CHAPTER_COUNT; i += 1) {
-      const found = validateChapter(i, draft);
+      const found = validateChapter(i, draft, settings);
       if (Object.keys(found).length) {
         fail(found);
         goTo(i);
@@ -208,25 +281,44 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       return;
     }
     setStatus({ submitting: true, error: "", result: null });
+    const email = draft.email.trim().toLowerCase();
     try {
       const result = await submit({
         data: {
           idempotency_key: draft.idempotency_key,
           project_type: draft.project_type,
-          order_type: draft.order_type,
-          organization_name: draft.order_type === "organization" ? draft.organization_name.trim() : "",
+          audience: draft.audience,
+          organization_name: draft.organization_name.trim(),
           garments: draft.garments,
-          quantity_exact: draft.quantity_undecided ? null : parseQuantity(draft.quantity_exact),
+          garment_note: draft.garment_note.trim(),
+          quantity_band: draft.quantity_band,
+          quantity_exact: draft.quantity_undecided ? null : parseQuantity(draft.quantity_exact) || null,
           quantity_undecided: !!draft.quantity_undecided,
-          decoration_methods: draft.decoration_methods,
-          fulfilment_method: draft.fulfilment_method,
-          requested_date: draft.requested_date,
-          development_stage: draft.development_stage,
-          involvement: draft.involvement,
+          sample_first: !!draft.sample_first,
+          low_volume_reason: draft.low_volume_reason,
+          design_count: draft.design_count,
+          services: draft.services,
+          process_stage: draft.process_stage,
+          development_goal: draft.development_goal,
+          development_evaluate: draft.development_evaluate,
+          development_future_quantity: draft.development_future_quantity,
+          reorder_reference: draft.reorder_reference.trim(),
+          reorder_prior_email: draft.reorder_prior_email.trim(),
+          reorder_changes: draft.reorder_changes,
+          deadline_kind: draft.deadline_kind,
+          deadline_is_event: !!draft.deadline_is_event,
+          requested_date: draft.deadline_kind === "fixed_date" ? draft.requested_date : "",
+          fulfilment_method: draft.fulfilment_method || "undecided",
+          involvement: draft.process_stage === "complete_specs" ? "decided" : "guided",
+          decoration_methods: draft.services
+            .map((s) => ({ printing: "printing", embroidery: "embroidery", custom_development: "custom_development" })[s])
+            .filter(Boolean),
           details: draft.details.trim(),
           files: draft.files,
           name: draft.name.trim(),
-          contact: draft.contact.trim(),
+          email,
+          phone: draft.phone.trim(),
+          preferred_contact: draft.preferred_contact,
           intake_seconds: Math.max(0, Math.round((Date.now() - (draft.started_at || Date.now())) / 1000)),
           honeypot: honeypot.current,
           origin: window.location.origin,
@@ -265,10 +357,12 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     errorSignal,
     uploads,
     status,
-    contact: parseContact(draft.contact),
+    contact: parseContact(draft.email || draft.phone),
     update,
     toggleGarment,
-    toggleDecoration,
+    toggleService: toggleServiceItem,
+    toggleReorderChange,
+    toggleEvaluation,
     next,
     back,
     jump,

@@ -6,6 +6,10 @@
       "type": "string",
       "description": "Where new inquiry alerts are sent"
     },
+    "studio_phone": {
+      "type": "string",
+      "description": "Optional studio number shown to clients who prefer phone assistance"
+    },
     "response_hours": {
       "type": "number",
       "default": 24,
@@ -60,6 +64,26 @@
     "net_terms_enabled": {
       "type": "boolean",
       "description": "Net-15 / Net-30 may be granted by explicit admin approval"
+    },
+    "guideline_embroidery": {
+      "type": "number",
+      "description": "Production guideline: pieces for standard embroidery"
+    },
+    "guideline_printing": {
+      "type": "number",
+      "description": "Production guideline: pieces for printing (screen-print standard)"
+    },
+    "guideline_outerwear": {
+      "type": "number",
+      "description": "Production guideline: pieces for premium outerwear, subject to review"
+    },
+    "guideline_sample": {
+      "type": "number",
+      "description": "Production guideline: pieces for sample development"
+    },
+    "guideline_design": {
+      "type": "number",
+      "description": "Production guideline: pieces for creative design only"
     }
   },
   "required": [],

@@ -68,29 +68,67 @@ export const CHAPTERS = [
   { key: "connect", numeral: "III", title: "Let's Connect", summary: "Where we reply" },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Who the project is for                                              */
+/* ------------------------------------------------------------------ */
+
 export const PROJECT_TYPES = [
-  { value: "uniforms", label: "Uniforms & team apparel", note: "Staff, schools, churches, workwear" },
-  { value: "merchandise", label: "Merchandise & events", note: "Launches, events, fundraising" },
-  { value: "brand_development", label: "Apparel brand development", note: "Original garments, made to your spec" },
-  { value: "creative_design", label: "Creative design", note: "Artwork, mockups, direction" },
-  { value: "reorder", label: "Reorder a past project", note: "We'll retrieve the approved spec" },
-  { value: "guidance", label: "Just an idea for now", note: "Start with a conversation" },
+  { value: "uniforms", label: "Uniforms & team apparel", note: "Staff, schools, churches and organizations" },
+  { value: "merchandise", label: "Merchandise & events", note: "Events, launches, fundraising and promotional apparel" },
+  { value: "brand_development", label: "A clothing brand or collection", note: "Apparel intended for retail or distribution" },
+  { value: "custom_garment", label: "A custom garment", note: "An original garment developed to your specifications" },
+  { value: "sample_development", label: "Design & sample development", note: "Creative direction, artwork, samples and prototypes" },
+  { value: "reorder", label: "Reorder a previous project", note: "Continue with previously approved specifications" },
 ];
+
+// The quiet alternative beneath the six tiles.
+export const PROJECT_TYPE_UNSURE = {
+  value: "guidance",
+  label: "I'm still figuring it out",
+  note: "Start with a conversation — we'll help you find the shape",
+};
+
+// Values the previous intake stored, still accepted from a page loaded before an update.
+// Never offered as options.
+export const LEGACY_PROJECT_TYPES = ["creative_design", "other"];
+
+export const PROJECT_TYPE_LABEL = Object.fromEntries(
+  [...PROJECT_TYPES, PROJECT_TYPE_UNSURE, { value: "creative_design", label: "Creative design" }, { value: "other", label: "Something else" }].map(
+    (t) => [t.value, t.label],
+  ),
+);
+
+export const AUDIENCES = [
+  { value: "organization", label: "Business or organization", note: "Company, school, church, non-profit" },
+  { value: "brand", label: "Apparel brand", note: "Your own label or collection" },
+  { value: "team", label: "Team or group", note: "A squad, club or crew" },
+  { value: "personal", label: "Personal development project", note: "Your own idea, not a business order" },
+  { value: "other", label: "Other", note: "Something else entirely" },
+];
+export const AUDIENCE_LABEL = Object.fromEntries(AUDIENCES.map((a) => [a.value, a.label]));
 
 export const ORDER_TYPES = [
   { value: "individual", label: "Just me", note: "A single piece or a few, for yourself" },
   { value: "organization", label: "An organization or business", note: "Team, school, church, company" },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Garments, quantity and production guidelines                        */
+/* ------------------------------------------------------------------ */
+
 // Stored as written on the project (garment_categories); a label change here is a data change.
 export const GARMENTS = [
-  "Quarter-zips",
+  "T-shirts",
   "Polos",
   "Hoodies",
-  "T-shirts",
-  "Jackets",
-  "Hats",
+  "Sweatshirts",
+  "Quarter-zips",
+  "Jackets & outerwear",
+  "Joggers & pants",
+  "Shorts",
+  "Hats & headwear",
   "Uniforms",
+  "Activewear",
   "Other",
   "Not sure yet",
 ];
@@ -101,6 +139,8 @@ export const LEGACY_GARMENTS = [
   "Hoodies & sweats",
   "Woven shirts",
   "Outerwear",
+  "Jackets",
+  "Hats",
   "Workwear",
   "Bottoms",
   "Headwear",
@@ -108,31 +148,170 @@ export const LEGACY_GARMENTS = [
   "Full custom garment",
 ];
 
-// One tap fills the exact count; any other number can be typed. No minimum: a single piece is welcome.
-export const QUANTITY_PRESETS = [1, 12, 25, 50, 100];
-export const QUANTITY_NOTE = "Pieces in total. Single pieces are welcome.";
 export const MAX_QUANTITY = 100000;
 
-/** "1 piece", "11 pieces" or "Not sure yet": the wording the studio, emails and the portal show. */
-export function quantityLabel({ quantity_exact, quantity_undecided } = {}) {
+export const QUANTITY_BANDS = [
+  { value: "12-23", label: "12–23", pieces: 12 },
+  { value: "24-49", label: "24–49", pieces: 24 },
+  { value: "50-99", label: "50–99", pieces: 50 },
+  { value: "100-249", label: "100–249", pieces: 100 },
+  { value: "250-499", label: "250–499", pieces: 250 },
+  { value: "500+", label: "500+", pieces: 500 },
+  { value: "still_determining", label: "Still determining", pieces: null },
+];
+export const QUANTITY_BAND_LABEL = Object.fromEntries(QUANTITY_BANDS.map((b) => [b.value, b.label]));
+
+export const PRODUCTION_GUIDELINE_NOTE =
+  "Most production projects begin at 12 pieces. Minimums vary by garment and customization. Samples and prototypes are available through our development services.";
+
+// Qualification guidelines the studio owns. Stored on StudioSetting; these are the defaults.
+export const GUIDELINE_DEFAULTS = {
+  embroidery: 12,
+  printing: 24,
+  outerwear: 6,
+  sample: 1,
+  design: 0,
+};
+
+export const GUIDELINES = [
+  { key: "embroidery", field: "guideline_embroidery", label: "Embroidery", note: "Standard embroidered decoration" },
+  { key: "printing", field: "guideline_printing", label: "Printing", note: "Screen printing standard — DTF can go lower" },
+  { key: "outerwear", field: "guideline_outerwear", label: "Premium outerwear", note: "Jackets and outerwear, subject to review" },
+  { key: "sample", field: "guideline_sample", label: "Sample development", note: "Individual pieces eligible" },
+  { key: "design", field: "guideline_design", label: "Creative design", note: "No garment minimum" },
+];
+
+/** "12–23 pieces", "120 pieces" or "Not sure yet": the wording the studio, emails and the portal show. */
+export function quantityLabel({ quantity_exact, quantity_undecided, quantity_band, quantity } = {}) {
+  const band = QUANTITY_BAND_LABEL[quantity_band];
+  if (band) return band === QUANTITY_BAND_LABEL.still_determining ? "Still determining" : `${band} pieces`;
   if (quantity_undecided) return "Not sure yet";
   const n = Number(quantity_exact);
-  if (!Number.isInteger(n) || n < 1) return "";
-  return `${n.toLocaleString("en-US")} ${n === 1 ? "piece" : "pieces"}`;
+  if (Number.isInteger(n) && n >= 1) return `${n.toLocaleString("en-US")} ${n === 1 ? "piece" : "pieces"}`;
+  if (quantity) return String(quantity); // a range label from the previous intake
+  return "";
 }
 
+/* ------------------------------------------------------------------ */
+/* Low-quantity qualification                                          */
+/* ------------------------------------------------------------------ */
+
+export const LOW_VOLUME_REASONS = [
+  { value: "sample_before_production", label: "I'm developing a sample before production." },
+  { value: "original_garment", label: "I'm developing an original garment or collection." },
+  { value: "replenishing", label: "I'm replenishing a previous ORA order." },
+  { value: "small_org_order", label: "This is a small business or organizational order." },
+  { value: "personal_one_time", label: "This is a personal or one-time order." },
+  { value: "other", label: "Other." },
+];
+export const LOW_VOLUME_LABEL = Object.fromEntries(LOW_VOLUME_REASONS.map((r) => [r.value, r.label]));
+
+export const SMALL_ORDER_COPY =
+  "Our studio specializes in apparel development and production for brands, businesses and organizations. Standard production projects generally begin at 12 pieces. Individual samples are available for projects being developed for future production.";
+
+/* ------------------------------------------------------------------ */
+/* Chapter II — preferences                                            */
+/* ------------------------------------------------------------------ */
+
+export const PROCESS_STAGES = [
+  { value: "idea", label: "I have an idea." },
+  { value: "references", label: "I have references or inspiration." },
+  { value: "artwork_ready", label: "I have artwork ready." },
+  { value: "sample_or_prototype", label: "I have a sample or prototype." },
+  { value: "complete_specs", label: "I have complete production specifications." },
+  { value: "need_help", label: "I need help deciding." },
+];
+export const PROCESS_STAGE_LABEL = Object.fromEntries(PROCESS_STAGES.map((s) => [s.value, s.label]));
+
+export const SERVICES = [
+  { value: "creative_direction", label: "Creative direction", note: "Direction, concepts and art direction" },
+  { value: "graphic_design", label: "Graphic design & artwork", note: "Logos, artwork and mockups" },
+  { value: "garment_sourcing", label: "Garment sourcing", note: "Finding and vetting the right garments" },
+  { value: "printing", label: "Printing", note: "Screen print, DTF and specialty printing" },
+  { value: "embroidery", label: "Embroidery", note: "Crests, names and embroidered marks" },
+  { value: "custom_development", label: "Custom garment development", note: "Cut-and-sew from your spec" },
+  { value: "sample_development", label: "Sample development", note: "Samples and prototypes before production" },
+  { value: "production_management", label: "Production management", note: "Scheduling, quality and delivery" },
+  { value: "full_process", label: "The entire process", note: "Design through delivery, handled by ORA" },
+  { value: "help_decide", label: "Help me decide", note: "We'll recommend what the project needs" },
+];
+export const SERVICE_LABEL = Object.fromEntries(SERVICES.map((s) => [s.value, s.label]));
+
+export const DESIGN_COUNTS = [
+  { value: "one", label: "One design", pieces: 1 },
+  { value: "few", label: "2–3 designs", pieces: 2 },
+  { value: "many", label: "4 or more", pieces: 4 },
+  { value: "not_sure", label: "Not sure yet", pieces: null },
+];
+export const DESIGN_COUNT_LABEL = Object.fromEntries(DESIGN_COUNTS.map((d) => [d.value, d.label]));
+
+export const DEADLINE_KINDS = [
+  { value: "fixed_date", label: "I have a specific date." },
+  { value: "flexible", label: "My timeline is flexible." },
+  { value: "planning", label: "I'm still planning." },
+];
+
+/* ------------------------------------------------------------------ */
+/* Development and reorder pathways                                    */
+/* ------------------------------------------------------------------ */
+
+export const DEVELOPMENT_GOALS = [
+  { value: "decorated_sample", label: "A decorated sample" },
+  { value: "original_garment", label: "An original garment" },
+  { value: "prototype", label: "A prototype" },
+  { value: "collection", label: "A collection" },
+  { value: "fit_sample", label: "A fit or construction sample" },
+  { value: "artwork_mockups", label: "Artwork or visual mockups" },
+  { value: "need_help", label: "Help me determine the next step" },
+];
+export const DEVELOPMENT_GOAL_LABEL = Object.fromEntries(DEVELOPMENT_GOALS.map((g) => [g.value, g.label]));
+
+export const EVALUATIONS = [
+  { value: "garment_quality", label: "Garment quality" },
+  { value: "fabric", label: "Fabric" },
+  { value: "fit", label: "Fit" },
+  { value: "construction", label: "Construction" },
+  { value: "color", label: "Color" },
+  { value: "decoration", label: "Printing or embroidery" },
+  { value: "design", label: "Overall design" },
+];
+export const EVALUATION_LABEL = Object.fromEntries(EVALUATIONS.map((e) => [e.value, e.label]));
+
+export const DEVELOPMENT_COPY = {
+  eyebrow: "Developing something new?",
+  body: "Our sample and development services help you refine your garment, design, fit and construction before committing to production. Development is a paid service tailored to the scope of your project.",
+};
+
+export const REORDER_CHANGES = [
+  { value: "same", label: "Everything stays the same." },
+  { value: "sizes", label: "Sizes or quantities are changing." },
+  { value: "colors", label: "Garment colors are changing." },
+  { value: "artwork", label: "Artwork or placement is changing." },
+  { value: "new_style", label: "I need another garment style." },
+  { value: "other", label: "Other." },
+];
+export const REORDER_CHANGE_LABEL = Object.fromEntries(REORDER_CHANGES.map((c) => [c.value, c.label]));
+
+/* ------------------------------------------------------------------ */
+/* Compatibility vocabulary (existing records and studio screens)      */
+/* ------------------------------------------------------------------ */
+
+// Decorations as the previous intake stored them. New submissions derive these from the
+// chosen services so the studio's existing briefs keep reading correctly.
 export const DECORATIONS = [
   { value: "embroidery", label: "Embroidery" },
   { value: "printing", label: "Printing" },
   { value: "custom_development", label: "Custom development" },
   { value: "undecided", label: "Not sure yet" },
 ];
+export const DECORATION_LABEL = Object.fromEntries(DECORATIONS.map((d) => [d.value, d.label]));
 
 export const FULFILMENT_OPTIONS = [
-  { value: "shipping", label: "Ship it to me" },
-  { value: "pickup", label: "I'll pick it up" },
-  { value: "undecided", label: "Not sure yet" },
+  { value: "shipping", label: "Shipping" },
+  { value: "pickup", label: "Pickup" },
+  { value: "undecided", label: "Still determining" },
 ];
+export const FULFILMENT_LABEL = { shipping: "Shipping", pickup: "Pickup", undecided: "Still determining" };
 
 export const DEVELOPMENT_STAGES = [
   { value: "Just an idea", note: "Nothing on paper yet" },
@@ -150,10 +329,11 @@ export const INVOLVEMENT_OPTIONS = INVOLVEMENT.map((option) => ({
     ora_led: "Share the goal. We lead design through delivery.",
   }[option.value],
 }));
+export const INVOLVEMENT_OPTION_LABEL = Object.fromEntries(INVOLVEMENT_OPTIONS.map((o) => [o.value, o.label]));
 
 export const UPLOAD_COPY = {
-  label: "Artwork or mockups",
-  hint: "Logos, sketches, references. PNG, JPG, WEBP, PDF, AI, EPS or PSD — up to 15MB each, 6 files.",
+  label: "Logos, artwork, mockups or tech packs",
+  hint: "Anything that shows what you have in mind. PNG, JPG, WEBP, PDF, AI, EPS or PSD — up to 15MB each, 6 files.",
   privacy: "Stored privately. Only the ORA studio can open them.",
 };
 
@@ -161,12 +341,18 @@ export const DETAILS_PLACEHOLDER = "Colours, sizes, placement, the occasion — 
 
 export const CONNECT_COPY = {
   nameLabel: "Your name",
-  contactLabel: "Email or phone",
-  contactHint: "Whichever you prefer we reply on.",
+  emailLabel: "Email",
+  emailHint: "Where the studio replies and where your project lives.",
+  phoneLabel: "Phone",
+  phoneHint: "Optional — useful if a call is quicker.",
   namePlaceholder: "First and last name",
-  contactPlaceholder: "you@company.com  or  (980) 555-0123",
-  consent: "By sending, you agree ORA may contact you about this project. We never share your details.",
-  submit: "Send to the studio",
+  emailPlaceholder: "you@company.com",
+  phonePlaceholder: "(980) 555-0123",
+  phoneAssist: "Prefer to talk it through? Add your number and we'll call you.",
+  consent:
+    "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
+  submit: "Submit Project Request",
+  submitNote: "We'll review your project and follow up with the appropriate next steps.",
 };
 
 export const STUDIO_GLIMPSE = {
@@ -179,9 +365,3 @@ export const STUDIO_GLIMPSE = {
     { numeral: "04", title: "Deliver", body: "Inspected, packed and delivered to the date we confirm with you." },
   ],
 };
-
-export const PROJECT_TYPE_LABEL = Object.fromEntries(PROJECT_TYPES.map((t) => [t.value, t.label]));
-export const INVOLVEMENT_OPTION_LABEL = Object.fromEntries(INVOLVEMENT_OPTIONS.map((o) => [o.value, o.label]));
-export const ORDER_TYPE_LABEL = Object.fromEntries(ORDER_TYPES.map((o) => [o.value, o.label]));
-export const DECORATION_LABEL = Object.fromEntries(DECORATIONS.map((o) => [o.value, o.label]));
-export const FULFILMENT_LABEL = { shipping: "Shipping", pickup: "Pickup", undecided: "Not sure yet" };

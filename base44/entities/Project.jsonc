@@ -16,6 +16,8 @@
         "merchandise",
         "brand_development",
         "creative_design",
+        "custom_garment",
+        "sample_development",
         "reorder",
         "guidance",
         "other"
@@ -25,6 +27,8 @@
         "purple",
         "green",
         "yellow",
+        "blue",
+        "purple",
         "gray",
         "gray",
         "gray"
@@ -123,6 +127,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "garment_note": {
+      "type": "string",
+      "description": "Optional detail when the client chose \u201cOther\u201d as a garment"
     },
     "quantity_range": {
       "type": "string"
@@ -461,6 +469,134 @@
     },
     "delay_count": {
       "type": "number"
+    },
+    "audience": {
+      "type": "string",
+      "description": "Who the project is for: organization, brand, team, personal, other"
+    },
+    "quantity_band": {
+      "type": "string",
+      "description": "Estimated quantity band chosen at intake, e.g. 12-23, 24-49, still_determining"
+    },
+    "sample_first": {
+      "type": "boolean",
+      "description": "Client asked for a sample or prototype before production"
+    },
+    "low_volume_reason": {
+      "type": "string",
+      "description": "Why a below-guideline quantity was requested: sample_before_production, original_garment, replenishing, small_org_order, personal_one_time, other"
+    },
+    "design_count": {
+      "type": "string",
+      "description": "one, few (2\u20133), many (4+), not_sure"
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Services the client asked ORA to handle"
+    },
+    "process_stage": {
+      "type": "string",
+      "description": "idea, references, artwork_ready, sample_or_prototype, complete_specs, need_help"
+    },
+    "development_goal": {
+      "type": "string",
+      "description": "What the client wants developed: decorated_sample, original_garment, prototype, collection, fit_sample, artwork_mockups, need_help"
+    },
+    "development_evaluate": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What the client hopes to evaluate in development"
+    },
+    "development_future_quantity": {
+      "type": "string",
+      "description": "Anticipated production quantity after development"
+    },
+    "reorder_prior_email": {
+      "type": "string",
+      "description": "Email used on the previous order, when it differs"
+    },
+    "reorder_changes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What is changing from the previous order: same, sizes, colors, artwork, new_style, other"
+    },
+    "deadline_kind": {
+      "type": "string",
+      "description": "fixed_date, flexible, planning"
+    },
+    "deadline_is_event": {
+      "type": "boolean",
+      "description": "The requested date is tied to a fixed event"
+    },
+    "qualification": {
+      "type": "string",
+      "enum": [
+        "ready_for_quote_review",
+        "clarification_required",
+        "consultation_recommended",
+        "development_opportunity",
+        "reorder_review",
+        "studio_exception_review",
+        "outside_standard_scope"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "purple",
+        "blue",
+        "gray",
+        "yellow",
+        "red"
+      ],
+      "description": "The studio's recommended next step for this inquiry. Advice only: production status is separate."
+    },
+    "qualification_reason": {
+      "type": "string",
+      "description": "Why the recommendation was made, in plain language"
+    },
+    "qualification_missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Specific details still needed before pricing"
+    },
+    "qualification_next_action": {
+      "type": "string",
+      "description": "The suggested studio next action for this recommendation"
+    },
+    "qualification_guideline": {
+      "type": "string",
+      "description": "The production guideline that applied when the recommendation was made"
+    },
+    "consultation_recommended": {
+      "type": "boolean"
+    },
+    "manual_review_required": {
+      "type": "boolean"
+    },
+    "qualification_computed_at": {
+      "type": "string"
+    },
+    "qualification_original": {
+      "type": "string",
+      "description": "The recommendation as first computed, preserved when the studio overrides it"
+    },
+    "qualification_override_reason": {
+      "type": "string"
+    },
+    "qualification_overridden_by": {
+      "type": "string"
+    },
+    "qualification_overridden_at": {
+      "type": "string"
     }
   },
   "required": [

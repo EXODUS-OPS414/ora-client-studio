@@ -24,6 +24,12 @@ const DEFAULTS = {
   default_deposit_percent: 50,
   target_gross_margin: 35,
   net_terms_enabled: true,
+  studio_phone: "",
+  guideline_embroidery: 12,
+  guideline_printing: 24,
+  guideline_outerwear: 6,
+  guideline_sample: 1,
+  guideline_design: 0,
 };
 
 function StudioSettingsPage() {
@@ -62,6 +68,12 @@ function StudioSettingsPage() {
           default_deposit_percent: Math.min(100, Math.max(0, Number(form.default_deposit_percent) || 0)),
           target_gross_margin: Math.min(95, Math.max(0, Number(form.target_gross_margin) || 0)),
           net_terms_enabled: !!form.net_terms_enabled,
+          studio_phone: form.studio_phone || "",
+          guideline_embroidery: Number(form.guideline_embroidery) || 0,
+          guideline_printing: Number(form.guideline_printing) || 0,
+          guideline_outerwear: Number(form.guideline_outerwear) || 0,
+          guideline_sample: Number(form.guideline_sample) || 0,
+          guideline_design: Number(form.guideline_design) || 0,
         },
       });
       toast.success("Studio settings saved");
@@ -104,6 +116,9 @@ function StudioSettingsPage() {
                   value={form.default_owner_email}
                   onChange={set("default_owner_email")}
                 />
+              </Field>
+              <Field id="studio_phone" label="Studio phone (optional)" hint="Shown to clients who prefer to talk it through.">
+                <TextInput id="studio_phone" type="tel" value={form.studio_phone} onChange={set("studio_phone")} />
               </Field>
               <Field id="response_hours" label="Response target (business hours)">
                 <TextInput
@@ -181,6 +196,35 @@ function StudioSettingsPage() {
                   </p>
                 </div>
               </div>
+            </fieldset>
+
+            <fieldset className="space-y-4 border border-border p-4">
+              <legend className="px-1 text-[12.5px] font-medium">Production guidelines</legend>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Piece counts the intake uses to qualify a request. They guide review only — no request is ever refused
+                automatically, and nothing here is shown to clients.
+              </p>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field id="guideline_embroidery" label="Standard embroidery (pieces)">
+                  <TextInput id="guideline_embroidery" type="number" min="0" max="1000" value={form.guideline_embroidery} onChange={set("guideline_embroidery")} />
+                </Field>
+                <Field id="guideline_printing" label="Printing (pieces)" hint="Screen-print standard. DTF can run lower.">
+                  <TextInput id="guideline_printing" type="number" min="0" max="1000" value={form.guideline_printing} onChange={set("guideline_printing")} />
+                </Field>
+                <Field id="guideline_outerwear" label="Premium outerwear (pieces)" hint="Subject to review.">
+                  <TextInput id="guideline_outerwear" type="number" min="0" max="1000" value={form.guideline_outerwear} onChange={set("guideline_outerwear")} />
+                </Field>
+                <Field id="guideline_sample" label="Sample development (pieces)">
+                  <TextInput id="guideline_sample" type="number" min="0" max="1000" value={form.guideline_sample} onChange={set("guideline_sample")} />
+                </Field>
+                <Field id="guideline_design" label="Creative design only (pieces)">
+                  <TextInput id="guideline_design" type="number" min="0" max="1000" value={form.guideline_design} onChange={set("guideline_design")} />
+                </Field>
+              </div>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Custom garment manufacturing and existing-client replenishment stay supplier-dependent and are always
+                reviewed by a person.
+              </p>
             </fieldset>
 
             <button

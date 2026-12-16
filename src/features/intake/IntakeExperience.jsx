@@ -11,48 +11,35 @@ import { useStudioSettings } from "@/hooks/useStudioSettings";
 import { CHAPTER_COUNT, useIntake } from "./useIntake";
 import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES, localToday, parseQuantity } from "./schema";
 import {
+  AUDIENCE_LABEL,
   CHAPTERS,
   CONNECT_COPY,
-  DECORATIONS,
+  DEADLINE_KINDS,
   DECORATION_LABEL,
+  DESIGN_COUNT_LABEL,
   DETAILS_PLACEHOLDER,
-  DEVELOPMENT_STAGES,
+  DEVELOPMENT_GOAL_LABEL,
+  EVALUATION_LABEL,
   FULFILMENT_LABEL,
-  FULFILMENT_OPTIONS,
   GARMENTS,
-  INVOLVEMENT_OPTIONS,
   INTAKE_PANEL,
-  INVOLVEMENT_OPTION_LABEL,
-  ORDER_TYPES,
-  PROJECT_TYPES,
+  PROCESS_STAGE_LABEL,
   PROJECT_TYPE_LABEL,
-  QUANTITY_NOTE,
-  QUANTITY_PRESETS,
+  REORDER_CHANGE_LABEL,
+  SERVICE_LABEL,
   UPLOAD_COPY,
   quantityLabel,
 } from "./content";
-import {
-  ActionBar,
-  BrandPanel,
-  ChapterHeading,
-  ChapterProgress,
-  ChapterRail,
-  IntakeStage,
-} from "@/components/landing/IntakeStage";
-import { ChapterConnect, ChapterPreferences, ChapterVision, ReviewPanel } from "@/components/landing/Chapters";
+import { ActionBar, BrandPanel, ChapterHeading, ChapterProgress, ChapterRail, IntakeStage } from "@/components/landing/IntakeStage";
+import { ChapterVision } from "@/components/landing/ChapterVision";
+import { ChapterPreferences } from "@/components/landing/ChapterPreferences";
+import { ChapterConnect } from "@/components/landing/ChapterConnect";
+import { ReviewPanel } from "@/components/landing/ReviewPanel";
 import { Confirmation } from "@/components/landing/Confirmation";
 import { PrimaryButton, TextButton, solidAction } from "@/components/landing/primitives";
 
 const OPTIONS = {
-  projectTypes: PROJECT_TYPES,
-  orderTypes: ORDER_TYPES,
   garments: GARMENTS,
-  quantityPresets: QUANTITY_PRESETS,
-  quantityNote: QUANTITY_NOTE,
-  decorations: DECORATIONS,
-  fulfilment: FULFILMENT_OPTIONS,
-  stages: DEVELOPMENT_STAGES,
-  involvement: INVOLVEMENT_OPTIONS,
   uploadCopy: UPLOAD_COPY,
   accept: ACCEPT_ATTRIBUTE,
   maxFiles: MAX_FILES,
@@ -66,63 +53,66 @@ const INTROS = [
   "Where should we reply? Check your answers, then send.",
 ];
 
+const dayLabel = (day) =>
+  day
+    ? new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    : "";
+
+/** Only the answers that were actually given, grouped by chapter. */
 function reviewGroups(draft) {
+  const forWhom = [AUDIENCE_LABEL[draft.audience], draft.organization_name.trim()].filter(Boolean).join(" — ");
+  const quantity = quantityLabel({
+    quantity_exact: parseQuantity(draft.quantity_exact),
+    quantity_undecided: draft.quantity_undecided,
+    quantity_band: draft.quantity_band,
+  });
+  const development = [
+    DEVELOPMENT_GOAL_LABEL[draft.development_goal],
+    draft.development_evaluate.map((e) => EVALUATION_LABEL[e]).filter(Boolean).join(", "),
+    draft.development_future_quantity ? `Later quantity: ${quantityLabel({ quantity_band: draft.development_future_quantity })}` : "",
+  ].filter(Boolean);
+
+  const vision = [
+    { label: "Project", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
+    forWhom ? { label: "For", value: forWhom } : null,
+    draft.garments.length ? { label: "Garments", value: draft.garments.join(", ") } : null,
+    quantity ? { label: "Quantity", value: draft.sample_first ? "Sample or prototype first" : quantity } : null,
+    development.length ? { label: "Development", value: development.join(" · ") } : null,
+    draft.reorder_reference.trim() ? { label: "Previous project", value: draft.reorder_reference.trim() } : null,
+    draft.reorder_changes.length
+      ? { label: "Changing", value: draft.reorder_changes.map((c) => REORDER_CHANGE_LABEL[c]).filter(Boolean).join(" ") }
+      : null,
+  ].filter(Boolean);
+
+  const preferences = [
+    draft.process_stage ? { label: "Stage", value: PROCESS_STAGE_LABEL[draft.process_stage] } : null,
+    draft.services.length ? { label: "ORA handles", value: draft.services.map((s) => SERVICE_LABEL[s]).filter(Boolean).join(", ") } : null,
+    draft.deadline_kind
+      ? {
+          label: "Timing",
+          value:
+            draft.deadline_kind === "fixed_date"
+              ? `${dayLabel(draft.requested_date)}${draft.deadline_is_event ? " (fixed event)" : ""}`
+              : DEADLINE_KINDS.find((k) => k.value === draft.deadline_kind)?.label ?? "",
+        }
+      : null,
+    draft.fulfilment_method ? { label: "Delivery", value: FULFILMENT_LABEL[draft.fulfilment_method] ?? "" } : null,
+    draft.design_count ? { label: "Designs", value: DESIGN_COUNT_LABEL[draft.design_count] } : null,
+    { label: "Files", value: draft.files.length ? `${draft.files.length} attached` : "None" },
+    draft.details.trim() ? { label: "Notes", value: draft.details.trim() } : null,
+  ].filter(Boolean);
+
   return [
-    {
-      title: "Your Vision",
-      rows: [
-        { label: "Project", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
-        {
-          label: "For",
-          value:
-            draft.order_type === "organization"
-              ? draft.organization_name.trim() || "An organization"
-              : draft.order_type === "individual"
-                ? "Just me"
-                : "—",
-        },
-        { label: "Garments", value: draft.garments.join(", ") || "—" },
-        {
-          label: "Quantity",
-          value:
-            quantityLabel({
-              quantity_exact: parseQuantity(draft.quantity_exact),
-              quantity_undecided: draft.quantity_undecided,
-            }) || "—",
-        },
-        { label: "Stage", value: draft.development_stage || "—" },
-      ],
-    },
-    {
-      title: "Your Preferences",
-      rows: [
-        { label: "Decoration", value: draft.decoration_methods.map((m) => DECORATION_LABEL[m] ?? m).join(", ") || "—" },
-        { label: "Involvement", value: INVOLVEMENT_OPTION_LABEL[draft.involvement] ?? "—" },
-        { label: "Delivery", value: FULFILMENT_LABEL[draft.fulfilment_method] ?? "—" },
-        ...(draft.requested_date
-          ? [
-              {
-                label: "Needed by",
-                value: new Date(`${draft.requested_date}T12:00:00`).toLocaleDateString("en-US", {
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                }),
-              },
-            ]
-          : []),
-        { label: "Files", value: draft.files.length ? `${draft.files.length} attached` : "None" },
-        ...(draft.details.trim() ? [{ label: "Details", value: draft.details.trim() }] : []),
-      ],
-    },
+    { title: "Your Vision", index: 0, rows: vision },
+    { title: "Your Preferences", index: 1, rows: preferences },
   ];
 }
 
 export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHref }, ref) {
-  const intake = useIntake();
+  const settings = useStudioSettings();
+  const intake = useIntake({ settings });
   const { draft, errors, status } = intake;
   const { user } = useAuth();
-  const settings = useStudioSettings();
   const reduceMotion = useReducedMotion();
   const stageRef = useRef(null);
   const headingRef = useRef(null);
@@ -131,7 +121,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
 
   const chapter = CHAPTERS[draft.chapter];
 
-  // "Begin" from the hero: bring the stage into view and focus the first question.
   useImperativeHandle(ref, () => ({
     begin() {
       stageRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
@@ -139,21 +128,18 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     },
   }));
 
-  // On chapter change (after the first interaction), return to the top of the stage and announce the chapter.
   useEffect(() => {
     if (!interacted.current) return;
     stageRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     headingRef.current?.focus({ preventScroll: true });
   }, [draft.chapter, reduceMotion]);
 
-  // After a failed attempt to continue, move focus to the first field with a problem.
   const errorsRef = useRef(errors);
   errorsRef.current = errors;
   useEffect(() => {
     if (!intake.errorSignal) return;
     const first = Object.keys(errorsRef.current).find((key) => errorsRef.current[key]);
     if (!first) return;
-    // Wait a frame so a chapter that just changed has rendered its fields.
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(`q-${first}`);
       target?.focus({ preventScroll: true });
@@ -196,8 +182,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         <div className="max-w-[60ch]">
           <h2 className="font-ora-display text-ora-chapter font-medium">The studio is at capacity.</h2>
           <p className="mt-4 text-[17px] font-light leading-relaxed text-ora-text/90">
-            {settings.intake_closed_message ||
-              "We're not taking new projects through the intake right now. Please check back soon."}
+            {settings.intake_closed_message || "We're not taking new projects through the intake right now. Please check back soon."}
           </p>
         </div>
       </IntakeStage>
@@ -208,20 +193,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     const firstName = draft.name.trim().split(" ")[0];
     const accountAction =
       status.result.contact_kind !== "email" ? null : user ? (
-        <Link
-          to="/projects/$code"
-          params={{ code: status.result.project_code }}
-          className={solidAction}
-        >
+        <Link to="/projects/$code" params={{ code: status.result.project_code }} className={solidAction}>
           Open my project
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       ) : (
-        <Link
-          to="/register"
-          search={{ returnTo: "/projects" }}
-          className={solidAction}
-        >
+        <Link to="/register" search={{ returnTo: "/projects" }} className={solidAction}>
           Create an account to follow along
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
@@ -276,9 +253,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                 <ChapterVision
                   draft={draft}
                   errors={errors}
+                  settings={settings}
                   options={OPTIONS}
                   onChange={intake.update}
                   onToggleGarment={intake.toggleGarment}
+                  onToggleReorderChange={intake.toggleReorderChange}
+                  onToggleEvaluation={intake.toggleEvaluation}
                 />
               ) : null}
               {draft.chapter === 1 ? (
@@ -288,7 +268,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   options={{ ...OPTIONS, today: localToday() }}
                   uploads={intake.uploads}
                   onChange={intake.update}
-                  onToggleDecoration={intake.toggleDecoration}
+                  onToggleService={intake.toggleService}
                   onAddFiles={intake.addFiles}
                   onRemoveFile={intake.removeFile}
                 />
@@ -298,7 +278,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   draft={draft}
                   errors={errors}
                   copy={CONNECT_COPY}
-                  contact={intake.contact}
+                  studioPhone={settings.studio_phone}
                   onChange={intake.update}
                   onHoneypot={intake.setHoneypot}
                   review={<ReviewPanel groups={reviewGroups(draft)} onEdit={withInteraction(intake.jump)} />}
@@ -309,10 +289,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         </AnimatePresence>
 
         {status.error ? (
-          <p
-            role="alert"
-            className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error"
-          >
+          <p role="alert" className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error">
             {status.error}
           </p>
         ) : null}
@@ -324,9 +301,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
               Back
             </TextButton>
           ) : (
-            <span className="hidden text-[12.5px] font-light text-ora-muted sm:block">
-              No budget needed. Nothing is binding.
-            </span>
+            <span className="hidden text-[12.5px] font-light text-ora-muted sm:block">No budget needed. Nothing is binding.</span>
           )}
           <PrimaryButton
             type="submit"
@@ -341,7 +316,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                 CONNECT_COPY.submit
               )
             ) : (
-              // Short label on phones; the full destination stays the accessible name.
               <span>
                 <span className="sm:hidden">Continue</span>
                 <span className="hidden sm:inline">Continue to {CHAPTERS[draft.chapter + 1].title}</span>
