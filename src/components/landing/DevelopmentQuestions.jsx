@@ -1,4 +1,4 @@
-import { Chip, OptionTile, Question, pad2 } from "@/components/landing/primitives";
+import { Chip, OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
 import { DEVELOPMENT_COPY, DEVELOPMENT_GOALS, EVALUATIONS, QUANTITY_BANDS } from "@/features/intake/content";
 
 /**
@@ -6,6 +6,17 @@ import { DEVELOPMENT_COPY, DEVELOPMENT_GOALS, EVALUATIONS, QUANTITY_BANDS } from
  * The anticipated production quantity is optional — development is quoted on its own scope.
  */
 export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluation, start = 1 }) {
+  // The sample count only means something when a sample is actually being asked for.
+  const asksSampleCount = draft.sample_first === true || draft.project_type === "sample_development";
+  let step = start;
+  const goalNumber = pad2(step);
+  step += 1;
+  const evaluateNumber = pad2(step);
+  step += 1;
+  const sampleNumber = asksSampleCount ? pad2(step) : "";
+  if (asksSampleCount) step += 1;
+  const futureNumber = pad2(step);
+
   return (
     <div className="space-y-10 border-t border-ora-line pt-10">
       <div className="max-w-[62ch]">
@@ -15,7 +26,7 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
 
       <Question
         id="q-development_goal"
-        number={pad2(start)}
+        number={goalNumber}
         legend="What would you like to develop?"
         error={errors.development_goal}
       >
@@ -35,7 +46,7 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
 
       <Question
         id="q-development_evaluate"
-        number={pad2(start + 1)}
+        number={evaluateNumber}
         legend="What are you hoping to evaluate?"
         hint="Select all that apply — skip if you're not sure yet."
       >
@@ -54,9 +65,31 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
         </div>
       </Question>
 
+      {asksSampleCount ? (
+        <Question
+          id="q-sample_quantity"
+          number={sampleNumber}
+          legend="How many samples do you need?"
+          hint="Optional. One is the usual starting point."
+          error={errors.sample_quantity}
+        >
+          <TextField
+            id="q-sample_quantity"
+            className="max-w-[220px]"
+            label="Samples"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            placeholder="e.g. 1"
+            value={draft.sample_quantity}
+            onChange={(event) => onChange({ sample_quantity: event.target.value.replace(/[^\d]/g, "").slice(0, 5) })}
+          />
+        </Question>
+      ) : null}
+
       <Question
         id="q-development_future_quantity"
-        number={pad2(start + 2)}
+        number={futureNumber}
         legend="Anticipated production quantity later on?"
         hint="Optional. An estimate is enough, and nothing is committed now."
       >

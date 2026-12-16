@@ -7,6 +7,7 @@ const TONE = {
   clarification_required: "border-amber-600/50 text-amber-700",
   consultation_recommended: "border-purple-500/50 text-purple-700",
   development_opportunity: "border-blue-500/50 text-blue-700",
+  method_review_required: "border-amber-600/50 text-amber-700",
   reorder_review: "border-border text-muted-foreground",
   studio_exception_review: "border-amber-600/50 text-amber-700",
   outside_standard_scope: "border-destructive/50 text-destructive",

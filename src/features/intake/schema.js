@@ -22,7 +22,14 @@ import {
   REORDER_CHANGES,
   SERVICES,
 } from "./content";
-import { needsGarments, needsQuantity, piecesFor, quantityStatus, resolveGuidelines } from "./qualification";
+import {
+  needsGarments,
+  needsQuantity,
+  piecesFor,
+  printingMethodPending,
+  quantityStatus,
+  resolveGuidelines,
+} from "./qualification";
 
 export const MAX_FILES = 6;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -162,8 +169,11 @@ export function draftGuideline(draft, settings) {
   const services = draft.services ?? [];
   const garments = draft.garments ?? [];
   const candidates = [];
-  if (services.includes("screen_printing") || services.includes("printing")) candidates.push(guidelines.printing);
+  if (services.includes("screen_printing")) candidates.push(guidelines.printing);
   if (services.includes("dtf_printing")) candidates.push(guidelines.dtf);
+  // An unchosen printing method is never treated as screen printing: the lowest supported minimum
+  // decides whether the low-volume question is worth asking.
+  if (printingMethodPending(draft)) candidates.push(Math.min(guidelines.printing, guidelines.dtf));
   if (services.includes("embroidery")) candidates.push(guidelines.embroidery);
   if (garments.some((g) => /outerwear|jacket|coat/i.test(g))) candidates.push(guidelines.outerwear);
   if (draft.project_type === "custom_garment" || services.includes("custom_development")) return null;
@@ -192,6 +202,7 @@ const PATHWAY_FIELDS = {
   development_goal: "",
   development_evaluate: [],
   development_future_quantity: "",
+  sample_quantity: "",
   reorder_reference: "",
   reorder_prior_email: "",
   reorder_changes: [],
@@ -282,6 +293,8 @@ export const intakeSubmissionSchema = z
     development_goal: z.enum([...values(DEVELOPMENT_GOALS), ""]).optional().default(""),
     development_evaluate: list(values(EVALUATIONS), EVALUATIONS.length),
     development_future_quantity: z.enum([...bandValues, ""]).optional().default(""),
+    // How many samples the client asked for — separate from the production quantity above.
+    sample_quantity: z.number().int().min(1).max(MAX_QUANTITY).nullable().optional(),
     reorder_reference: optionalText(60),
     reorder_prior_email: optionalText(160),
     reorder_changes: list(values(REORDER_CHANGES), REORDER_CHANGES.length),
@@ -353,6 +366,8 @@ export function validateChapter(index, draft, settings) {
             ? `Enter a whole number from 1 to ${MAX_QUANTITY.toLocaleString("en-US")}.`
             : "Choose a quantity, or “Still determining”.";
       }
+      if (asksDevelopment(draft) && String(draft.sample_quantity ?? "").trim() && !parseQuantity(draft.sample_quantity))
+        errors.sample_quantity = `Enter a whole number from 1 to ${MAX_QUANTITY.toLocaleString("en-US")}, or leave it blank.`;
       if (isBelowGuideline(draft, settings) && !draft.low_volume_reason)
         errors.low_volume_reason = "Tell us a little more about this request.";
     }
@@ -412,6 +427,7 @@ export function sanitizeDraft(input) {
   clean.fulfilment_method = oneOf(clean.fulfilment_method, [...values(FULFILMENT_OPTIONS), ""]);
   clean.preferred_contact = clean.preferred_contact === "phone" ? "phone" : "email";
   clean.sample_first = clean.sample_first === true;
+  clean.sample_quantity = String(clean.sample_quantity ?? "").replace(/[^\d]/g, "").slice(0, 5);
 
   const listOf = (value, allowed) => (Array.isArray(value) ? value.filter((item) => allowed.includes(item)) : []);
   clean.garments = listOf(clean.garments, garmentValues);
@@ -436,6 +452,7 @@ export function sanitizeDraft(input) {
     clean.development_goal = "";
     clean.development_evaluate = [];
     clean.development_future_quantity = "";
+    clean.sample_quantity = "";
   }
   if (clean.project_type !== "reorder") {
     clean.reorder_reference = "";

@@ -9,13 +9,16 @@
 //   1. Reorder            — an approved specification already exists; the studio retrieves it.
 //   2. Development        — samples, prototypes, original garments, creative work.
 //   3. Personal one-off below the guideline — not a production order.
-//   4. Below the guideline — the studio reviews the exception.
-//   5. A range that crosses the guideline — the exact count is needed; never assumed.
-//   6. Several designs splitting the count below the guideline.
-//   7. Supplier-dependent minimum (custom manufacturing) — the studio must confirm it.
-//   8. Consultation — the client is still shaping the project.
-//   9. Missing detail — the studio needs specifics before pricing.
-//  10. Ready for quote review.
+//   4. Printing with no method chosen — the studio confirms the method. The screen minimum is
+//                           never applied as though screen printing had been selected; exception
+//                           review only when every supported method sits above the quantity.
+//   5. Below the guideline — the studio reviews the exception.
+//   6. A range that crosses the guideline — the exact count is needed; never assumed.
+//   7. Several designs splitting the count below the guideline.
+//   8. Supplier-dependent minimum (custom manufacturing) — the studio must confirm it.
+//   9. Consultation — the client is still shaping the project.
+//  10. Missing detail — the studio needs specifics before pricing.
+//  11. Ready for quote review.
 //
 // Two different questions, deliberately kept apart:
 //   - Quote review readiness (this file): are the answers specific enough to price?
@@ -39,6 +42,7 @@ export const QUALIFICATIONS = {
   CLARIFICATION_REQUIRED: "clarification_required",
   CONSULTATION_RECOMMENDED: "consultation_recommended",
   DEVELOPMENT_OPPORTUNITY: "development_opportunity",
+  METHOD_REVIEW_REQUIRED: "method_review_required",
   REORDER_REVIEW: "reorder_review",
   STUDIO_EXCEPTION_REVIEW: "studio_exception_review",
   OUTSIDE_STANDARD_SCOPE: "outside_standard_scope",
@@ -49,6 +53,7 @@ export const QUALIFICATION_LABEL = {
   [QUALIFICATIONS.CLARIFICATION_REQUIRED]: "Clarification required",
   [QUALIFICATIONS.CONSULTATION_RECOMMENDED]: "Consultation recommended",
   [QUALIFICATIONS.DEVELOPMENT_OPPORTUNITY]: "Development opportunity",
+  [QUALIFICATIONS.METHOD_REVIEW_REQUIRED]: "Printing method review",
   [QUALIFICATIONS.REORDER_REVIEW]: "Reorder review",
   [QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW]: "Studio exception review",
   [QUALIFICATIONS.OUTSIDE_STANDARD_SCOPE]: "Outside standard scope",
@@ -63,6 +68,7 @@ export const NEXT_STEP_BY_OUTCOME = {
   [QUALIFICATIONS.CLARIFICATION_REQUIRED]: "production",
   [QUALIFICATIONS.CONSULTATION_RECOMMENDED]: "consultation",
   [QUALIFICATIONS.DEVELOPMENT_OPPORTUNITY]: "development",
+  [QUALIFICATIONS.METHOD_REVIEW_REQUIRED]: "method",
   [QUALIFICATIONS.REORDER_REVIEW]: "reorder",
   [QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW]: "exception",
   [QUALIFICATIONS.OUTSIDE_STANDARD_SCOPE]: "exception",
@@ -78,6 +84,10 @@ export const NEXT_STEP_COPY = {
   development: {
     title: "Your development request is with the studio.",
     body: "We'll review your concept and recommend the appropriate development and sampling process.",
+  },
+  method: {
+    title: "Your project is with the studio.",
+    body: "We'll confirm the most suitable printing method for your quantity, then follow up on pricing.",
   },
   consultation: {
     title: "Your project would benefit from a conversation with our studio.",
@@ -171,48 +181,87 @@ export const needsQuantity = (answers = {}) =>
   answers.project_type !== "sample_development" &&
   !isDesignOnly(answers);
 
-/**
- * The guideline that applies: the strictest numeric minimum among the methods asked for, or null
- * when only the studio can set it (supplier-dependent work).
- *
- * Screen printing and DTF are separate minimums. A generic "printing" answer keeps the screen
- * minimum until the studio confirms the method — it never assumes the cheaper DTF route.
- */
-export function applicableGuideline(answers = {}, guidelines = resolveGuidelines()) {
+/** Printing asked for without choosing screen or DTF: the method is the studio's to confirm. */
+export const printingMethodPending = (answers = {}) => {
+  const services = answers.services ?? [];
+  return services.includes("printing") && !services.includes("screen_printing") && !services.includes("dtf_printing");
+};
+
+/** The printing method recorded for the studio: a chosen one, or "to_be_determined". */
+export function printingMethodFor(answers = {}) {
+  const services = answers.services ?? [];
+  if (services.includes("screen_printing")) return "screen_printing";
+  if (services.includes("dtf_printing")) return "dtf_printing";
+  return printingMethodPending(answers) ? "to_be_determined" : "";
+}
+
+export const PRINTING_METHOD_LABEL = {
+  screen_printing: "Screen printing",
+  dtf_printing: "DTF printing",
+  to_be_determined: "To be determined by the studio",
+};
+
+/** Every guideline that could apply, each tagged with the kind of rule it is. */
+function guidelineEntries(answers = {}, guidelines = resolveGuidelines()) {
   const services = answers.services ?? [];
   const garments = answers.garments ?? [];
   const entries = [];
 
   if (services.includes("screen_printing"))
-    entries.push({ pieces: guidelines.printing, label: `Screen printing — ${guidelines.printing} pieces` });
+    entries.push({ kind: "decoration", pieces: guidelines.printing, label: `Screen printing — ${guidelines.printing} pieces` });
   if (services.includes("dtf_printing"))
-    entries.push({ pieces: guidelines.dtf, label: `DTF printing — ${guidelines.dtf} pieces` });
-  if (services.includes("printing"))
+    entries.push({ kind: "decoration", pieces: guidelines.dtf, label: `DTF printing — ${guidelines.dtf} pieces` });
+  // An unchosen printing method is recorded as undetermined: the screen minimum is never applied
+  // as though screen printing had been selected, and the client is never asked to choose one.
+  if (printingMethodPending(answers))
     entries.push({
-      pieces: guidelines.printing,
-      label: `Printing method unconfirmed — screen-print minimum of ${guidelines.printing} pieces until the studio confirms DTF`,
+      kind: "pending",
+      pieces: null,
+      label: `Printing method to be determined — screen ${guidelines.printing} or DTF ${guidelines.dtf} pieces`,
     });
   if (services.includes("embroidery"))
-    entries.push({ pieces: guidelines.embroidery, label: `Embroidery — ${guidelines.embroidery} pieces` });
+    entries.push({ kind: "decoration", pieces: guidelines.embroidery, label: `Embroidery — ${guidelines.embroidery} pieces` });
   if (services.includes("custom_development") || answers.project_type === "custom_garment")
-    entries.push({ pieces: null, label: "Custom garment manufacturing — supplier-dependent" });
+    entries.push({ kind: "manufacturing", pieces: null, label: "Custom garment manufacturing — supplier-dependent" });
   if (garments.some((g) => OUTERWEAR.test(g)))
-    entries.push({ pieces: guidelines.outerwear, label: `Premium outerwear — ${guidelines.outerwear} pieces, subject to review` });
+    entries.push({ kind: "garment", pieces: guidelines.outerwear, label: `Premium outerwear — ${guidelines.outerwear} pieces, subject to review` });
 
-  if (answers.project_type === "reorder") entries.push({ pieces: null, label: "Existing client replenishment — studio review" });
-  if (isDevelopment(answers)) entries.push({ pieces: guidelines.sample, label: "Sample development — individual pieces eligible" });
-  if (isDesignOnly(answers)) entries.push({ pieces: guidelines.design, label: "Creative design — no garment minimum" });
+  if (answers.project_type === "reorder") entries.push({ kind: "reorder", pieces: null, label: "Existing client replenishment — studio review" });
+  if (isDevelopment(answers)) entries.push({ kind: "development", pieces: guidelines.sample, label: "Sample development — individual pieces eligible" });
+  if (isDesignOnly(answers)) entries.push({ kind: "design", pieces: guidelines.design, label: "Creative design — no garment minimum" });
+  return entries;
+}
 
+/** The strictest guideline that applies to the pieces themselves (no development or design rules). */
+export function productionGuideline(answers = {}, guidelines = resolveGuidelines()) {
+  const numeric = guidelineEntries(answers, guidelines).filter(
+    (entry) => typeof entry.pieces === "number" && entry.kind !== "development" && entry.kind !== "design",
+  );
+  return numeric.length ? Math.max(...numeric.map((entry) => entry.pieces)) : null;
+}
+
+/**
+ * The guideline that applies: the strictest numeric minimum among the methods asked for, or null
+ * when it cannot be stated as one number (an unchosen printing method, or supplier-dependent work).
+ *
+ * Screen printing and DTF are separate minimums. A generic "printing" answer records the method as
+ * to be determined and recommends studio method review; it never assumes the cheaper DTF route and
+ * never applies the screen minimum as though screen printing had been chosen.
+ */
+export function applicableGuideline(answers = {}, guidelines = resolveGuidelines()) {
+  const entries = guidelineEntries(answers, guidelines);
   const numeric = entries.filter((entry) => typeof entry.pieces === "number");
-  const supplierDependent = entries.some((entry) => entry.pieces === null);
+  const supplierDependent = entries.some((entry) => entry.kind === "manufacturing");
+  const pending = entries.some((entry) => entry.kind === "pending");
+  const strictest = numeric.reduce((a, b) => (b.pieces > a.pieces ? b : a), numeric[0]);
 
-  if (!entries.length) return { pieces: null, label: "Awaiting decoration method" };
+  if (!entries.length) return { pieces: null, label: "Awaiting decoration method", pending: false, supplierDependent: false };
   return {
-    pieces: supplierDependent ? null : numeric.length ? Math.max(...numeric.map((entry) => entry.pieces)) : null,
-    // The strictest applicable rule is the one the studio reads first.
-    label: numeric.length
-      ? numeric.reduce((strictest, entry) => (entry.pieces > strictest.pieces ? entry : strictest)).label
-      : entries[0].label,
+    pieces: supplierDependent || pending ? null : strictest ? strictest.pieces : null,
+    // The strictest applicable rule is the one the studio reads first; a pending method outranks it.
+    label: pending ? entries.find((entry) => entry.kind === "pending").label : strictest ? strictest.label : entries[0].label,
+    pending,
+    supplierDependent,
   };
 }
 
@@ -264,7 +313,9 @@ export function missingFor(answers = {}, guidelines = resolveGuidelines()) {
   }
   if (needsQuantity(answers)) {
     const status = quantityStatus(answers, guide.pieces);
-    if (status === "unknown") missing.push("How many pieces you're planning");
+    // A guideline that can't be stated as one number (an unchosen printing method) is not a missing
+    // quantity: only a client who hasn't answered at all is asked how many pieces.
+    if (bandRange(answers) === null) missing.push("How many pieces you're planning");
     if (status === "crosses")
       missing.push(`The exact quantity — the range straddles the ${guide.pieces}-piece minimum`);
   }
@@ -275,18 +326,23 @@ export function missingFor(answers = {}, guidelines = resolveGuidelines()) {
 }
 
 /**
- * Does this read as a production order rather than development work? A stated quantity or a
- * personal audience, combined with a sample tick and no evaluation focus, is ambiguous: the
- * studio must decide whether the client wants a sample or is trying to clear the minimum.
+ * Does the purpose of a low-quantity request remain unclear?
+ *
+ * A stated sample count, an anticipated production quantity or an evaluation focus settles the
+ * intent: "one sample before producing 100" is a development request, not a production order, and
+ * is never flagged just because both quantities exist. Only a quantity below the guideline, with
+ * none of those answers, leaves the studio guessing whether the client wants a sample or is trying
+ * to clear the minimum.
  */
-function developmentAmbiguity(answers) {
-  const goalKnown = Boolean(answers.development_goal);
-  if (!goalKnown) return "The purpose of the sample hasn't been stated";
-  const productionIntent = answers.audience === "personal" || bandRange(answers) !== null;
-  const evaluationKnown = (answers.development_evaluate ?? []).length > 0;
-  if (answers.sample_first === true && productionIntent && !evaluationKnown)
-    return "A sample is requested, but the request also reads as a production order of a stated quantity";
-  return "";
+function developmentAmbiguity(answers, guidelines) {
+  if (!answers.development_goal) return "The purpose of the sample hasn't been stated";
+  const range = bandRange(answers);
+  const sampleQuantity = Number(answers.sample_quantity) || null;
+  if (sampleQuantity || answers.development_future_quantity || (answers.development_evaluate ?? []).length) return "";
+  if (answers.sample_first !== true || range === null) return "";
+  const pieces = productionGuideline(answers, guidelines) ?? guidelines.embroidery;
+  if (range.max !== null && range.max >= pieces) return "";
+  return "A sample is requested on a quantity below the guideline, and it isn't clear whether this is development or an attempt to clear the minimum";
 }
 
 export function qualify(answers = {}, settings = {}) {
@@ -322,7 +378,7 @@ export function qualify(answers = {}, settings = {}) {
   if (development) {
     const missing = [];
     if (!answers.development_goal) missing.push("What they would like to develop");
-    const ambiguity = developmentAmbiguity(answers);
+    const ambiguity = developmentAmbiguity(answers, guidelines);
     if (ambiguity && !missing.length) missing.push("Whether this is development work or a production order");
     const goal = DEVELOPMENT_GOAL_LABEL[answers.development_goal] ?? "Sample or product development";
     return result({
@@ -350,7 +406,31 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 4. Below the guideline with a stated reason.
+  // 4. Printing with no method chosen: the studio confirms the method. The screen minimum is never
+  //    applied as though screen printing had been selected; exception review only when every
+  //    supported method's guideline sits above the whole quantity.
+  if (guide.pending && !guide.supplierDependent && range !== null) {
+    const lowestSupported = Math.min(guidelines.printing, guidelines.dtf);
+    const belowEveryMethod = range.max !== null && range.max < lowestSupported;
+    if (belowEveryMethod) {
+      return result({
+        outcome: QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW,
+        reason: `${quantityText} is below the guideline for both supported printing methods (screen ${guidelines.printing}, DTF ${guidelines.dtf}), so the method doesn't change the outcome.`,
+        nextAction: "Review the exception and confirm feasibility before quoting",
+        guideline: guide.label,
+        manual: true,
+      });
+    }
+    return result({
+      outcome: QUALIFICATIONS.METHOD_REVIEW_REQUIRED,
+      reason: `The client asked for printing without choosing a method. The studio's guidelines are screen ${guidelines.printing} or DTF ${guidelines.dtf} pieces, so the method is confirmed before quoting.`,
+      nextAction: "Confirm the most suitable printing method before quoting",
+      guideline: guide.label,
+      manual: true,
+    });
+  }
+
+  // 5. Below the guideline with a stated reason.
   if (belowGuideline) {
     return result({
       outcome: QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW,
@@ -362,7 +442,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 5. The range straddles the guideline: ask for the exact count, never assume it clears.
+  // 6. The range straddles the guideline: ask for the exact count, never assume it clears.
   if (crossing) {
     return result({
       outcome: QUALIFICATIONS.CLARIFICATION_REQUIRED,
@@ -374,7 +454,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 6. Several designs splitting the count below the guideline.
+  // 7. Several designs splitting the count below the guideline.
   if (splitBelow) {
     return result({
       outcome: QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW,
@@ -385,7 +465,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 7. A minimum only the studio can set (custom manufacturing).
+  // 8. A minimum only the studio can set (custom manufacturing).
   if (guide.pieces === null && !["guidance"].includes(answers.project_type) && range !== null) {
     return result({
       outcome: QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW,
@@ -396,7 +476,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 8. An early or undecided project needs a conversation, not a form.
+  // 9. An early or undecided project needs a conversation, not a form.
   const consultation =
     answers.project_type === "guidance" ||
     answers.process_stage === "need_help" ||
@@ -418,7 +498,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 9. Specific detail missing.
+  // 10. Specific detail missing.
   const missing = missingFor(answers, guidelines);
   if (missing.length) {
     return result({
@@ -431,7 +511,7 @@ export function qualify(answers = {}, settings = {}) {
     });
   }
 
-  // 10. Clear enough to price.
+  // 11. Clear enough to price.
   const band = QUANTITY_BAND_LABEL[answers.quantity_band] ?? (pieces ? `${pieces}` : "an exact quantity");
   return result({
     outcome: QUALIFICATIONS.READY_FOR_QUOTE_REVIEW,

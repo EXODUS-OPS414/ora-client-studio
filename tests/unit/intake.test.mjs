@@ -633,6 +633,47 @@ describe("qualification is decided by the server, per pathway", () => {
   });
 });
 
+describe("printing method and sample quantity are recorded", () => {
+  test("printing without a method is stored as to be determined and recommends method review", async () => {
+    const fake = fakeBase44({});
+    await processLandingIntake(
+      fake.sr,
+      submission({ services: ["printing"], quantity_exact: 15, quantity_band: "12-23", garments: ["T-shirts"] }),
+      { fetchImpl: fakeStorage({}) },
+    );
+    const project = fake.db.Project[0];
+    assert.equal(project.printing_method, "to_be_determined");
+    assert.equal(project.qualification, "method_review_required");
+    assert.match(project.client_summary, /Printing method — To be determined by the studio/);
+  });
+
+  test("one sample before a hundred pieces keeps both quantities in the brief", async () => {
+    const fake = fakeBase44({});
+    await processLandingIntake(
+      fake.sr,
+      submission({
+        project_type: "merchandise",
+        audience: "organization",
+        organization_name: "Northline Coffee",
+        garments: ["Hoodies"],
+        quantity_exact: 100,
+        sample_first: true,
+        development_goal: "decorated_sample",
+        sample_quantity: 1,
+        development_future_quantity: "100-249",
+        services: ["screen_printing"],
+      }),
+      { fetchImpl: fakeStorage({}) },
+    );
+    const project = fake.db.Project[0];
+    assert.equal(project.qualification, "development_opportunity");
+    assert.equal(project.sample_quantity, 1);
+    assert.match(project.client_summary, /1 sample/);
+    assert.match(project.client_summary, /later quantity 100–249/);
+    assert.doesNotMatch(project.qualification_reason, /ambiguous/i);
+  });
+});
+
 describe("resolveSeasonalNote", async () => {
   const { resolveSeasonalNote, SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
 

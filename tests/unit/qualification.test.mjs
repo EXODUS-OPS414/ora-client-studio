@@ -13,6 +13,7 @@ import {
   nextStepCopy,
   nextStepFor,
   needsGarments,
+  printingMethodFor,
   needsQuantity,
   qualify,
   quantityStatus,
@@ -157,10 +158,14 @@ describe("production guidelines", () => {
     assert.equal(screen.outcome, QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW);
   });
 
-  test("a generic printing answer leaves the method to the studio and keeps the screen minimum", () => {
-    const guide = applicableGuideline({ services: ["printing"] }, resolveGuidelines({}));
-    assert.equal(guide.pieces, resolveGuidelines({}).printing);
-    assert.match(guide.label, /unconfirmed/i);
+  // Corrected policy: an unchosen printing method is never treated as screen printing.
+  test("a generic printing answer leaves the method to the studio, with no minimum applied", () => {
+    const guidelines = resolveGuidelines({});
+    const guide = applicableGuideline({ services: ["printing"] }, guidelines);
+    assert.equal(guide.pieces, null, "screen printing is not assumed");
+    assert.equal(guide.pending, true);
+    assert.match(guide.label, /to be determined/i);
+    assert.match(guide.label, new RegExp(`screen ${guidelines.printing} or DTF ${guidelines.dtf}`));
   });
 
   test("the studio's own numbers are used, and the strictest applies", () => {
@@ -399,5 +404,75 @@ describe("saved draft compatibility", () => {
     });
     assert.deepEqual(clean.garments, []);
     assert.deepEqual(clean.services, ["graphic_design"]);
+  });
+});
+
+/* ---------------- printing method and sample quantities ---------------- */
+
+describe("printing without a method is the studio's call, not a screen-print minimum", () => {
+  const PRINTING = { ...ORG, services: ["printing"] };
+
+  test("15 pieces with an unchosen method asks for method review", () => {
+    const result = qualify({ ...PRINTING, quantity_exact: 15 }, {});
+    assert.equal(result.outcome, QUALIFICATIONS.METHOD_REVIEW_REQUIRED);
+    assert.equal(result.guideline, "Printing method to be determined — screen 24 or DTF 12 pieces");
+    assert.equal(result.missing.length, 0);
+  });
+
+  test("the same 15 pieces need no low-volume explanation", () => {
+    const draft = { ...PRINTING, quantity_exact: "15", quantity_band: "", quantity_undecided: false };
+    assert.equal(isBelowGuideline(draft, {}), false);
+  });
+
+  test("a quantity below both supported methods is an exception review", () => {
+    const result = qualify({ ...PRINTING, quantity_exact: 11 }, {});
+    assert.equal(result.outcome, QUALIFICATIONS.STUDIO_EXCEPTION_REVIEW);
+    assert.match(result.reason, /both supported printing methods/);
+  });
+
+  test("an undecided quantity is a missing detail, not a method review", () => {
+    const result = qualify({ ...PRINTING, quantity_band: "still_determining" }, {});
+    assert.equal(result.outcome, QUALIFICATIONS.CLARIFICATION_REQUIRED);
+    assert.ok(result.missing.some((item) => /how many pieces/i.test(item)));
+  });
+
+  test("the recorded method stays undetermined until the studio chooses", () => {
+    assert.equal(printingMethodFor({ services: ["printing"] }), "to_be_determined");
+    assert.equal(printingMethodFor({ services: ["printing", "dtf_printing"] }), "dtf_printing");
+    assert.equal(printingMethodFor({ services: ["screen_printing"] }), "screen_printing");
+    assert.equal(printingMethodFor({ services: ["embroidery"] }), "");
+  });
+});
+
+describe("samples and the production quantity that may follow are separate answers", () => {
+  const SAMPLE_ORDER = {
+    project_type: "merchandise",
+    audience: "organization",
+    organization_name: "Northline Coffee",
+    garments: ["Hoodies"],
+    services: ["screen_printing"],
+    process_stage: "references",
+    quantity_exact: 100,
+    sample_first: true,
+    development_goal: "decorated_sample",
+  };
+
+  test("one sample before a hundred-piece order is a clear development request", () => {
+    const result = qualify({ ...SAMPLE_ORDER, sample_quantity: 1 }, {});
+    assert.equal(result.outcome, QUALIFICATIONS.DEVELOPMENT_OPPORTUNITY);
+    assert.doesNotMatch(result.reason, /ambiguous/i);
+    assert.equal(result.missing.length, 0);
+  });
+
+  test("an anticipated production quantity also settles the intent", () => {
+    const result = qualify({ ...SAMPLE_ORDER, development_future_quantity: "100-249" }, {});
+    assert.doesNotMatch(result.reason, /ambiguous/i);
+  });
+
+  test("a small personal order with no sample count stays flagged", () => {
+    const result = qualify({ ...SAMPLE_ORDER, audience: "personal", services: [], quantity_exact: 5 }, {});
+    assert.equal(result.outcome, QUALIFICATIONS.DEVELOPMENT_OPPORTUNITY);
+    assert.match(result.reason, /ambiguous/i);
+    assert.equal(result.manualReviewRequired, true);
   });
 });

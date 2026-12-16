@@ -31,7 +31,14 @@ import {
   SERVICE_LABEL,
   quantityLabel,
 } from "@/features/intake/content";
-import { needsQuantity, nextStepCopy, nextStepFor, qualify } from "@/features/intake/qualification";
+import {
+  PRINTING_METHOD_LABEL,
+  needsQuantity,
+  nextStepCopy,
+  nextStepFor,
+  printingMethodFor,
+  qualify,
+} from "@/features/intake/qualification";
 import { issueClaim } from "@/lib/workflow.server";
 
 // A second submission from the same contact with the same request inside this window is treated
@@ -165,11 +172,14 @@ const deadlineText = (data) =>
 
 function buildLandingBrief(data, contact) {
   const forWhom = [AUDIENCE_LABEL[data.audience], data.organization_name].filter(Boolean).join(" — ");
+  const printingMethod = printingMethodFor(data);
   // Reply by phone when that is the only way to reach them, whatever the preference field says.
   const byPhone = contact.kind === "phone" || (data.preferred_contact === "phone" && Boolean(data.phone));
   const services = (data.services ?? []).map((s) => SERVICE_LABEL[s] ?? s);
   const development = [
     DEVELOPMENT_GOAL_LABEL[data.development_goal],
+    // Samples asked for and the production quantity that may follow are two different numbers.
+    data.sample_quantity ? `${data.sample_quantity} sample${data.sample_quantity === 1 ? "" : "s"}` : "",
     (data.development_evaluate ?? []).map((e) => EVALUATION_LABEL[e] ?? e).join(", "),
     data.development_future_quantity
       ? `later quantity ${QUANTITY_BAND_LABEL[data.development_future_quantity] ?? data.development_future_quantity}`
@@ -186,6 +196,7 @@ function buildLandingBrief(data, contact) {
       ? `Below the usual minimum because — ${LOW_VOLUME_LABEL[data.low_volume_reason] ?? data.low_volume_reason}`
       : "",
     services.length ? `ORA to handle — ${services.join(", ")}` : "",
+    printingMethod ? `Printing method — ${PRINTING_METHOD_LABEL[printingMethod]}` : "",
     data.process_stage ? `Stage — ${PROCESS_STAGE_LABEL[data.process_stage] ?? data.process_stage}` : "",
     development ? `Development — ${development}` : "",
     data.reorder_reference ? `Previous project — ${data.reorder_reference}` : "",
@@ -294,6 +305,9 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     development_goal: data.development_goal || "",
     development_evaluate: data.development_evaluate ?? [],
     development_future_quantity: data.development_future_quantity || "",
+    sample_quantity: data.sample_quantity ?? null,
+    // Recorded as "to_be_determined" when printing was chosen without a method: the studio decides.
+    printing_method: printingMethodFor(data),
     reorder_reference: data.reorder_reference || "",
     reorder_prior_email: data.reorder_prior_email || "",
     reorder_changes: data.reorder_changes ?? [],

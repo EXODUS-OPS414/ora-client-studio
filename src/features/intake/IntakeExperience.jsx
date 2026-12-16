@@ -68,6 +68,9 @@ function reviewGroups(draft) {
   });
   const development = [
     DEVELOPMENT_GOAL_LABEL[draft.development_goal],
+    parseQuantity(draft.sample_quantity)
+      ? `${parseQuantity(draft.sample_quantity)} sample${parseQuantity(draft.sample_quantity) === 1 ? "" : "s"}`
+      : "",
     draft.development_evaluate.map((e) => EVALUATION_LABEL[e]).filter(Boolean).join(", "),
     draft.development_future_quantity ? `Later quantity: ${quantityLabel({ quantity_band: draft.development_future_quantity })}` : "",
   ].filter(Boolean);
@@ -76,7 +79,10 @@ function reviewGroups(draft) {
     { label: "Project", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
     forWhom ? { label: "For", value: forWhom } : null,
     draft.garments.length ? { label: "Garments", value: draft.garments.join(", ") } : null,
-    quantity ? { label: "Quantity", value: draft.sample_first ? "Sample or prototype first" : quantity } : null,
+    // A sample request never hides the quantity the client gave.
+    quantity
+      ? { label: "Quantity", value: draft.sample_first ? `${quantity} · sample or prototype first` : quantity }
+      : null,
     development.length ? { label: "Development", value: development.join(" · ") } : null,
     draft.reorder_reference.trim() ? { label: "Previous project", value: draft.reorder_reference.trim() } : null,
     draft.reorder_changes.length

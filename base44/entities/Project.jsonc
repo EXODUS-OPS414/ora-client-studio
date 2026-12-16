@@ -516,6 +516,24 @@
       "type": "string",
       "description": "Anticipated production quantity after development"
     },
+    "sample_quantity": {
+      "type": "number",
+      "description": "How many samples the client asked for \u2014 separate from the production quantity"
+    },
+    "printing_method": {
+      "type": "string",
+      "enum": [
+        "screen_printing",
+        "dtf_printing",
+        "to_be_determined"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "description": "Printing method recorded at intake: chosen by the client, or to_be_determined when printing was requested without a method"
+    },
     "reorder_prior_email": {
       "type": "string",
       "description": "Email used on the previous order, when it differs"
@@ -542,6 +560,7 @@
         "clarification_required",
         "consultation_recommended",
         "development_opportunity",
+        "method_review_required",
         "reorder_review",
         "studio_exception_review",
         "outside_standard_scope"
@@ -551,6 +570,7 @@
         "yellow",
         "purple",
         "blue",
+        "yellow",
         "gray",
         "yellow",
         "red"

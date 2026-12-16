@@ -8,6 +8,7 @@ import { submitLandingIntake } from "@/lib/intake-fns";
 import {
   MAX_FILES,
   applyChange,
+  asksDevelopment,
   checkUploadCandidate,
   parseContact,
   parseQuantity,
@@ -54,6 +55,7 @@ const blankDraft = () => ({
   development_goal: "",
   development_evaluate: [],
   development_future_quantity: "",
+  sample_quantity: "",
   reorder_reference: "",
   reorder_prior_email: "",
   reorder_changes: [],
@@ -304,6 +306,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
           development_goal: draft.development_goal,
           development_evaluate: draft.development_evaluate,
           development_future_quantity: draft.development_future_quantity,
+          sample_quantity: asksDevelopment(draft) ? parseQuantity(draft.sample_quantity) || null : null,
           reorder_reference: draft.reorder_reference.trim(),
           reorder_prior_email: draft.reorder_prior_email.trim(),
           reorder_changes: draft.reorder_changes,
