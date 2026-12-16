@@ -1,18 +1,45 @@
-import { Chip, OptionTile, Question, TextField } from "@/components/landing/primitives";
+import { Chip, OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
 import { AUDIENCES, PROJECT_TYPES, PROJECT_TYPE_UNSURE } from "@/features/intake/content";
-import { asksDevelopment, asksGarments, asksQuantity, audienceIsAsked, effectiveAudience, orgNameChapter } from "@/features/intake/schema";
+import {
+  asksDevelopment,
+  asksGarments,
+  asksQuantity,
+  audienceIsAsked,
+  effectiveAudience,
+  isBelowGuideline,
+  orgNameChapter,
+} from "@/features/intake/schema";
 import { DevelopmentQuestions } from "@/components/landing/DevelopmentQuestions";
 import { QuantityQuestion } from "@/components/landing/QuantityQuestion";
 import { ReorderQuestions } from "@/components/landing/ReorderQuestions";
 
-/** Chapter I: what the project is, who it's for, how much, and whether it needs development. */
+/**
+ * Chapter I: what the project is, who it's for, how much, and whether it needs development.
+ * Questions appear only where they mean something, and are numbered in the order shown, so a
+ * design-only request never sees a garment question and a reorder never sees a production one.
+ */
 export function ChapterVision({ draft, errors, settings, options, onChange, onToggleGarment, onToggleReorderChange, onToggleEvaluation }) {
   const showsAudience = audienceIsAsked(draft.project_type);
+  const showsReorder = draft.project_type === "reorder";
+  const showsGarments = asksGarments(draft);
+  // A reorder asks its own quantity question inside ReorderQuestions.
+  const showsQuantity = asksQuantity(draft) && !showsReorder;
+  const showsDevelopment = asksDevelopment(draft);
+  const showsLowVolume = showsQuantity && isBelowGuideline(draft, settings);
   const orgHere = orgNameChapter(draft) === 0;
+
+  let step = 1;
+  const projectTypeNumber = pad2(step);
+  const audienceNumber = showsAudience ? pad2((step += 1)) : "";
+  const garmentsNumber = showsGarments ? pad2((step += 1)) : "";
+  const quantityStart = showsQuantity ? step + 1 : 0;
+  if (showsQuantity) step += showsLowVolume ? 2 : 1;
+  const developmentStart = showsDevelopment ? step + 1 : 0;
+  const reorderStart = showsReorder ? step + 1 : 0;
 
   return (
     <div className="space-y-12">
-      <Question id="q-project_type" number="01" legend="What are you looking to create?" error={errors.project_type}>
+      <Question id="q-project_type" number={projectTypeNumber} legend="What are you looking to create?" error={errors.project_type}>
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {PROJECT_TYPES.map((type) => (
             <OptionTile
@@ -38,17 +65,18 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
         </div>
       </Question>
 
-      {draft.project_type === "reorder" ? (
+      {showsReorder ? (
         <ReorderQuestions
           draft={draft}
           errors={errors}
           onChange={onChange}
           onToggleChange={onToggleReorderChange}
+          start={reorderStart}
         />
       ) : null}
 
       {showsAudience ? (
-        <Question id="q-audience" number="02" legend="Who is this for?" error={errors.audience}>
+        <Question id="q-audience" number={audienceNumber} legend="Who is this for?" error={errors.audience}>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {AUDIENCES.map((audience) => (
               <OptionTile
@@ -79,12 +107,12 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
         </Question>
       ) : null}
 
-      {asksGarments(draft) ? (
+      {showsGarments ? (
         <Question
           id="q-garments"
-          number="03"
-          legend="Which garments are you considering?"
-          hint="Select all that apply."
+          number={garmentsNumber}
+          legend={showsDevelopment ? "Which garment are we developing?" : "Which garments are you considering?"}
+          hint="Select all that apply — “Not sure yet” is a fine answer."
           error={errors.garments}
         >
           <div className="flex flex-wrap gap-2">
@@ -114,16 +142,17 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
         </Question>
       ) : null}
 
-      {asksQuantity(draft) ? (
-        <QuantityQuestion draft={draft} errors={errors} settings={settings} onChange={onChange} />
+      {showsQuantity ? (
+        <QuantityQuestion draft={draft} errors={errors} settings={settings} onChange={onChange} start={quantityStart} />
       ) : null}
 
-      {asksDevelopment(draft) ? (
+      {showsDevelopment ? (
         <DevelopmentQuestions
           draft={draft}
           errors={errors}
           onChange={onChange}
           onToggleEvaluation={onToggleEvaluation}
+          start={developmentStart}
         />
       ) : null}
     </div>

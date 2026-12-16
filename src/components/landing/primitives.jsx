@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 const focusRing =
   "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ora-focus";
 
+/** Question numbering: sequential per pathway, so a skipped question never leaves a gap. */
+export const pad2 = (n) => String(n).padStart(2, "0");
+
 /** Frame 06 "Hero CTA / Arrow" (node 46:45), exported from Figma as-is. */
 export function ChampagneArrow({ className }) {
   return (

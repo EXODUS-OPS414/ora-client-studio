@@ -5,7 +5,26 @@ import { getPublicSettings } from "@/lib/public-settings-fns";
 const DEFAULTS = {
   intake_open: true,
   intake_closed_message: "",
+  studio_phone: "",
 };
+
+// The public guidelines arrive grouped; qualification reads them as StudioSetting-shaped fields,
+// so they are flattened here once rather than in every component.
+const GUIDELINE_FIELDS = {
+  guideline_embroidery: "embroidery",
+  guideline_printing: "printing",
+  guideline_dtf: "dtf",
+  guideline_outerwear: "outerwear",
+  guideline_sample: "sample",
+  guideline_design: "design",
+};
+
+const fromPublicSettings = (result) => ({
+  intake_open: result.intake_open,
+  intake_closed_message: result.intake_closed_message,
+  studio_phone: result.studio_phone ?? "",
+  ...Object.fromEntries(Object.entries(GUIDELINE_FIELDS).map(([field, key]) => [field, result.guidelines?.[key]])),
+});
 
 /** The studio's public intake settings, read through the server; falls back to defaults. */
 export function useStudioSettings() {
@@ -15,9 +34,7 @@ export function useStudioSettings() {
     let active = true;
     getPublicSettings()
       .then((result) => {
-        if (active && result) {
-          setSettings({ intake_open: result.intake_open, intake_closed_message: result.intake_closed_message });
-        }
+        if (active && result) setSettings(fromPublicSettings(result));
       })
       .catch(() => {});
     return () => {

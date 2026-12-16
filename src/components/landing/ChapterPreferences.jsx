@@ -1,4 +1,4 @@
-import { Chip, OptionTile, Question, TextArea, TextField } from "@/components/landing/primitives";
+import { Chip, OptionTile, Question, TextArea, TextField, pad2 } from "@/components/landing/primitives";
 import { UploadDrop } from "@/components/landing/UploadDrop";
 import { DEADLINE_KINDS, DESIGN_COUNTS, FULFILMENT_OPTIONS, PROCESS_STAGES, SERVICES } from "@/features/intake/content";
 import { asksFulfilment, asksGarments, asksStage } from "@/features/intake/schema";
@@ -7,12 +7,21 @@ import { asksFulfilment, asksGarments, asksStage } from "@/features/intake/schem
 export function ChapterPreferences({ draft, errors, options, uploads, onChange, onToggleService, onAddFiles, onRemoveFile }) {
   const showsDesignCount = asksGarments(draft) && draft.garments.some((g) => g !== "Not sure yet");
 
+  // Sequential numbering for the questions actually shown in this chapter.
+  let step = 0;
+  const take = () => pad2((step += 1));
+  const stageNumber = asksStage(draft) ? take() : "";
+  const servicesNumber = asksStage(draft) ? take() : "";
+  const deadlineNumber = take();
+  const designNumber = showsDesignCount ? take() : "";
+  const fulfilmentNumber = asksFulfilment(draft) ? take() : "";
+
   return (
     <div className="space-y-12">
       {asksStage(draft) ? (
         <Question
           id="q-process_stage"
-          number="01"
+          number={stageNumber}
           legend="Where are you in the process?"
           error={errors.process_stage}
         >
@@ -34,7 +43,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
       {asksStage(draft) ? (
         <Question
           id="q-services"
-          number="02"
+          number={servicesNumber}
           legend="What would you like ORA to handle?"
           hint="Select all that apply."
           error={errors.services}
@@ -68,7 +77,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         onRemove={onRemoveFile}
       />
 
-      <Question id="q-deadline_kind" number="03" legend="When do you need it?" error={errors.deadline_kind}>
+      <Question id="q-deadline_kind" number={deadlineNumber} legend="When do you need it?" error={errors.deadline_kind}>
         <div className="flex flex-wrap gap-2">
           {DEADLINE_KINDS.map((kind) => (
             <Chip
@@ -114,7 +123,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
       {showsDesignCount ? (
         <Question
           id="q-design_count"
-          number="04"
+          number={designNumber}
           legend="How many separate designs or placements?"
           hint="This helps us judge production setup, not how creative you can be."
         >
@@ -138,7 +147,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
       {asksFulfilment(draft) ? (
         <Question
           id="q-fulfilment_method"
-          number="05"
+          number={fulfilmentNumber}
           legend="How would you like to receive your order?"
           error={errors.fulfilment_method}
         >

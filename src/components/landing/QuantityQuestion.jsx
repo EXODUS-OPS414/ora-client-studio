@@ -1,15 +1,20 @@
-import { Chip, Question, TextField } from "@/components/landing/primitives";
+import { Chip, Question, TextField, pad2 } from "@/components/landing/primitives";
 import { LOW_VOLUME_REASONS, PRODUCTION_GUIDELINE_NOTE, QUANTITY_BANDS, SMALL_ORDER_COPY } from "@/features/intake/content";
-import { isBelowGuideline } from "@/features/intake/schema";
+import { isBelowGuideline, isCrossingGuideline } from "@/features/intake/schema";
 
-/** Quantity bands, an optional exact count, the sample-first route and the low-volume follow-up. */
-export function QuantityQuestion({ draft, errors, settings, onChange }) {
+/**
+ * Quantity bands, an optional exact count, the sample-first route and the low-volume follow-up.
+ * A band and a sample request are answers to different questions, so neither clears the other:
+ * the count a client gives is never thrown away because they also want a sample.
+ */
+export function QuantityQuestion({ draft, errors, settings, onChange, start = 1 }) {
   const below = isBelowGuideline(draft, settings);
+  const crossing = isCrossingGuideline(draft, settings);
   return (
     <div className="space-y-10">
       <Question
         id="q-quantity_band"
-        number="04"
+        number={pad2(start)}
         legend="How many pieces are you considering?"
         hint="An estimate is perfect — we settle the exact count with you."
         error={errors.quantity_band}
@@ -21,8 +26,8 @@ export function QuantityQuestion({ draft, errors, settings, onChange }) {
               type="radio"
               name="quantity_band"
               value={band.value}
-              checked={draft.quantity_band === band.value && !draft.sample_first}
-              onChange={() => onChange({ quantity_band: band.value, quantity_exact: "", sample_first: false })}
+              checked={draft.quantity_band === band.value}
+              onChange={() => onChange({ quantity_band: band.value, quantity_exact: "" })}
             >
               {band.label}
             </Chip>
@@ -44,7 +49,6 @@ export function QuantityQuestion({ draft, errors, settings, onChange }) {
                 quantity_exact: event.target.value.replace(/[^\d,]/g, "").slice(0, 7),
                 quantity_band: "",
                 quantity_undecided: false,
-                sample_first: false,
               })
             }
           />
@@ -54,12 +58,19 @@ export function QuantityQuestion({ draft, errors, settings, onChange }) {
               name="sample_first"
               value="sample_first"
               checked={!!draft.sample_first}
-              onChange={() => onChange({ sample_first: !draft.sample_first, quantity_band: "", quantity_exact: "" })}
+              onChange={() => onChange({ sample_first: !draft.sample_first })}
             >
               I need a sample or prototype first
             </Chip>
           </div>
         </div>
+
+        {crossing ? (
+          <p className="mt-4 max-w-[62ch] text-[13px] font-light leading-relaxed text-ora-text/90">
+            That range may sit below the usual minimum for this work. Add the exact number if you know it — the
+            studio will confirm before anything is quoted.
+          </p>
+        ) : null}
 
         <p className="mt-4 max-w-[62ch] text-[12.5px] font-light leading-relaxed text-ora-muted">{PRODUCTION_GUIDELINE_NOTE}</p>
       </Question>
@@ -67,7 +78,7 @@ export function QuantityQuestion({ draft, errors, settings, onChange }) {
       {below ? (
         <Question
           id="q-low_volume_reason"
-          number="05"
+          number={pad2(start + 1)}
           legend="Tell us a little more about this request."
           error={errors.low_volume_reason}
         >

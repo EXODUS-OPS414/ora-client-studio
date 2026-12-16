@@ -31,7 +31,7 @@ import {
   SERVICE_LABEL,
   quantityLabel,
 } from "@/features/intake/content";
-import { nextStepCopy, nextStepFor, qualify } from "@/features/intake/qualification";
+import { needsQuantity, nextStepCopy, nextStepFor, qualify } from "@/features/intake/qualification";
 import { issueClaim } from "@/lib/workflow.server";
 
 // A second submission from the same contact with the same request inside this window is treated
@@ -42,6 +42,8 @@ const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 export function intakeQuantityLabel(data) {
   const label = quantityLabel(data) || (data.quantity ? String(data.quantity) : "");
   if (label) return label;
+  // Design and sample work has no production count to record.
+  if (!needsQuantity(data)) return "Not applicable";
   return data.sample_first ? "Sample or prototype first" : "Not sure yet";
 }
 
@@ -163,6 +165,8 @@ const deadlineText = (data) =>
 
 function buildLandingBrief(data, contact) {
   const forWhom = [AUDIENCE_LABEL[data.audience], data.organization_name].filter(Boolean).join(" — ");
+  // Reply by phone when that is the only way to reach them, whatever the preference field says.
+  const byPhone = contact.kind === "phone" || (data.preferred_contact === "phone" && Boolean(data.phone));
   const services = (data.services ?? []).map((s) => SERVICE_LABEL[s] ?? s);
   const development = [
     DEVELOPMENT_GOAL_LABEL[data.development_goal],
@@ -193,7 +197,7 @@ function buildLandingBrief(data, contact) {
     `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Still determining"}`,
     data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
     data.details.trim() ? `Details — ${data.details.trim()}` : "",
-    `Reply by — ${data.preferred_contact === "phone" && data.phone ? `phone (${data.phone})` : `email (${contact.value})`}`,
+    `Reply by — ${byPhone ? `phone (${data.phone || contact.value})` : `email (${contact.value})`}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -249,6 +253,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   // submitting while signed in as that same address. Otherwise the confirmation email carries a
   // single-use claim link, and until it is used the project appears in nobody's portal.
   const signedInMatch = contact.kind === "email" && !!user?.email && String(user.email).toLowerCase() === contact.value;
+  const replyByPhone = contact.kind === "phone" || (data.preferred_contact === "phone" && Boolean(data.phone));
   const name = data.name.trim();
   const organization = data.organization_name.trim();
   const qtyLabel = intakeQuantityLabel(data);
@@ -270,7 +275,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     client_name: name,
     client_email: contact.kind === "email" ? contact.value : "",
     client_phone: data.phone.trim() || (contact.kind === "phone" ? contact.value : ""),
-    preferred_contact: data.preferred_contact === "phone" && data.phone ? "Phone" : "Email",
+    preferred_contact: replyByPhone ? "Phone" : "Email",
     description: data.details.trim(),
     garment_categories: data.garments,
     garment_note: data.garment_note || "",
@@ -383,7 +388,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     project_code: projectCode,
     title: `Review new inquiry — ${title}`,
     notes: [
-      `Reply by ${data.preferred_contact === "phone" && data.phone ? `phone (${data.phone})` : `email (${contact.value})`}.`,
+      `Reply by ${replyByPhone ? `phone (${data.phone || contact.value})` : `email (${contact.value})`}.`,
       `Quantity: ${qtyLabel}.`,
       `Recommendation: ${qualification.reason}`,
       qualification.missing.length ? `Missing: ${qualification.missing.join("; ")}.` : "",

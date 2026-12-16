@@ -27,6 +27,7 @@ const DEFAULTS = {
   studio_phone: "",
   guideline_embroidery: 12,
   guideline_printing: 24,
+  guideline_dtf: 12,
   guideline_outerwear: 6,
   guideline_sample: 1,
   guideline_design: 0,
@@ -71,6 +72,7 @@ function StudioSettingsPage() {
           studio_phone: form.studio_phone || "",
           guideline_embroidery: Number(form.guideline_embroidery) || 0,
           guideline_printing: Number(form.guideline_printing) || 0,
+          guideline_dtf: Number(form.guideline_dtf) || 0,
           guideline_outerwear: Number(form.guideline_outerwear) || 0,
           guideline_sample: Number(form.guideline_sample) || 0,
           guideline_design: Number(form.guideline_design) || 0,
@@ -202,14 +204,18 @@ function StudioSettingsPage() {
               <legend className="px-1 text-[12.5px] font-medium">Production guidelines</legend>
               <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Piece counts the intake uses to qualify a request. They guide review only — no request is ever refused
-                automatically, and nothing here is shown to clients.
+                automatically, and nothing here is shown to clients. The numbers are provisional until you confirm them
+                against your suppliers' real minimums.
               </p>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field id="guideline_embroidery" label="Standard embroidery (pieces)">
                   <TextInput id="guideline_embroidery" type="number" min="0" max="1000" value={form.guideline_embroidery} onChange={set("guideline_embroidery")} />
                 </Field>
-                <Field id="guideline_printing" label="Printing (pieces)" hint="Screen-print standard. DTF can run lower.">
+                <Field id="guideline_printing" label="Screen printing (pieces)" hint="Per design. Used until a printing method is confirmed.">
                   <TextInput id="guideline_printing" type="number" min="0" max="1000" value={form.guideline_printing} onChange={set("guideline_printing")} />
+                </Field>
+                <Field id="guideline_dtf" label="DTF printing (pieces)" hint="Separate setup from screen printing.">
+                  <TextInput id="guideline_dtf" type="number" min="0" max="1000" value={form.guideline_dtf} onChange={set("guideline_dtf")} />
                 </Field>
                 <Field id="guideline_outerwear" label="Premium outerwear (pieces)" hint="Subject to review.">
                   <TextInput id="guideline_outerwear" type="number" min="0" max="1000" value={form.guideline_outerwear} onChange={set("guideline_outerwear")} />

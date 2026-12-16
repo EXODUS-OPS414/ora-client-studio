@@ -71,7 +71,11 @@
     },
     "guideline_printing": {
       "type": "number",
-      "description": "Production guideline: pieces for printing (screen-print standard)"
+      "description": "Production guideline: pieces for screen printing"
+    },
+    "guideline_dtf": {
+      "type": "number",
+      "description": "Production guideline: pieces for DTF printing"
     },
     "guideline_outerwear": {
       "type": "number",

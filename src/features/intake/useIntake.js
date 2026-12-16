@@ -11,9 +11,11 @@ import {
   checkUploadCandidate,
   parseContact,
   parseQuantity,
+  sanitizeDraft,
   toggleService,
   validateChapter,
 } from "./schema";
+import { DECORATION_FOR_SERVICE } from "./content";
 
 // v3: adaptive pathways (audience, quantity bands, development, reorder, services). A v2 draft
 // keeps every answer that still means the same thing; a v1 draft keeps what survived into v2.
@@ -73,9 +75,9 @@ const blankDraft = () => ({
 /** A saved draft from an earlier intake, translated to today's questions. */
 function carryDraft(stored) {
   if (!stored?.idempotency_key || !stored?.started_at) return null;
-  if (stored.quantity_band !== undefined) return { ...blankDraft(), ...stored };
+  if (stored.quantity_band !== undefined) return sanitizeDraft({ ...blankDraft(), ...stored });
   const contact = parseContact(stored.contact ?? "");
-  return {
+  return sanitizeDraft({
     ...blankDraft(),
     idempotency_key: stored.idempotency_key,
     started_at: stored.started_at,
@@ -97,7 +99,7 @@ function carryDraft(stored) {
     phone: contact.kind === "phone" ? stored.contact : "",
     preferred_contact: contact.kind === "phone" ? "phone" : "email",
     chapter: 0,
-  };
+  });
 }
 
 /** The default upload adapter: Base44 private storage (never a public URL). */
@@ -310,9 +312,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
           requested_date: draft.deadline_kind === "fixed_date" ? draft.requested_date : "",
           fulfilment_method: draft.fulfilment_method || "undecided",
           involvement: draft.process_stage === "complete_specs" ? "decided" : "guided",
-          decoration_methods: draft.services
-            .map((s) => ({ printing: "printing", embroidery: "embroidery", custom_development: "custom_development" })[s])
-            .filter(Boolean),
+          decoration_methods: [...new Set(draft.services.map((s) => DECORATION_FOR_SERVICE[s]).filter(Boolean))],
           details: draft.details.trim(),
           files: draft.files,
           name: draft.name.trim(),

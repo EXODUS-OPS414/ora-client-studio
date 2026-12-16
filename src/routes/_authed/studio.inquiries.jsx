@@ -235,7 +235,7 @@ export function StudioInquiriesPage() {
                   <td className="px-4 py-3">
                     <p className="text-[12px]">{project.client_name}</p>
                     <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-                      {project.organization_name || project.client_email}
+                      {project.organization_name || project.client_email || project.client_phone}
                     </p>
                   </td>
                   <td className="px-4 py-3">

@@ -78,18 +78,20 @@ const submission = (overrides = {}) =>
   intakeSubmissionSchema.parse({
     idempotency_key: "key-12345678",
     project_type: "uniforms",
-    order_type: "organization",
+    audience: "organization",
     organization_name: "Riverside Youth League",
     garments: ["T-shirts", "Hoodies"],
     quantity_exact: 60,
-    decoration_methods: ["printing"],
+    services: ["screen_printing"],
+    process_stage: "artwork_ready",
+    deadline_kind: "flexible",
     fulfilment_method: "shipping",
-    development_stage: "Artwork ready",
-    involvement: "guided",
+    decoration_methods: ["printing"],
     details: "Navy and cream.",
     files: [],
     name: "Jordan Ellis",
-    contact: "Jordan@Example.com",
+    email: "Jordan@Example.com",
+    preferred_contact: "email",
     intake_seconds: 74,
     ...overrides,
   });
@@ -114,53 +116,125 @@ describe("contact parsing", () => {
 describe("chapter validation", () => {
   const blank = {
     project_type: "",
-    order_type: "",
+    audience: "",
     organization_name: "",
     garments: [],
+    garment_note: "",
+    quantity_band: "",
     quantity_exact: "",
     quantity_undecided: false,
-    development_stage: "",
-    decoration_methods: [],
-    involvement: "",
-    fulfilment_method: "",
+    sample_first: false,
+    low_volume_reason: "",
+    design_count: "",
+    services: [],
+    process_stage: "",
+    development_goal: "",
+    development_evaluate: [],
+    development_future_quantity: "",
+    reorder_reference: "",
+    reorder_prior_email: "",
+    reorder_changes: [],
+    deadline_kind: "",
+    deadline_is_event: false,
     requested_date: "",
+    fulfilment_method: "",
     details: "",
+    files: [],
     name: "",
-    contact: "",
+    email: "",
+    phone: "",
+    preferred_contact: "email",
   };
-  test("chapter I asks what, for whom, which garments, how many and the stage", () => {
-    assert.deepEqual(Object.keys(validateChapter(0, blank)).sort(), [
-      "development_stage",
-      "garments",
-      "order_type",
-      "project_type",
-      "quantity",
-    ]);
+
+  test("chapter I asks only what the chosen project type needs", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, blank)), ["project_type"]);
   });
-  test("an organization needs its name; an individual does not", () => {
-    const base = { ...blank, project_type: "uniforms", garments: ["Polos"], quantity_exact: "11", development_stage: "Artwork ready" };
-    assert.deepEqual(Object.keys(validateChapter(0, { ...base, order_type: "organization" })), ["organization_name"]);
-    assert.deepEqual(validateChapter(0, { ...base, order_type: "organization", organization_name: "LHA" }), {});
-    assert.deepEqual(validateChapter(0, { ...base, order_type: "individual" }), {});
+
+  test("an organization's name is asked where it belongs; an individual never needs one", () => {
+    const asked = { ...blank, project_type: "merchandise", garments: ["Polos"], quantity_exact: "60" };
+    assert.deepEqual(Object.keys(validateChapter(0, { ...asked, audience: "organization" })).sort(), ["organization_name"]);
+    assert.deepEqual(validateChapter(0, { ...asked, audience: "organization", organization_name: "LHA" }), {});
+    assert.deepEqual(validateChapter(0, { ...asked, audience: "personal" }), {});
+    // Uniforms already imply an organization, so the name is captured in chapter III instead.
+    const implied = { ...blank, project_type: "uniforms", garments: ["Polos"], quantity_exact: "60" };
+    assert.deepEqual(validateChapter(0, implied), {});
+    assert.deepEqual(Object.keys(validateChapter(2, { ...implied, name: "Jo", email: "jo@example.com" })), ["organization_name"]);
   });
-  test("a single piece is a valid order; zero, decimals and words are not; Not sure yet is fine", () => {
-    const base = { ...blank, project_type: "creative_design", order_type: "individual", garments: ["Jackets"], development_stage: "Just an idea" };
-    assert.deepEqual(validateChapter(0, { ...base, quantity_exact: "1" }), {});
-    assert.deepEqual(validateChapter(0, { ...base, quantity_exact: "1,200" }), {});
-    for (const bad of ["0", "2.5", "lots", ""]) assert.ok(validateChapter(0, { ...base, quantity_exact: bad }).quantity, bad);
+
+  test("an exact count must be a whole number; a band or Still determining are both fine", () => {
+    const base = { ...blank, project_type: "uniforms", audience: "organization", organization_name: "LHA", garments: ["Polos"] };
+    assert.deepEqual(validateChapter(0, { ...base, quantity_exact: "60" }), {});
+    assert.deepEqual(validateChapter(0, { ...base, quantity_band: "50-99" }), {});
+    for (const bad of ["0", "2.5", "lots", ""]) assert.ok(validateChapter(0, { ...base, quantity_exact: bad }).quantity_band, bad);
     assert.deepEqual(validateChapter(0, { ...base, quantity_undecided: true }), {});
   });
-  test("chapter II asks decoration, involvement and delivery; the date is optional but must be real and not past", () => {
-    assert.deepEqual(Object.keys(validateChapter(1, blank)).sort(), ["decoration_methods", "fulfilment_method", "involvement"]);
-    const ok = { ...blank, decoration_methods: ["undecided"], involvement: "guided", fulfilment_method: "pickup" };
-    assert.deepEqual(validateChapter(1, ok), {});
-    assert.ok(validateChapter(1, { ...ok, requested_date: "2026-02-30" }).requested_date);
-    assert.ok(validateChapter(1, { ...ok, requested_date: "2020-01-01" }).requested_date);
-    assert.deepEqual(validateChapter(1, { ...ok, requested_date: "2099-06-01" }), {});
+
+  test("a below-guideline answer asks why, and an 11-piece org order must answer", () => {
+    const base = {
+      ...blank,
+      project_type: "uniforms",
+      audience: "organization",
+      organization_name: "LHA",
+      garments: ["Polos"],
+      quantity_exact: "11",
+    };
+    assert.ok(validateChapter(0, base).low_volume_reason);
+    assert.equal(validateChapter(0, { ...base, low_volume_reason: "small_org_order" }).low_volume_reason, undefined);
   });
-  test("chapter III requires a name and an email or phone", () => {
-    assert.deepEqual(Object.keys(validateChapter(2, blank)).sort(), ["contact", "name"]);
-    assert.deepEqual(validateChapter(2, { ...blank, name: "Jo", contact: "704 555 0199" }), {});
+
+  test("sample development keeps its garment question and asks no production quantity", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, { ...blank, project_type: "sample_development" })).sort(), [
+      "audience",
+      "garments",
+    ]);
+    assert.deepEqual(validateChapter(0, { ...blank, project_type: "sample_development", audience: "brand", garments: ["Hoodies"] }), {});
+  });
+
+  test("design-only work asks for neither garments nor a quantity", () => {
+    assert.deepEqual(
+      validateChapter(0, { ...blank, project_type: "merchandise", audience: "brand", development_goal: "artwork_mockups" }),
+      {},
+    );
+  });
+
+  test("a reorder needs its previous-order detail and a quantity", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, { ...blank, project_type: "reorder" })).sort(), [
+      "quantity_band",
+      "reorder_changes",
+    ]);
+    assert.deepEqual(
+      validateChapter(0, { ...blank, project_type: "reorder", quantity_band: "12-23", reorder_changes: ["same"] }),
+      {},
+    );
+  });
+
+  test("chapter II asks the stage, services, timing and delivery; the date must be real and not past", () => {
+    const base = {
+      ...blank,
+      project_type: "uniforms",
+      audience: "organization",
+      organization_name: "LHA",
+      garments: ["Polos"],
+      quantity_exact: "60",
+    };
+    assert.deepEqual(Object.keys(validateChapter(1, base)).sort(), [
+      "deadline_kind",
+      "fulfilment_method",
+      "process_stage",
+      "services",
+    ]);
+    const ok = { ...base, process_stage: "artwork_ready", services: ["embroidery"], deadline_kind: "flexible", fulfilment_method: "pickup" };
+    assert.deepEqual(validateChapter(1, ok), {});
+    assert.ok(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2026-02-30" }).requested_date);
+    assert.ok(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2020-01-01" }).requested_date);
+    assert.deepEqual(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2099-06-01" }), {});
+  });
+
+  test("chapter III requires a name and an email", () => {
+    assert.deepEqual(Object.keys(validateChapter(2, blank)).sort(), ["email", "name"]);
+    assert.deepEqual(validateChapter(2, { ...blank, name: "Jo", email: "jo@example.com" }), {});
+    assert.ok(validateChapter(2, { ...blank, name: "Jo", email: "", phone: "704 555 0199" }).email);
+    assert.ok(validateChapter(2, { ...blank, name: "Jo", email: "jo@example.com", phone: "nope" }).phone);
   });
 });
 
@@ -184,18 +258,25 @@ describe("submission schema", () => {
     const parsed = submission({ budget_range: "$10,000+" });
     assert.equal(parsed.budget_range, undefined);
   });
-  test("exact count or Not sure yet is required; an organization needs a name", () => {
-    assert.equal(submission({ quantity_exact: 1 }).quantity_exact, 1);
+  test("a production request needs a quantity; an undecided quantity is accepted", () => {
+    assert.equal(submission({ quantity_exact: 60 }).quantity_exact, 60);
     assert.equal(submission({ quantity_exact: null, quantity_undecided: true }).quantity_undecided, true);
     assert.throws(() => submission({ quantity_exact: null }));
     assert.throws(() => submission({ quantity_exact: 0 }));
     assert.throws(() => submission({ quantity_exact: 2.5 }));
-    assert.throws(() => submission({ organization_name: "" }));
-    assert.equal(submission({ order_type: "individual", organization_name: "" }).order_type, "individual");
-    assert.throws(() => submission({ decoration_methods: [] }));
-    assert.throws(() => submission({ decoration_methods: ["screenprint"] }));
-    assert.throws(() => submission({ fulfilment_method: "drone" }));
-    assert.throws(() => submission({ requested_date: "2026-13-01" }));
+  });
+  test("sample development needs a garment but no production quantity", () => {
+    assert.equal(
+      submission({ project_type: "sample_development", garments: ["Hoodies"], quantity_exact: null }).project_type,
+      "sample_development",
+    );
+    assert.throws(() => submission({ project_type: "sample_development", garments: [], quantity_exact: null }));
+  });
+  test("design-only work needs neither garments nor a quantity", () => {
+    assert.equal(
+      submission({ development_goal: "artwork_mockups", garments: [], quantity_exact: null }).development_goal,
+      "artwork_mockups",
+    );
   });
   test("a page loaded before this update (range quantity, old garment names, no new fields) is still accepted", () => {
     const legacy = intakeSubmissionSchema.parse({
@@ -209,14 +290,17 @@ describe("submission schema", () => {
       contact: "jordan@example.com",
       intake_seconds: 40,
     });
-    assert.deepEqual(legacy.decoration_methods, ["undecided"]);
+    assert.deepEqual(legacy.decoration_methods, []);
     assert.equal(legacy.fulfilment_method, "undecided");
     assert.equal(legacy.order_type, undefined);
   });
   test("rejects unknown options, missing garments, bad contact and too many files", () => {
     assert.throws(() => submission({ project_type: "pricing" }));
     assert.throws(() => submission({ garments: [] }));
-    assert.throws(() => submission({ contact: "nope" }));
+    assert.throws(() => submission({ email: "nope", contact: "" }));
+    assert.throws(() => submission({ fulfilment_method: "drone" }));
+    assert.throws(() => submission({ requested_date: "2026-13-01" }));
+    assert.throws(() => submission({ decoration_methods: ["screenprint"] }));
     assert.throws(() => submission({ files: Array.from({ length: 7 }, (_, i) => ({ ...logoFile, file_uri: `u${i}` })) }));
   });
 });
@@ -241,7 +325,7 @@ describe("processLandingIntake", () => {
     assert.equal(project.client_phone, "");
     assert.equal(project.purpose, "uniforms");
     assert.equal(project.involvement, "guided");
-    assert.equal(project.development_stage, "Artwork ready");
+    assert.equal(project.process_stage, "artwork_ready");
     assert.equal(project.budget_range, undefined);
     assert.equal(project.email_status, "sent");
     assert.equal(project.file_count, 1);
@@ -252,8 +336,10 @@ describe("processLandingIntake", () => {
     assert.equal(project.quantity_range, "60 pieces");
     assert.deepEqual(project.decoration_methods, ["printing"]);
     assert.equal(project.fulfilment_method, "shipping");
-    assert.match(project.client_summary, /For — Riverside Youth League/);
-    assert.match(project.client_summary, /Decoration — Printing/);
+    assert.match(project.client_summary, /For — Business or organization — Riverside Youth League/);
+    assert.match(project.client_summary, /ORA to handle — Screen printing/);
+    assert.equal(project.qualification, "ready_for_quote_review");
+    assert.equal(project.status, "inquiry_received", "the recommendation never moves the production status");
     assert.equal(db.ProjectLineItem.length, 2);
     assert.equal(db.ProjectLineItem[0].quantity, "", "several garments: the split is settled at quoting");
     assert.equal(db.ProjectFile[0].file_uri, logoFile.file_uri);
@@ -274,12 +360,13 @@ describe("processLandingIntake", () => {
     await processLandingIntake(
       sr,
       submission({
-        order_type: "individual",
+        audience: "personal",
         organization_name: "",
         garments: ["Jackets"],
         quantity_exact: 1,
-        decoration_methods: ["embroidery"],
+        services: ["embroidery"],
         fulfilment_method: "pickup",
+        deadline_kind: "fixed_date",
         requested_date: "2027-03-15",
       }),
       { origin: "https://ora.test", fetchImpl: fakeStorage({}) },
@@ -291,7 +378,7 @@ describe("processLandingIntake", () => {
     assert.equal(project.target_date, "2027-03-15");
     assert.equal(project.fulfilment_method, "pickup");
     assert.equal(db.ProjectLineItem[0].quantity, "1");
-    assert.match(project.client_summary, /Requested by — March 15, 2027 \(not yet confirmed\)/);
+    assert.match(project.client_summary, /Timing — March 15, 2027 \(requested, not confirmed\)/);
     const alert = emails.find((e) => e.template_name === "StudioInquiryAlert");
     assert.equal(alert.variables.organization, "Individual client");
     assert.equal(alert.variables.quantity, "1 piece");
@@ -304,11 +391,11 @@ describe("processLandingIntake", () => {
     await processLandingIntake(
       sr,
       submission({
-        order_type: "organization",
+        audience: "organization",
         organization_name: "LHA",
         garments: ["Quarter-zips"],
         quantity_exact: 11,
-        decoration_methods: ["embroidery"],
+        services: ["embroidery"],
         details: "Women's fit, left-chest logo.",
       }),
       { origin: "https://ora.test", fetchImpl: fakeStorage({}) },
@@ -317,6 +404,10 @@ describe("processLandingIntake", () => {
     assert.deepEqual(db.Project[0].garment_categories, ["Quarter-zips"]);
     assert.equal(db.ProjectLineItem[0].quantity, "11");
     assert.equal(emails.find((e) => e.template_name === "StudioInquiryAlert").variables.organization, "LHA");
+    assert.equal(db.Project[0].qualification, "studio_exception_review");
+    assert.match(db.Project[0].qualification_reason, /12-piece guideline/);
+    assert.equal(db.Project[0].manual_review_required, true);
+    assert.equal(db.Project[0].status, "inquiry_received", "an exception review never changes the status");
   });
 
   test("Not sure yet on quantity is stored as undecided, never as a number", async () => {
@@ -397,7 +488,7 @@ describe("processLandingIntake", () => {
 
   test("phone lead: stores the phone, alerts the studio, sends no client email", async () => {
     const { sr, db, emails } = fakeBase44();
-    const result = await processLandingIntake(sr, submission({ contact: "+1 (704) 555-0199" }), { fetchImpl: fakeStorage({}) });
+    const result = await processLandingIntake(sr, submission({ email: "", contact: "+1 (704) 555-0199" }), { fetchImpl: fakeStorage({}) });
     assert.equal(result.contact_kind, "phone");
     assert.equal(result.email_status, "not_applicable");
     assert.equal(db.Project[0].client_email, "");
@@ -461,13 +552,86 @@ describe("processLandingIntake", () => {
 
   test("without a studio email configured, the missing alert is logged for follow-up", async () => {
     const { sr, db, emails } = fakeBase44({ settings: { studio_email: "" } });
-    await processLandingIntake(sr, submission({ contact: "7045550199" }), { fetchImpl: fakeStorage({}) });
+    await processLandingIntake(sr, submission({ email: "", contact: "7045550199" }), { fetchImpl: fakeStorage({}) });
     assert.equal(emails.length, 0);
     assert.ok(db.AutomationLog.some((l) => l.event === "studio_inquiry_alert_email" && l.status === "failed"));
   });
 });
 
-/* ---------------- seasonal greeting settings ---------------- */
+/* ---------------- qualification at submission ---------------- */
+
+describe("qualification is decided by the server, per pathway", () => {
+  const run = async (overrides, settings = {}) => {
+    const fake = fakeBase44({ settings });
+    await processLandingIntake(fake.sr, submission(overrides), { fetchImpl: fakeStorage({}) });
+    return fake;
+  };
+
+  test("standard production at volume is ready for quote review, with one confirmation", async () => {
+    const { db, emails } = await run({ quantity_exact: 60 });
+    assert.equal(db.Project[0].qualification, "ready_for_quote_review");
+    assert.equal(db.Project[0].next_action, "Prepare the quotation");
+    assert.equal(emails.filter((e) => e.template_name === "InquiryConfirmation").length, 1);
+  });
+
+  test("design-only work records no garments, no quantity and no line items", async () => {
+    const { db } = await run({
+      project_type: "merchandise",
+      audience: "brand",
+      development_goal: "artwork_mockups",
+      services: ["graphic_design"],
+      garments: [],
+      quantity_exact: null,
+    });
+    const project = db.Project[0];
+    assert.equal(project.qualification, "development_opportunity");
+    assert.deepEqual(project.garment_categories, []);
+    assert.equal(db.ProjectLineItem.length, 0);
+    assert.equal(project.quantity_range, "Not applicable");
+  });
+
+  test("sample development keeps the garment and needs no production count", async () => {
+    const { db } = await run({
+      project_type: "sample_development",
+      audience: "brand",
+      garments: ["Hoodies"],
+      quantity_exact: null,
+      development_goal: "prototype",
+    });
+    const project = db.Project[0];
+    assert.equal(project.qualification, "development_opportunity");
+    assert.deepEqual(project.garment_categories, ["Hoodies"]);
+    assert.equal(project.quantity_range, "Not applicable");
+    assert.equal(db.ProjectLineItem[0].garment_category, "Hoodies");
+  });
+
+  test("a reorder is a reorder review, whatever its size", async () => {
+    const { db } = await run({ project_type: "reorder", quantity_exact: 3, reorder_changes: ["same"], garments: [] });
+    assert.equal(db.Project[0].qualification, "reorder_review");
+    assert.equal(db.Project[0].status, "inquiry_received");
+  });
+
+  test("a five-piece personal hoodie with a sample is flagged, never quote-ready", async () => {
+    const { db } = await run({
+      project_type: "merchandise",
+      audience: "personal",
+      garments: ["Hoodies"],
+      quantity_exact: 5,
+      sample_first: true,
+      development_goal: "decorated_sample",
+    });
+    assert.equal(db.Project[0].qualification, "development_opportunity");
+    assert.equal(db.Project[0].manual_review_required, true);
+    assert.match(db.Project[0].qualification_reason, /ambiguous/i);
+  });
+
+  test("a band crossing the studio's own minimum asks for the exact count", async () => {
+    const { db } = await run({ quantity_band: "24-49", quantity_exact: null, services: ["screen_printing"] }, { guideline_printing: 30 });
+    assert.equal(db.Project[0].qualification, "clarification_required");
+    assert.equal(db.Project[0].quantity_range, "24–49 pieces");
+    assert.ok(db.Project[0].qualification_missing.some((item) => /exact quantity/i.test(item)));
+  });
+});
 
 describe("resolveSeasonalNote", async () => {
   const { resolveSeasonalNote, SEASONAL_NOTE } = await import("../../src/features/intake/content.js");
@@ -579,8 +743,22 @@ describe("public settings (server read for visitors)", async () => {
   );
 
   test("only allowlisted values are ever returned", () => {
-    assert.deepEqual(Object.keys(toPublicSettings({})).sort(), ["intake_closed_message", "intake_open", "seasonal"]);
+    assert.deepEqual(Object.keys(toPublicSettings({})).sort(), [
+      "guidelines",
+      "intake_closed_message",
+      "intake_open",
+      "seasonal",
+      "studio_phone",
+    ]);
     assert.deepEqual(Object.keys(toPublicSettings({}).seasonal).sort(), ["enabled", "greeting", "reference", "verse"]);
+    assert.deepEqual(Object.keys(toPublicSettings({}).guidelines).sort(), [
+      "design",
+      "dtf",
+      "embroidery",
+      "outerwear",
+      "printing",
+      "sample",
+    ]);
   });
 });
 

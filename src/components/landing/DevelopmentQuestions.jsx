@@ -1,8 +1,11 @@
-import { Chip, OptionTile, Question } from "@/components/landing/primitives";
+import { Chip, OptionTile, Question, pad2 } from "@/components/landing/primitives";
 import { DEVELOPMENT_COPY, DEVELOPMENT_GOALS, EVALUATIONS, QUANTITY_BANDS } from "@/features/intake/content";
 
-/** The sample and development pathway: what to develop, what to evaluate, and what comes next. */
-export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluation }) {
+/**
+ * The sample and development pathway: what to develop, what to evaluate, and what comes next.
+ * The anticipated production quantity is optional — development is quoted on its own scope.
+ */
+export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluation, start = 1 }) {
   return (
     <div className="space-y-10 border-t border-ora-line pt-10">
       <div className="max-w-[62ch]">
@@ -10,7 +13,12 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
         <p className="mt-3 text-[15px] font-light leading-relaxed text-ora-text/90">{DEVELOPMENT_COPY.body}</p>
       </div>
 
-      <Question id="q-development_goal" number="06" legend="What would you like to develop?" error={errors.development_goal}>
+      <Question
+        id="q-development_goal"
+        number={pad2(start)}
+        legend="What would you like to develop?"
+        error={errors.development_goal}
+      >
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {DEVELOPMENT_GOALS.map((goal) => (
             <OptionTile
@@ -27,7 +35,7 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
 
       <Question
         id="q-development_evaluate"
-        number="07"
+        number={pad2(start + 1)}
         legend="What are you hoping to evaluate?"
         hint="Select all that apply — skip if you're not sure yet."
       >
@@ -48,9 +56,9 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
 
       <Question
         id="q-development_future_quantity"
-        number="08"
+        number={pad2(start + 2)}
         legend="Anticipated production quantity later on?"
-        hint="An estimate is enough. Nothing is committed now."
+        hint="Optional. An estimate is enough, and nothing is committed now."
       >
         <div className="flex flex-wrap gap-2">
           {QUANTITY_BANDS.map((band) => (
@@ -60,7 +68,11 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
               name="development_future_quantity"
               value={band.value}
               checked={draft.development_future_quantity === band.value}
-              onChange={() => onChange({ development_future_quantity: band.value })}
+              onChange={() =>
+                onChange({
+                  development_future_quantity: draft.development_future_quantity === band.value ? "" : band.value,
+                })
+              }
             >
               {band.label}
             </Chip>

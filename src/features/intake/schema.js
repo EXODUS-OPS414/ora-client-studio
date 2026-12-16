@@ -22,7 +22,7 @@ import {
   REORDER_CHANGES,
   SERVICES,
 } from "./content";
-import { isDevelopment, piecesFor, resolveGuidelines } from "./qualification";
+import { needsGarments, needsQuantity, piecesFor, quantityStatus, resolveGuidelines } from "./qualification";
 
 export const MAX_FILES = 6;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -122,16 +122,12 @@ export const orgNameChapter = (draft) =>
 
 export const asksOrganizationName = (draft) => ["organization", "brand"].includes(effectiveAudience(draft));
 
-export const asksGarments = (draft) =>
-  draft.project_type !== "guidance" &&
-  draft.project_type !== "reorder" &&
-  draft.development_goal !== "artwork_mockups";
+// Garment development and sample requests still ask for the garment type (with "Not sure yet"
+// allowed); only design-only work skips it. Both rules live in qualification.js so the browser,
+// the server and the submission schema can never disagree.
+export const asksGarments = (draft) => needsGarments(draft);
 
-export const asksQuantity = (draft) =>
-  draft.project_type !== "guidance" &&
-  draft.project_type !== "reorder" &&
-  draft.project_type !== "sample_development" &&
-  draft.development_goal !== "artwork_mockups";
+export const asksQuantity = (draft) => needsQuantity(draft);
 
 export const asksDevelopment = (draft) =>
   draft.project_type === "sample_development" ||
@@ -147,16 +143,27 @@ export const asksStage = (draft) =>
 export const asksFulfilment = (draft) =>
   ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
 
-/** Pieces implied by the quantity answer, or null. */
-export const draftPieces = (draft) => piecesFor({ quantity_exact: parseQuantity(draft.quantity_exact), quantity_band: draft.quantity_band });
+/** The draft's quantity answer in the shape the qualification engine reads. */
+const draftQuantity = (draft) => ({
+  quantity_exact: parseQuantity(draft.quantity_exact) || undefined,
+  quantity_band: draft.quantity_band,
+});
 
-/** The guideline that applies to the draft, from the studio's settings (defaults on first load). */
+/** The band's lower bound, for labels. Never used on its own to decide a minimum. */
+export const draftPieces = (draft) => piecesFor(draftQuantity(draft));
+
+/**
+ * The guideline that applies to the draft, from the studio's settings (defaults on first load).
+ * Screen printing and DTF are separate; a generic "printing" answer keeps the screen minimum
+ * until the studio confirms the method.
+ */
 export function draftGuideline(draft, settings) {
   const guidelines = resolveGuidelines(settings);
   const services = draft.services ?? [];
   const garments = draft.garments ?? [];
   const candidates = [];
-  if (services.includes("printing")) candidates.push(guidelines.printing);
+  if (services.includes("screen_printing") || services.includes("printing")) candidates.push(guidelines.printing);
+  if (services.includes("dtf_printing")) candidates.push(guidelines.dtf);
   if (services.includes("embroidery")) candidates.push(guidelines.embroidery);
   if (garments.some((g) => /outerwear|jacket|coat/i.test(g))) candidates.push(guidelines.outerwear);
   if (draft.project_type === "custom_garment" || services.includes("custom_development")) return null;
@@ -165,12 +172,13 @@ export function draftGuideline(draft, settings) {
   return Math.max(...candidates);
 }
 
-/** True when the quantity sits below the applicable guideline and we should ask why. */
-export function isBelowGuideline(draft, settings) {
-  const guideline = draftGuideline(draft, settings);
-  const pieces = draftPieces(draft);
-  return guideline !== null && pieces !== null && pieces < guideline;
-}
+/** True when the whole quantity range sits below the guideline, so we ask why. */
+export const isBelowGuideline = (draft, settings) =>
+  quantityStatus(draftQuantity(draft), draftGuideline(draft, settings)) === "below";
+
+/** True when the range straddles the guideline: the exact count decides, and is never assumed. */
+export const isCrossingGuideline = (draft, settings) =>
+  quantityStatus(draftQuantity(draft), draftGuideline(draft, settings)) === "crosses";
 
 /* ------------------------------------------------------------------ */
 /* Answer changes: clear what no longer applies                        */
@@ -200,7 +208,9 @@ export function applyChange(prev, patch, settings) {
 
   if ("project_type" in patch && patch.project_type !== prev.project_type) {
     Object.assign(next, PATHWAY_FIELDS);
-    if (["guidance", "reorder", "sample_development"].includes(patch.project_type)) {
+    // Sample and development requests keep their garments and quantity: they still describe the
+    // piece being developed. Only guidance and reorder take neither.
+    if (["guidance", "reorder"].includes(patch.project_type)) {
       Object.assign(next, { garments: [], garment_note: "", quantity_band: "", quantity_exact: "", quantity_undecided: false });
     }
     // A name captured for one audience doesn't carry to another that asks its own.
@@ -306,30 +316,26 @@ export const intakeSubmissionSchema = z
     message: "Add a phone number, or choose email",
     path: ["phone"],
   })
-  // A production request needs some quantity signal; a development request does not.
+  // A production request needs some quantity signal; development and design work do not.
   .refine(
     (data) =>
-      isDevelopment(data) ||
-      data.project_type === "guidance" ||
+      !needsQuantity(data) ||
       Boolean(data.quantity_band || data.quantity_exact || data.quantity_undecided || data.quantity),
     { message: "Choose a quantity, or tell us it's still being determined", path: ["quantity_band"] },
   )
-  // Garments are only required where they matter.
-  .refine(
-    (data) =>
-      data.project_type === "guidance" ||
-      data.project_type === "reorder" ||
-      data.development_goal === "artwork_mockups" ||
-      data.garments.length > 0,
-    { message: "Choose at least one garment — “Not sure yet” is fine", path: ["garments"] },
-  );
+  // Garments are only required where they matter; "Not sure yet" counts as an answer.
+  .refine((data) => !needsGarments(data) || data.garments.length > 0, {
+    message: "Choose at least one garment — “Not sure yet” is fine",
+    path: ["garments"],
+  });
 
 /** Chapter-level checks for the browser. Returns { field: message }. */
 export function validateChapter(index, draft, settings) {
   const errors = {};
   if (index === 0) {
-    if (!draft.project_type) errors.project_type = "Choose the closest fit.";
-    if (draft.project_type === "reorder") {
+    if (!draft.project_type) {
+      errors.project_type = "Choose the closest fit.";
+    } else if (draft.project_type === "reorder") {
       if (!(draft.reorder_changes ?? []).length) errors.reorder_changes = "Tell us what, if anything, is changing.";
       if (!draft.quantity_band && !parseQuantity(draft.quantity_exact) && !draft.quantity_undecided)
         errors.quantity_band = "Choose a quantity, or “Still determining”.";
@@ -368,6 +374,7 @@ export function validateChapter(index, draft, settings) {
 
   if (index === 2) {
     if (draft.name.trim().length < 2) errors.name = "Enter your name.";
+
     if (orgNameChapter(draft) === 2 && effectiveAudience(draft) === "organization" && draft.organization_name.trim().length < 2)
       errors.organization_name = "Enter the organization or business name.";
     if (parseContact(draft.email).kind !== "email")
@@ -378,4 +385,66 @@ export function validateChapter(index, draft, settings) {
       errors.phone = "Add a phone number so the studio can call you.";
   }
   return errors;
+}
+
+/* ------------------------------------------------------------------ */
+/* Saved drafts                                                        */
+/* ------------------------------------------------------------------ */
+
+const oneOf = (value, allowed, fallback = "") => (allowed.includes(value) ? value : fallback);
+
+/**
+ * Makes a draft restored from this device safe to keep using: values the current intake no longer
+ * offers are dropped, and answers belonging to a pathway the client has since left are removed so
+ * they can never be submitted hidden.
+ */
+export function sanitizeDraft(input) {
+  const clean = { ...input };
+  clean.project_type = oneOf(clean.project_type, projectTypeValues);
+  clean.audience = oneOf(clean.audience, [...values(AUDIENCES), ""]);
+  clean.quantity_band = oneOf(clean.quantity_band, [...bandValues, ""]);
+  clean.low_volume_reason = oneOf(clean.low_volume_reason, [...values(LOW_VOLUME_REASONS), ""]);
+  clean.design_count = oneOf(clean.design_count, [...values(DESIGN_COUNTS), ""]);
+  clean.process_stage = oneOf(clean.process_stage, [...values(PROCESS_STAGES), ""]);
+  clean.development_goal = oneOf(clean.development_goal, [...values(DEVELOPMENT_GOALS), ""]);
+  clean.development_future_quantity = oneOf(clean.development_future_quantity, [...bandValues, ""]);
+  clean.deadline_kind = oneOf(clean.deadline_kind, [...values(DEADLINE_KINDS), ""]);
+  clean.fulfilment_method = oneOf(clean.fulfilment_method, [...values(FULFILMENT_OPTIONS), ""]);
+  clean.preferred_contact = clean.preferred_contact === "phone" ? "phone" : "email";
+  clean.sample_first = clean.sample_first === true;
+
+  const listOf = (value, allowed) => (Array.isArray(value) ? value.filter((item) => allowed.includes(item)) : []);
+  clean.garments = listOf(clean.garments, garmentValues);
+  clean.services = listOf(clean.services, values(SERVICES));
+  clean.reorder_changes = listOf(clean.reorder_changes, values(REORDER_CHANGES));
+  clean.development_evaluate = listOf(clean.development_evaluate, values(EVALUATIONS));
+  clean.files = Array.isArray(clean.files) ? clean.files.filter((file) => file?.file_uri) : [];
+
+  // Answers that no longer apply to the chosen pathway are dropped, never silently submitted.
+  if (!asksGarments(clean)) {
+    clean.garments = [];
+    clean.garment_note = "";
+    clean.design_count = "";
+  }
+  if (!asksQuantity(clean)) {
+    clean.quantity_band = "";
+    clean.quantity_exact = "";
+    clean.quantity_undecided = false;
+  }
+  if (!asksServices(clean)) clean.services = [];
+  if (!asksDevelopment(clean)) {
+    clean.development_goal = "";
+    clean.development_evaluate = [];
+    clean.development_future_quantity = "";
+  }
+  if (clean.project_type !== "reorder") {
+    clean.reorder_reference = "";
+    clean.reorder_prior_email = "";
+    clean.reorder_changes = [];
+  }
+  if (clean.deadline_kind !== "fixed_date") {
+    clean.requested_date = "";
+    clean.deadline_is_event = false;
+  }
+  return clean;
 }

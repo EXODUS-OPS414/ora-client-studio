@@ -1,13 +1,13 @@
-import { Chip, Question, TextField } from "@/components/landing/primitives";
+import { Chip, Question, TextField, pad2 } from "@/components/landing/primitives";
 import { QUANTITY_BANDS, REORDER_CHANGES } from "@/features/intake/content";
 
 /** The reorder pathway: what we need to retrieve the approved specification and reprice it. */
-export function ReorderQuestions({ draft, errors, onChange, onToggleChange }) {
+export function ReorderQuestions({ draft, errors, onChange, onToggleChange, start = 2 }) {
   return (
     <div className="space-y-10">
       <Question
         id="q-reorder_reference"
-        number="02"
+        number={pad2(start)}
         legend="Your previous project"
         hint="If you have the reference, we'll pull it up. If not, the studio will find it for you."
       >
@@ -39,7 +39,7 @@ export function ReorderQuestions({ draft, errors, onChange, onToggleChange }) {
 
       <Question
         id="q-quantity_band"
-        number="03"
+        number={pad2(start + 1)}
         legend="How many pieces this time?"
         error={errors.quantity_band}
       >
@@ -72,7 +72,12 @@ export function ReorderQuestions({ draft, errors, onChange, onToggleChange }) {
         />
       </Question>
 
-      <Question id="q-reorder_changes" number="04" legend="Is anything changing?" error={errors.reorder_changes}>
+      <Question
+        id="q-reorder_changes"
+        number={pad2(start + 2)}
+        legend="Is anything changing?"
+        error={errors.reorder_changes}
+      >
         <div className="flex flex-wrap gap-2">
           {REORDER_CHANGES.map((change) => (
             <Chip

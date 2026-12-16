@@ -150,14 +150,17 @@ export const LEGACY_GARMENTS = [
 
 export const MAX_QUANTITY = 100000;
 
+// A band is a range, never a number: `min`/`max` are what qualification compares, so a band that
+// straddles a guideline asks for the exact count instead of assuming the customer meets it.
+// `pieces` is the band's lower bound, kept for labels and records written before this change.
 export const QUANTITY_BANDS = [
-  { value: "12-23", label: "12–23", pieces: 12 },
-  { value: "24-49", label: "24–49", pieces: 24 },
-  { value: "50-99", label: "50–99", pieces: 50 },
-  { value: "100-249", label: "100–249", pieces: 100 },
-  { value: "250-499", label: "250–499", pieces: 250 },
-  { value: "500+", label: "500+", pieces: 500 },
-  { value: "still_determining", label: "Still determining", pieces: null },
+  { value: "12-23", label: "12–23", min: 12, max: 23, pieces: 12 },
+  { value: "24-49", label: "24–49", min: 24, max: 49, pieces: 24 },
+  { value: "50-99", label: "50–99", min: 50, max: 99, pieces: 50 },
+  { value: "100-249", label: "100–249", min: 100, max: 249, pieces: 100 },
+  { value: "250-499", label: "250–499", min: 250, max: 499, pieces: 250 },
+  { value: "500+", label: "500+", min: 500, max: null, pieces: 500 },
+  { value: "still_determining", label: "Still determining", min: null, max: null, pieces: null },
 ];
 export const QUANTITY_BAND_LABEL = Object.fromEntries(QUANTITY_BANDS.map((b) => [b.value, b.label]));
 
@@ -165,9 +168,12 @@ export const PRODUCTION_GUIDELINE_NOTE =
   "Most production projects begin at 12 pieces. Minimums vary by garment and customization. Samples and prototypes are available through our development services.";
 
 // Qualification guidelines the studio owns. Stored on StudioSetting; these are the defaults.
+// Provisional numbers: the studio must confirm them against its real supplier minimums before
+// they are relied on. DTF is separate from screen printing because their setups differ.
 export const GUIDELINE_DEFAULTS = {
   embroidery: 12,
   printing: 24,
+  dtf: 12,
   outerwear: 6,
   sample: 1,
   design: 0,
@@ -175,7 +181,8 @@ export const GUIDELINE_DEFAULTS = {
 
 export const GUIDELINES = [
   { key: "embroidery", field: "guideline_embroidery", label: "Embroidery", note: "Standard embroidered decoration" },
-  { key: "printing", field: "guideline_printing", label: "Printing", note: "Screen printing standard — DTF can go lower" },
+  { key: "printing", field: "guideline_printing", label: "Screen printing", note: "Screen-print setup, per design" },
+  { key: "dtf", field: "guideline_dtf", label: "DTF printing", note: "Direct-to-film, no screens" },
   { key: "outerwear", field: "guideline_outerwear", label: "Premium outerwear", note: "Jackets and outerwear, subject to review" },
   { key: "sample", field: "guideline_sample", label: "Sample development", note: "Individual pieces eligible" },
   { key: "design", field: "guideline_design", label: "Creative design", note: "No garment minimum" },
@@ -227,7 +234,9 @@ export const SERVICES = [
   { value: "creative_direction", label: "Creative direction", note: "Direction, concepts and art direction" },
   { value: "graphic_design", label: "Graphic design & artwork", note: "Logos, artwork and mockups" },
   { value: "garment_sourcing", label: "Garment sourcing", note: "Finding and vetting the right garments" },
-  { value: "printing", label: "Printing", note: "Screen print, DTF and specialty printing" },
+  { value: "screen_printing", label: "Screen printing", note: "Per-colour screens, best at volume" },
+  { value: "dtf_printing", label: "DTF printing", note: "Full-colour film transfer, lower minimums" },
+  { value: "printing", label: "Printing — method not decided", note: "The studio recommends screen or DTF" },
   { value: "embroidery", label: "Embroidery", note: "Crests, names and embroidered marks" },
   { value: "custom_development", label: "Custom garment development", note: "Cut-and-sew from your spec" },
   { value: "sample_development", label: "Sample development", note: "Samples and prototypes before production" },
@@ -236,6 +245,16 @@ export const SERVICES = [
   { value: "help_decide", label: "Help me decide", note: "We'll recommend what the project needs" },
 ];
 export const SERVICE_LABEL = Object.fromEntries(SERVICES.map((s) => [s.value, s.label]));
+
+// The decoration vocabulary projects already store. Screen and DTF both record as "printing";
+// which method was chosen stays readable in the services list.
+export const DECORATION_FOR_SERVICE = {
+  printing: "printing",
+  screen_printing: "printing",
+  dtf_printing: "printing",
+  embroidery: "embroidery",
+  custom_development: "custom_development",
+};
 
 export const DESIGN_COUNTS = [
   { value: "one", label: "One design", pieces: 1 },

@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { studioOverrideQualification } from "@/lib/server-fns";
-import { QUALIFICATION_LABEL, QUALIFICATION_ORDER } from "@/features/intake/qualification";
+import { QUALIFICATION_LABEL, QUALIFICATION_ORDER, PRODUCTION_AUTHORIZATION_COPY } from "@/features/intake/qualification";
 import { formatDateTime } from "@/lib/format";
 import { Panel } from "@/components/workflow/ui";
 import { CommandAction, useProject } from "@/components/studio/project/context";
@@ -79,6 +79,8 @@ export function QualificationPanel() {
         {project.qualification_next_action ? (
           <p className="text-[11.5px] text-muted-foreground">Suggested next action: {project.qualification_next_action}</p>
         ) : null}
+
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{PRODUCTION_AUTHORIZATION_COPY}</p>
 
         {overridden ? (
           <div className="border-t border-border pt-3">

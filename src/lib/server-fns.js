@@ -278,6 +278,7 @@ export const studioUpdateSettings = createServerFn({ method: "POST" })
       // Production guidelines: qualification thresholds the studio owns. Never pricing.
       guideline_embroidery: z.number().min(0).max(1000).optional(),
       guideline_printing: z.number().min(0).max(1000).optional(),
+      guideline_dtf: z.number().min(0).max(1000).optional(),
       guideline_outerwear: z.number().min(0).max(1000).optional(),
       guideline_sample: z.number().min(0).max(1000).optional(),
       guideline_design: z.number().min(0).max(1000).optional(),
