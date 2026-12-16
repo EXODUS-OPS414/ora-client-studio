@@ -5,6 +5,7 @@ import { ActiveProjectRow } from "@/components/studio/dashboard/ActiveProjectRow
 import { ArtworkQueue } from "@/components/studio/dashboard/ArtworkQueue";
 import { StageTrack } from "@/components/studio/dashboard/StageTrack";
 import { ProductionBoard } from "@/components/studio/dashboard/ProductionBoard";
+import { SyncDeadlinesButton } from "@/components/studio/dashboard/SyncDeadlinesButton";
 
 export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, onReviewFile, busyId }) {
   const projects = data?.projects ?? [];
@@ -20,6 +21,7 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
           </h1>
         </div>
         <div className="flex items-center gap-2">
+          <SyncDeadlinesButton />
           <button
             type="button"
             onClick={onRefresh}

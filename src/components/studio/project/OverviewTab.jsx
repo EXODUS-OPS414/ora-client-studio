@@ -6,6 +6,7 @@ import { ProjectTasks } from "@/components/studio/ProjectTasks";
 import { Empty, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, useProject } from "@/components/studio/project/context";
 import { QualificationPanel } from "@/components/studio/project/QualificationPanel";
+import { CalendarPanel } from "@/components/studio/project/CalendarPanel";
 
 const STATE_ACTIONS = ["review_inquiry", "start_creative", "resume_project", "hold_project", "cancel_project"];
 
@@ -114,6 +115,7 @@ export function OverviewTab() {
 
       <div className="space-y-5">
         <ClientAccount />
+        <CalendarPanel />
         <ProjectTasks project={project} tasks={view.tasks} />
         {project.internal_notes ? (
           <Panel title="Internal notes">

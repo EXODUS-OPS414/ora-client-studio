@@ -3,6 +3,7 @@ import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
 import { ensureAssignment } from "@/lib/workflow.server";
+import { deadlineOf, syncProjectDeadline } from "@/lib/calendar-deadline.server";
 import { PRODUCTION_STAGES, stageTotals } from "@/lib/productionStages";
 
 const STAGE_VALUES = PRODUCTION_STAGES.map((stage) => stage.value);
@@ -434,4 +435,45 @@ export const deleteBoardNote = createServerFn({ method: "POST" })
     const sr = context.getBase44().asServiceRole;
     await sr.entities.StudioBoardNote.delete(data.id);
     return { deleted: true };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Deadlines on the studio's Google Calendar                           */
+/* ------------------------------------------------------------------ */
+
+// Syncs one project's deadline on demand (the button on the project page, and the way back from
+// a failed sync). The automatic sync happens inside the command runner.
+export const syncProjectCalendar = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(3).max(60) }))
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    const project = await sr.entities.Project.get(data.id);
+    const calendar = await syncProjectDeadline(sr, project);
+    return { calendar };
+  });
+
+// Puts every live project with a deadline on the calendar — the first run, and the repair run
+// after a connection problem. Closed and archived projects are left alone.
+export const syncAllDeadlines = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    const page = await sr.entities.Project.list({ sort: "confirmed_delivery", limit: 200 });
+    const live = (page.items ?? []).filter(
+      (project) => !CLOSED_STATUSES.includes(project.status) && !project.archived_at && deadlineOf(project),
+    );
+    const results = [];
+    for (const project of live) results.push(await syncProjectDeadline(sr, project));
+    return {
+      total: live.length,
+      synced: results.filter((record) => record?.status === "synced").length,
+      failed: results.filter((record) => record?.status === "failed").length,
+      errors: results
+        .filter((record) => record?.status === "failed")
+        .map((record) => `${record.project_code}: ${record.last_error}`)
+        .slice(0, 5),
+    };
   });

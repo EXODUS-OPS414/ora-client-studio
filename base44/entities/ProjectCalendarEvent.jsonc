@@ -1,0 +1,76 @@
+{
+  "name": "ProjectCalendarEvent",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "deadline_day": {
+      "type": "string",
+      "description": "YYYY-MM-DD the calendar event holds"
+    },
+    "deadline_kind": {
+      "type": "string",
+      "description": "Which date the event came from: promised, expected or requested"
+    },
+    "event_id": {
+      "type": "string",
+      "description": "Google Calendar event id; empty when nothing is on the calendar"
+    },
+    "event_link": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "synced",
+        "failed",
+        "removed"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "synced",
+      "description": "Whether the studio calendar currently holds this project's deadline"
+    },
+    "last_error": {
+      "type": "string",
+      "description": "Why the last sync attempt failed"
+    },
+    "synced_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "project_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

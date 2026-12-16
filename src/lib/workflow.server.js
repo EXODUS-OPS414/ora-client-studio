@@ -40,6 +40,7 @@ import { loadSettings, resolveOrigin, emailFirstName, emailProjectTitle, nextPro
 import { composeActionRequest, composeClientUpdate } from "@/lib/client-message.server";
 import { attemptDelivery, deliveryView, renderEmail } from "@/lib/notification-email.server";
 import { buildCommunicationTimeline } from "@/lib/communication-timeline";
+import { deadlineOf, projectCalendarRecord, syncProjectDeadline } from "@/lib/calendar-deadline.server";
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -1535,6 +1536,12 @@ async function finishCommand(sr, { project, command_id, events, origin, replay }
 
   if (journal.refreshFinance) current = await refreshFinanceCache(sr, current);
 
+  // A deadline that moved (or was cleared) follows the project onto the studio calendar. The
+  // sync records its own outcome and never throws, so a calendar problem cannot fail the action.
+  const wasDeadline = deadlineOf(project);
+  const isDeadline = deadlineOf(current);
+  if (isDeadline?.day !== wasDeadline?.day) await syncProjectDeadline(sr, current);
+
   for (const effect of journal.effects ?? []) {
     if (effect.effect === "calendar") await syncCalendar(sr, effect.consultation_id, { project: current });
     if (effect.effect === "calendar_cancel") await cancelCalendar(sr, effect.consultation_id);
@@ -1995,7 +2002,7 @@ export function allowedCommands(project, actor = "studio") {
 export async function studioProjectView(sr, project) {
   const history = await projectHistory(sr, project);
   project = await reconcileProject(sr, project, history.events);
-  const [facts, items, tasks, deliveries, notes, assignments, messages] = await Promise.all([
+  const [facts, items, tasks, deliveries, notes, assignments, messages, calendar] = await Promise.all([
     loadFacts(sr, project),
     rows(sr.entities.ProjectLineItem, { project_id: project.id }, "sort_order", 60),
     rows(sr.entities.StudioTask, { project_id: project.id }, "-created_date", 60),
@@ -2003,6 +2010,7 @@ export async function studioProjectView(sr, project) {
     projectNotes(sr, project),
     rows(sr.entities.ProjectAssignment, { project_id: project.id }, undefined, 50),
     rows(sr.entities.StudioMessage, { project_code: project.project_code }, "-created_date", 50),
+    projectCalendarRecord(sr, project.id),
   ]);
   const files = await Promise.all(
     facts.files.map(async (f) => ({
@@ -2059,6 +2067,7 @@ export async function studioProjectView(sr, project) {
     board,
     assignments,
     messages,
+    calendar,
     events,
   };
 }
