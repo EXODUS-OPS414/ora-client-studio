@@ -277,11 +277,13 @@ export const intakeSubmissionSchema = z
   .object({
     idempotency_key: z.string().min(8).max(64),
     project_type: z.enum(projectTypeValues),
-    audience: z.enum(values(AUDIENCES)).optional().default(""),
+    // "" is a real answer: some pathways infer the audience, or never ask for one.
+    audience: z.enum([...values(AUDIENCES), ""]).optional().default(""),
     organization_name: optionalText(160),
     garments: list(garmentValues, garmentValues.length).optional().default([]),
     garment_note: optionalText(200),
-    quantity_band: z.enum(bandValues).optional().default(""),
+    // "" is a real answer: development and design work are never asked for a production band.
+    quantity_band: z.enum([...bandValues, ""]).optional().default(""),
     quantity_exact: z.number().int().min(1).max(MAX_QUANTITY).nullable().optional(),
     quantity_undecided: z.boolean().optional().default(false),
     quantity: z.string().max(40).optional(), // the previous intake's range label

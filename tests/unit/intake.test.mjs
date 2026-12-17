@@ -9,6 +9,7 @@ import {
   parseContact,
   validateChapter,
 } from "../../src/features/intake/schema.js";
+import { DEVELOPMENT_GOALS, GARMENTS, QUANTITY_BANDS } from "../../src/features/intake/content.js";
 import { processLandingIntake } from "../../src/lib/intake.server.js";
 
 /* ---------------- stand-ins ---------------- */
@@ -1185,4 +1186,83 @@ describe("sign-in return path (email deep links)", async () => {
       assert.equal(sanitizeReturnTo("/.//evil.test#payment"), "/");
       assert.equal(sanitizeReturnTo("/reset-password?token=abc#x"), "/");
     }));
+});
+
+describe("a submission the intake can actually produce", () => {
+  // The development pathway asks for a garment and a sample count, never a production band or an
+  // audience, so both arrive as "". A schema that rejects them refuses the whole request, which the
+  // browser can only report as an unreachable studio.
+  const development = {
+    idempotency_key: "regression-key-0001",
+    project_type: "sample_development",
+    audience: "",
+    organization_name: "Test Brand",
+    garments: [GARMENTS.find((g) => /hood/i.test(g)) ?? GARMENTS[0]],
+    quantity_band: "",
+    quantity_exact: null,
+    quantity_undecided: false,
+    sample_first: false,
+    design_count: "one",
+    services: [],
+    process_stage: "",
+    development_goal: DEVELOPMENT_GOALS[0].value,
+    development_evaluate: [],
+    development_future_quantity: QUANTITY_BANDS[2].value,
+    sample_quantity: 3,
+    reorder_reference: "",
+    reorder_prior_email: "",
+    reorder_changes: [],
+    deadline_kind: "flexible",
+    deadline_is_event: false,
+    requested_date: "",
+    fulfilment_method: "undecided",
+    involvement: "guided",
+    decoration_methods: [],
+    details: "",
+    files: [],
+    name: "Test Tester",
+    email: "tester@example.com",
+    phone: "",
+    preferred_contact: "email",
+    intake_seconds: 120,
+    honeypot: "",
+    origin: "https://ora.test",
+  };
+
+  const issues = (result) => (result.success ? "" : JSON.stringify(result.error.issues));
+
+  test("sample and development work submits with no band and no audience", () => {
+    const result = intakeSubmissionSchema.safeParse(development);
+    assert.equal(result.success, true, issues(result));
+  });
+
+  test("an exact count with no band, and guidance with no audience, both submit", () => {
+    const exact = intakeSubmissionSchema.safeParse({
+      ...development,
+      project_type: "uniforms",
+      audience: "organization",
+      quantity_band: "",
+      quantity_exact: 40,
+      development_goal: "",
+      development_future_quantity: "",
+      sample_quantity: null,
+    });
+    assert.equal(exact.success, true, issues(exact));
+
+    const guidance = intakeSubmissionSchema.safeParse({
+      ...development,
+      project_type: "guidance",
+      garments: [],
+      quantity_band: "",
+      development_goal: "",
+      development_future_quantity: "",
+      sample_quantity: null,
+    });
+    assert.equal(guidance.success, true, issues(guidance));
+  });
+
+  test("the timing figure the browser sends stays inside the server's 24-hour ceiling", () => {
+    assert.equal(intakeSubmissionSchema.safeParse({ ...development, intake_seconds: 86400 }).success, true);
+    assert.equal(intakeSubmissionSchema.safeParse({ ...development, intake_seconds: 86401 }).success, false);
+  });
 });

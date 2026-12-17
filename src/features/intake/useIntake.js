@@ -119,6 +119,8 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   const [uploads, setUploads] = useState({ busy: 0, error: "" });
   const [status, setStatus] = useState({ submitting: false, error: "", result: null });
   const honeypot = useRef("");
+  // A second send (a double click, Enter on the button) must never reach the server twice.
+  const inFlight = useRef(false);
 
   // Restore a draft after hydration (browser storage is never read during render).
   useEffect(() => {
@@ -272,6 +274,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     setDraft((prev) => ({ ...prev, files: prev.files.filter((f) => f.file_uri !== file_uri) }));
 
   const send = async () => {
+    if (inFlight.current) return;
     for (let i = 0; i < CHAPTER_COUNT; i += 1) {
       const found = validateChapter(i, draft, settings);
       if (Object.keys(found).length) {
@@ -284,6 +287,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       setStatus((s) => ({ ...s, error: "Hold on — your files are still uploading." }));
       return;
     }
+    inFlight.current = true;
     setStatus({ submitting: true, error: "", result: null });
     const email = draft.email.trim().toLowerCase();
     try {
@@ -322,7 +326,9 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
           email,
           phone: draft.phone.trim(),
           preferred_contact: draft.preferred_contact,
-          intake_seconds: Math.max(0, Math.round((Date.now() - (draft.started_at || Date.now())) / 1000)),
+          // A draft resumed the next day still submits: the server's 24-hour ceiling is a sanity
+          // check on the timing figure, never a reason to refuse a real request.
+          intake_seconds: Math.min(86400, Math.max(0, Math.round((Date.now() - (draft.started_at || Date.now())) / 1000))),
           honeypot: honeypot.current,
           origin: window.location.origin,
         },
@@ -342,6 +348,8 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
             : "We couldn't reach the studio. Your answers are saved on this device — please try again.",
         result: null,
       });
+    } finally {
+      inFlight.current = false;
     }
   };
 
