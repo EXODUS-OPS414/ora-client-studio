@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
-import { addBoardNote, deleteBoardNote, getStudioBoard, updateBoardNote } from "@/lib/studio-fns";
+import { Plus, RefreshCw } from "lucide-react";
+import {
+  addBoardNote,
+  addBoardPhotos,
+  deleteBoardNote,
+  getStudioBoard,
+  updateBoardLayout,
+  updateBoardNote,
+} from "@/lib/studio-fns";
 import { StudioShell } from "@/components/studio/StudioShell";
-import { BoardGrid } from "@/components/studio/whiteboard/BoardGrid";
+import { BoardCanvas } from "@/components/studio/whiteboard/BoardCanvas";
 import { BoardComposer } from "@/components/studio/whiteboard/BoardComposer";
+import { nextSpot } from "@/components/studio/whiteboard/board-layout";
 import { ConfirmShare } from "@/components/workflow/ConfirmShare";
 
 export const Route = createFileRoute("/_authed/studio/whiteboard")({
@@ -45,18 +53,56 @@ function StudioWhiteboardPage() {
     }
   };
 
+  // The wall keeps the new position straight away, then it is saved: a note never jumps back.
+  const applyLayout = async (items) => {
+    setNotes((prev) =>
+      prev.map((note) => {
+        const item = items.find((entry) => entry.id === note.id);
+        return item ? { ...note, ...item } : note;
+      }),
+    );
+    try {
+      await updateBoardLayout({ data: { items } });
+    } catch (err) {
+      setError(err?.message || "That position could not be saved.");
+      await load();
+    }
+  };
+
+  const editNote = async (id, values) => {
+    setNotes((prev) => prev.map((note) => (note.id === id ? { ...note, ...values } : note)));
+    try {
+      await updateBoardNote({ data: { id, ...values } });
+    } catch (err) {
+      setError(err?.message || "That note could not be saved.");
+      await load();
+    }
+  };
+
+  const addNoteAt = (spot) =>
+    run(() =>
+      addBoardNote({
+        data: { kind: "note", title: "New note", body: "", pos_x: spot.x, pos_y: spot.y, width: 300 },
+      }),
+    );
+
+  const shareNote = (note) =>
+    note.shared && !note.needs_share_confirmation
+      ? run(() => updateBoardNote({ data: { id: note.id, shared: false } }))
+      : setSharing(note);
+
   return (
     <StudioShell user={user} allowStaff>
-      <div className="mx-auto max-w-[1180px] px-5 py-8 lg:px-8">
+      <div className="mx-auto max-w-[1400px] px-5 py-8 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
           <div>
             <p className="label-eyebrow">Whiteboard</p>
             <h1 className="mt-2 font-display text-[clamp(1.8rem,3vw,2.5rem)] leading-tight tracking-[-0.01em]">
               Where concepts get worked out.
             </h1>
-            <p className="mt-2 max-w-[60ch] text-[12.5px] leading-relaxed text-muted-foreground">
-              Brain-dump concepts, sketches, mockups and notes. Notes stay inside the studio unless you share one, which
-              asks you to confirm first. Work for a single client belongs on that project's own board.
+            <p className="mt-2 max-w-[62ch] text-[12.5px] leading-relaxed text-muted-foreground">
+              One wall, as big as you need: move things around, size them, type straight onto it, and pin photos by the
+              handful. Notes stay inside the studio unless you share one, which asks you to confirm first.
             </p>
           </div>
           <button
@@ -74,42 +120,27 @@ function StudioWhiteboardPage() {
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_320px] lg:items-start">
           <div>
             {loading ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {[0, 1].map((key) => (
-                  <div key={key} className="h-[180px] animate-pulse border border-border bg-card" />
-                ))}
-              </div>
+              <div className="h-[68vh] min-h-[440px] animate-pulse border border-border bg-card" />
             ) : (
-              <BoardGrid
+              <BoardCanvas
                 notes={notes}
-                empty="Nothing pinned yet. Add the first concept on the right."
-                renderActions={(note) => (
-                  <>
-                    {note.needs_share_confirmation ? (
-                      <span className="inline-flex min-h-[32px] items-center px-1 text-[11px] text-muted-foreground">
-                        Hidden from clients until you confirm sharing
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        note.shared && !note.needs_share_confirmation
-                          ? run(() => updateBoardNote({ data: { id: note.id, shared: false } }))
-                          : setSharing(note)
-                      }
-                      className="inline-flex min-h-[32px] items-center border border-border px-2.5 text-[11px] transition-colors hover:border-foreground"
-                    >
-                      {note.shared && !note.needs_share_confirmation ? "Make internal" : "Share with clients…"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => run(() => deleteBoardNote({ data: { id: note.id } }))}
-                      className="inline-flex min-h-[32px] items-center border border-border px-2.5 text-[11px] text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
-                    >
-                      Remove
-                    </button>
-                  </>
-                )}
+                editable
+                empty="Nothing pinned yet. Double-click the wall to write something, or pin a photo on the right."
+                toolbar={
+                  <button
+                    type="button"
+                    onClick={() => addNoteAt(nextSpot(notes))}
+                    className="inline-flex min-h-[36px] items-center gap-2 border border-border px-2.5 text-[11.5px] transition-colors hover:border-foreground"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    New note
+                  </button>
+                }
+                onLayout={applyLayout}
+                onEdit={editNote}
+                onDelete={(note) => run(() => deleteBoardNote({ data: { id: note.id } }))}
+                onShare={shareNote}
+                onAddNote={addNoteAt}
               />
             )}
           </div>
@@ -129,9 +160,24 @@ function StudioWhiteboardPage() {
           />
 
           <BoardComposer
+            notes={notes}
             onAdd={async (values) => {
               await run(() => addBoardNote({ data: values }));
               return true;
+            }}
+            onAddPhotos={async (values) => {
+              try {
+                const result = await addBoardPhotos({ data: values });
+                if (result?.ok === false) {
+                  setError(result.message);
+                  return false;
+                }
+                await load();
+                return true;
+              } catch (err) {
+                setError(err?.message || "Those photos could not be pinned.");
+                return false;
+              }
             }}
           />
         </div>

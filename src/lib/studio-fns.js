@@ -371,6 +371,11 @@ async function boardNotes(sr, { sharedOnly }) {
         needs_share_confirmation: note.shared === true && !note.shared_confirmed_at,
         author_name: note.author_name || "",
         created_date: note.created_date,
+        pos_x: note.pos_x ?? null,
+        pos_y: note.pos_y ?? null,
+        width: note.width ?? null,
+        z: note.z ?? null,
+        aspect: note.aspect ?? null,
         imageUrl,
       };
     }),
@@ -404,6 +409,10 @@ export const addBoardNote = createServerFn({ method: "POST" })
       shared: z.boolean().optional(),
       // Required to share: the screen echoes who will see it.
       confirm_audience: z.literal("all_clients").optional(),
+      // Where it was pinned on the wall, and how wide it was made.
+      pos_x: z.number().min(0).max(20000).optional(),
+      pos_y: z.number().min(0).max(20000).optional(),
+      width: z.number().min(120).max(900).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -417,6 +426,10 @@ export const addBoardNote = createServerFn({ method: "POST" })
       title: data.title,
       body: data.body || "",
       image_uri: data.image_uri || "",
+      pos_x: data.pos_x ?? null,
+      pos_y: data.pos_y ?? null,
+      width: data.width ?? null,
+      z: Date.now(),
       project_code: "", // project notes belong on the project's own board
       shared: data.shared === true,
       shared_confirmed_at: data.shared === true ? new Date().toISOString() : "",
@@ -424,6 +437,89 @@ export const addBoardNote = createServerFn({ method: "POST" })
       author_name: context.user.full_name || context.user.email || "Studio",
     });
     return { note: { id: note.id } };
+  });
+
+// Several photos pinned in one go: each becomes its own print on the wall, already placed.
+export const addBoardPhotos = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      photos: z
+        .array(
+          z.object({
+            image_uri: z.string().min(3).max(500),
+            title: z.string().max(120).optional(),
+            aspect: z.number().min(0.2).max(6).optional(),
+            pos_x: z.number().min(0).max(20000),
+            pos_y: z.number().min(0).max(20000),
+            width: z.number().min(120).max(900).optional(),
+          }),
+        )
+        .min(1)
+        .max(24),
+      shared: z.boolean().optional(),
+      confirm_audience: z.literal("all_clients").optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    if (data.shared === true && data.confirm_audience !== "all_clients") {
+      return { ok: false, code: "confirm_recipient", message: "Confirm that every signed-in client will see these photos." };
+    }
+    const sr = context.getBase44().asServiceRole;
+    const shared = data.shared === true;
+    const author = context.user.full_name || context.user.email || "Studio";
+    const created = await sr.entities.StudioBoardNote.bulkCreate(
+      data.photos.map((photo, index) => ({
+        kind: "sketch",
+        title: photo.title || "Sketch",
+        body: "",
+        image_uri: photo.image_uri,
+        aspect: photo.aspect ?? null,
+        pos_x: photo.pos_x,
+        pos_y: photo.pos_y,
+        width: photo.width ?? null,
+        z: Date.now() + index,
+        project_code: "",
+        shared,
+        shared_confirmed_at: shared ? new Date().toISOString() : "",
+        shared_confirmed_by: shared ? context.user.email || "" : "",
+        author_name: author,
+      })),
+    );
+    return { ok: true, count: Array.isArray(created) ? created.length : data.photos.length };
+  });
+
+// Where things sit on the wall. Moving and resizing only ever touches position and size.
+export const updateBoardLayout = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      items: z
+        .array(
+          z.object({
+            id: z.string().min(3).max(60),
+            pos_x: z.number().min(0).max(20000),
+            pos_y: z.number().min(0).max(20000),
+            width: z.number().min(120).max(900),
+          }),
+        )
+        .min(1)
+        .max(60),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    await sr.entities.StudioBoardNote.bulkUpdate(
+      data.items.map((item) => ({
+        id: item.id,
+        pos_x: Math.round(item.pos_x),
+        pos_y: Math.round(item.pos_y),
+        width: Math.round(item.width),
+      })),
+    );
+    return { ok: true };
   });
 
 export const updateBoardNote = createServerFn({ method: "POST" })

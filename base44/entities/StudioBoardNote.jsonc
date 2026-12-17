@@ -84,6 +84,26 @@
     },
     "removed_by": {
       "type": "string"
+    },
+    "pos_x": {
+      "type": "number",
+      "description": "Where the item sits across the studio whiteboard, in board pixels"
+    },
+    "pos_y": {
+      "type": "number",
+      "description": "Where the item sits down the studio whiteboard, in board pixels"
+    },
+    "width": {
+      "type": "number",
+      "description": "How wide the item is on the board, in board pixels"
+    },
+    "z": {
+      "type": "number",
+      "description": "Stacking order on the board; higher sits on top"
+    },
+    "aspect": {
+      "type": "number",
+      "description": "Width divided by height of an attached image, so it holds its shape at any size"
     }
   },
   "required": [

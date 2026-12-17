@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { getSharedBoard } from "@/lib/studio-fns";
 import { SiteShell } from "@/components/site/SiteShell";
-import { BoardGrid } from "@/components/studio/whiteboard/BoardGrid";
+import { BoardCanvas } from "@/components/studio/whiteboard/BoardCanvas";
 
 export const Route = createFileRoute("/_authed/whiteboard")({
   head: () => ({
@@ -76,13 +76,9 @@ function LiveStudioPage() {
 
           <div className="mt-6">
             {loading ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {[0, 1, 2].map((key) => (
-                  <div key={key} className="h-[180px] animate-pulse border border-border bg-card" />
-                ))}
-              </div>
+              <div className="h-[68vh] min-h-[440px] animate-pulse border border-border bg-card" />
             ) : (
-              <BoardGrid notes={notes} empty="The board is quiet right now. New work appears here as the studio pins it." />
+              <BoardCanvas notes={notes} empty="The board is quiet right now. New work appears here as the studio pins it." />
             )}
           </div>
         </div>
