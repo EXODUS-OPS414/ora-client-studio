@@ -70,15 +70,18 @@ export const logEmailReply = createServerFn({ method: "POST" })
       logged_by_name: context.user.full_name || "",
     });
 
-    // The timeline shows the reply as the client's own message; its text stays in the studio.
+    // The event records who typed it in, not just who it claims to be from: a pasted reply is
+    // studio-entered evidence, never an authenticated message from the client's account.
+    const logger = context.user.full_name || context.user.email || "the studio";
+    const claimed = data.from_name ? `${data.from_name} <${data.from_email}>` : data.from_email;
     await sr.entities.ProjectEvent.create({
       project_id: project.id,
       project_code: project.project_code,
       type: "email_reply",
-      summary: `Email reply from ${data.from_email}${data.subject ? ` — ${data.subject}` : ""}${matches ? "" : " (unrecognised sender)"}`,
+      summary: `Email reply logged by ${logger} — claimed sender ${claimed}${data.subject ? ` — ${data.subject}` : ""}${matches ? "" : " (unrecognised sender)"}`,
       visible_to_client: false,
-      actor_role: "client",
-      actor_name: data.from_name || data.from_email,
+      actor_role: "studio",
+      actor_name: logger,
       subject_type: "EmailReply",
       subject_id: reply.id,
       occurred_at: receivedAt,

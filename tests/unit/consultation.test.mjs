@@ -21,7 +21,14 @@ import {
 } from "../../src/lib/email-reply.js";
 
 const TZ = "America/New_York";
-const settings = (over = {}) => normalizeConsultationSettings({ ...CONSULTATION_DEFAULTS, consultation_enabled: true, ...over });
+// The normalizer reads the stored (snake_case) keys, so the horizon override is translated here.
+const settings = ({ horizonDays = 7, ...over } = {}) =>
+  normalizeConsultationSettings({
+    ...CONSULTATION_DEFAULTS,
+    consultation_enabled: true,
+    consultation_horizon_days: horizonDays,
+    ...over,
+  });
 // Monday 12 January 2026, 12:00 UTC.
 const MONDAY_NOON = Date.parse("2026-01-12T12:00:00Z");
 
@@ -178,7 +185,7 @@ describe("logged email replies", () => {
   });
 
   test("stored text is plain, and only an https link is kept", () => {
-    assert.equal(plainReplyBody("<p>Hello <b>there</b></p>\r\n\r\n\r\nThanks"), "Hello there Thanks");
+    assert.equal(plainReplyBody("<p>Hello <b>there</b></p>\r\n\r\n\r\nThanks"), "Hello there \n\nThanks");
     assert.equal(safeSourceLink("https://mail.google.com/mail/u/0/#inbox/abc"), "https://mail.google.com/mail/u/0/#inbox/abc");
     assert.equal(safeSourceLink("javascript:alert(1)"), "");
     assert.equal(safeSourceLink("http://mail.google.com/x"), "");

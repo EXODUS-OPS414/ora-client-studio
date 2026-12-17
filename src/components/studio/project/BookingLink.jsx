@@ -79,7 +79,9 @@ export function BookingLink() {
             {state.slots?.length
               ? `Next open times: ${state.slots.slice(0, 3).map((slot) => `${dayLabel(slot.start, state.settings?.timezone || "America/New_York")} ${timeLabel(slot.start, state.settings?.timezone || "America/New_York")}`).join(" · ")}`
               : "No open times in the current window."}
-            {state.source === "recorded" ? " Live calendar availability could not be read, so only booked consultations are excluded." : ""}
+            {state.source === "unavailable"
+              ? " The studio calendar cannot be read (calendar permission), so no times are offered and booking stays closed until it can be."
+              : ""}
           </p>
           <Button variant="secondary" pending={busy === "create"} onClick={create}>
             Create a booking link

@@ -11,6 +11,7 @@ import { ActionRequests } from "@/components/studio/project/ActionRequests";
 import { ProjectTimeline } from "@/components/studio/project/ProjectTimeline";
 import { EmailReplies } from "@/components/studio/project/EmailReplies";
 import { BookingLink } from "@/components/studio/project/BookingLink";
+import { ConfirmRequest } from "@/components/studio/project/ConfirmRequest";
 
 /* ---------------- Communications ---------------- */
 
@@ -124,6 +125,12 @@ function ConsultationCard({ consultation: c }) {
             ))}
           </KeyValue>
         ) : null}
+        {c.status === "proposed" && c.scheduled_start ? (
+          <KeyValue label="Requested from the booking link">
+            {`${formatDateTime(c.scheduled_start)} (${c.duration_minutes || 30} min)`}
+            <span className="block text-[11.5px] text-muted-foreground">Not booked until you confirm it.</span>
+          </KeyValue>
+        ) : null}
         {c.status === "scheduled" ? (
           <>
             <KeyValue label="When">{`${formatDateTime(c.scheduled_start)} (${c.duration_minutes || 30} min)`}</KeyValue>
@@ -154,6 +161,7 @@ function ConsultationCard({ consultation: c }) {
           Retry calendar invitation
         </Button>
       ) : null}
+      {["required", "proposed"].includes(c.status) && c.scheduled_start ? <ConfirmRequest consultation={c} /> : null}
       {["required", "proposed"].includes(c.status) ? <ProposeTimes consultation={c} /> : null}
       <BookingLink />
       {c.status === "scheduled" ? <CommandAction command="complete_consultation" keySuffix={c.id} hidden={{ consultation_id: c.id }} variant={ended ? "primary" : "secondary"} /> : null}

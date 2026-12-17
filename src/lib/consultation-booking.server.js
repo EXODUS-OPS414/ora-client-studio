@@ -51,17 +51,39 @@ export async function bookedIntervals(sr, { timeMin, timeMax, excludeConsultatio
     .map((item) => ({ start: item.scheduled_start, end: item.scheduled_end }));
 }
 
+// Availability is only offered when the studio's calendar could actually be read. If it could not,
+// the answer is "unknown": no slots are offered and no booking may be confirmed, because the
+// studio's own records alone cannot say whether the studio is free.
 export async function availableSlots(sr, { settings, now = Date.now(), excludeConsultationId, limit = 40 }) {
   const timeMax = now + settings.horizonDays * DAY_MS;
   const [busy, taken] = await Promise.all([
     busyIntervals(sr, { timeMin: now, timeMax }),
     bookedIntervals(sr, { timeMin: now, timeMax, excludeConsultationId }),
   ]);
+  if (busy.source !== "calendar") {
+    return { slots: [], available: false, source: "unavailable", warning: busy.error };
+  }
   return {
     slots: buildSlots({ settings, now, busy: busy.busy, taken, limit }),
-    source: busy.source,
-    warning: busy.error,
+    available: true,
+    source: "calendar",
+    warning: "",
   };
+}
+
+// Overlap check used when the studio confirms a request: two appointments may not sit closer than
+// the studio's buffer, even across different projects. Called at confirmation, not before, because
+// the studio's decision is what creates the appointment.
+export async function overlappingConsultation(sr, { start, end, bufferMs = 0, excludeId }) {
+  const page = await sr.entities.Consultation.filter({ status: "scheduled" }, { limit: 200 });
+  const from = new Date(start).getTime() - bufferMs;
+  const to = new Date(end).getTime() + bufferMs;
+  return (
+    (page.items ?? []).find((item) => {
+      if (item.id === excludeId || !item.scheduled_start || !item.scheduled_end) return false;
+      return new Date(item.scheduled_start).getTime() < to && new Date(item.scheduled_end).getTime() > from;
+    }) ?? null
+  );
 }
 
 /* ------------------------------------------------------------------ */
