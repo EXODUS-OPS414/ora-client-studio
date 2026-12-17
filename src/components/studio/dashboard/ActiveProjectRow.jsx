@@ -17,7 +17,7 @@ export function ActiveProjectRow({ project }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-medium">{project.title}</p>
+          <p className="font-marker truncate text-[21px] leading-tight">{project.title}</p>
           <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
             {project.project_code} · {project.client_name}
             {project.organization_name ? ` · ${project.organization_name}` : ""}

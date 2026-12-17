@@ -44,7 +44,7 @@ export function ProjectKanban({ projects = [], loading = false, onMove }) {
   const head = (column, count) => (
     <div className="border-b border-border px-3 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[10.5px] uppercase tracking-[0.16em]">{column.label}</p>
+        <p className="font-marker text-[17px] leading-none">{column.label}</p>
         <span className="text-[10.5px] tabular-nums text-muted-foreground">{count}</span>
       </div>
       <p className="mt-0.5 text-[10px] text-muted-foreground">{column.hint}</p>
@@ -60,7 +60,7 @@ export function ProjectKanban({ projects = [], loading = false, onMove }) {
     <section className="border border-border bg-card" aria-label="Production board">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div>
-          <h2 className="text-[11px] uppercase tracking-[0.18em]">Production board</h2>
+          <h2 className="font-marker text-[24px] leading-tight">• Production board</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">
             Drag a project by its handle to move its pieces to another stage.
           </p>

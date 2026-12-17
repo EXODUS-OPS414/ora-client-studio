@@ -6,6 +6,7 @@ import { ArtworkQueue } from "@/components/studio/dashboard/ArtworkQueue";
 import { StageTrack } from "@/components/studio/dashboard/StageTrack";
 import { ProjectKanban } from "@/components/studio/dashboard/ProjectKanban";
 import { SyncDeadlinesButton } from "@/components/studio/dashboard/SyncDeadlinesButton";
+import { BoardBullets, BoardHeading } from "@/components/studio/dashboard/BoardWriting";
 
 export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, onReviewFile, onMove, busyId }) {
   const projects = data?.projects ?? [];
@@ -13,12 +14,10 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-8 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-4">
         <div>
-          <p className="label-eyebrow">Studio dashboard</p>
-          <h1 className="mt-2 font-display text-[clamp(1.8rem,3vw,2.5rem)] leading-tight tracking-[-0.01em]">
-            Every active project, in one view.
-          </h1>
+          <p className="font-marker text-[15px] uppercase tracking-[0.16em] text-muted-foreground">Studio dashboard</p>
+          <h1 className="font-marker mt-1 text-[clamp(2rem,3.4vw,2.9rem)] leading-[1.05]">Every active project, in one view.</h1>
         </div>
         <div className="flex items-center gap-2">
           <SyncDeadlinesButton />
@@ -40,68 +39,72 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
         </div>
       </div>
 
-      {error ? <p className="mt-4 border border-destructive/40 p-3 text-[12px] text-destructive">{error}</p> : null}
+      {error ? <p className="mb-3 border border-destructive/40 p-3 text-[12px] text-destructive">{error}</p> : null}
 
-      <div className="mt-6">
+      {/* The board: everything below is written on one white surface. */}
+      <div className="border border-border bg-card px-4 py-6 shadow-[inset_0_0_90px_rgba(0,0,0,0.06)] sm:px-7 sm:py-8">
         {loading && !data ? (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
             {[0, 1, 2, 3].map((key) => (
-              <div key={key} className="h-[104px] animate-pulse border border-border bg-card" />
+              <div key={key} className="h-[92px] animate-pulse bg-background" />
             ))}
           </div>
         ) : (
           <DashboardKpis kpis={data?.kpis ?? []} />
         )}
-      </div>
 
-      <div className="mt-8">
-        <ProjectKanban projects={projects} loading={loading && !data} onMove={onMove} />
-      </div>
+        <div className="mt-10">
+          <ProjectKanban projects={projects} loading={loading && !data} onMove={onMove} />
+        </div>
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-[1.65fr_1fr] lg:items-start">
-        <section className="border border-border bg-card">
-          <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <h2 className="text-[11px] uppercase tracking-[0.18em]">Active projects</h2>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{projects.length}</span>
-          </header>
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.65fr_1fr] lg:items-start">
+          <section aria-label="Active projects">
+            <BoardHeading count={projects.length}>Active projects</BoardHeading>
 
-          {loading && !data ? (
-            <div className="space-y-px">
-              {[0, 1, 2].map((key) => (
-                <div key={key} className="h-[104px] animate-pulse border-b border-border bg-background" />
-              ))}
+            <div className="mt-2 border-t border-border/70">
+              {loading && !data ? (
+                <div>
+                  {[0, 1, 2].map((key) => (
+                    <div key={key} className="h-[104px] animate-pulse border-b border-border/70 bg-background" />
+                  ))}
+                </div>
+              ) : projects.length === 0 ? (
+                <p className="font-marker py-4 text-[19px] leading-[1.3] text-muted-foreground">
+                  No active projects yet. Orders submitted from the studio site appear here once they enter production.
+                </p>
+              ) : (
+                projects.map((project) => <ActiveProjectRow key={project.id} project={project} />)
+              )}
             </div>
-          ) : projects.length === 0 ? (
-            <p className="px-4 py-6 text-[12px] leading-relaxed text-muted-foreground">
-              No active projects yet. Orders submitted from the studio site appear here once they enter production.
-            </p>
-          ) : (
-            <div>
-              {projects.map((project) => (
-                <ActiveProjectRow key={project.id} project={project} />
-              ))}
-            </div>
-          )}
 
-          {data?.studioCounts ? (
-            <div className="border-t border-border px-4 py-4">
-              <p className="text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Studio wide</p>
-              <StageTrack counts={data.studioCounts} showLegend />
-            </div>
-          ) : null}
-        </section>
-
-        <div className="space-y-5">
-          <ArtworkQueue files={files} onOpen={onOpenFile} onReview={onReviewFile} busyId={busyId} />
-          <section className="border border-border bg-card p-4">
-            <h2 className="text-[11px] uppercase tracking-[0.18em]">How progress is counted</h2>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
-              Each item on a project moves through studio, artwork prep, production, quality check and completion.
-              Open a project to move items forward — the dashboard totals update from those stages.
-            </p>
+            {data?.studioCounts ? (
+              <div className="mt-6">
+                <p className="font-marker text-[17px] uppercase tracking-[0.14em] text-muted-foreground">Studio wide</p>
+                <div className="mt-1.5">
+                  <StageTrack counts={data.studioCounts} showLegend />
+                </div>
+              </div>
+            ) : null}
           </section>
+
+          <div className="space-y-10">
+            <ArtworkQueue files={files} onOpen={onOpenFile} onReview={onReviewFile} busyId={busyId} />
+
+            <section aria-label="How progress is counted">
+              <BoardHeading>How progress is counted</BoardHeading>
+              <BoardBullets
+                className="mt-2"
+                items={[
+                  "Each item moves through studio, artwork prep, production, quality check and completion.",
+                  "Open a project to move items forward.",
+                  "The totals on this board update from those stages.",
+                ]}
+              />
+            </section>
+          </div>
         </div>
       </div>
+      <div className="h-2 border-x border-b border-border bg-sand" aria-hidden="true" />
     </div>
   );
 }
