@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useStudioSettings } from "@/hooks/useStudioSettings";
 import { CHAPTER_COUNT, useIntake } from "./useIntake";
-import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES, localToday, parseQuantity } from "./schema";
+import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES, asksIdeaDescription, localToday, parseQuantity } from "./schema";
 import {
   AUDIENCE_LABEL,
   CHAPTERS,
@@ -20,7 +20,6 @@ import {
   DETAILS_PLACEHOLDER,
   DEVELOPMENT_GOAL_LABEL,
   EVALUATION_LABEL,
-  FULFILMENT_LABEL,
   GARMENTS,
   INTAKE_PANEL,
   PROCESS_STAGE_LABEL,
@@ -49,7 +48,7 @@ const OPTIONS = {
 
 const INTROS = [
   "A few quick taps. Approximate is perfect — we refine everything together.",
-  "How it's made and how it reaches you. The date, files and notes are optional.",
+  "How it's made. The date, files and notes are optional.",
   "Where should we reply? Check your answers, then send.",
 ];
 
@@ -102,10 +101,9 @@ function reviewGroups(draft) {
               : DEADLINE_KINDS.find((k) => k.value === draft.deadline_kind)?.label ?? "",
         }
       : null,
-    draft.fulfilment_method ? { label: "Delivery", value: FULFILMENT_LABEL[draft.fulfilment_method] ?? "" } : null,
     draft.design_count ? { label: "Designs", value: DESIGN_COUNT_LABEL[draft.design_count] } : null,
     { label: "Files", value: draft.files.length ? `${draft.files.length} attached` : "None" },
-    draft.details.trim() ? { label: "Notes", value: draft.details.trim() } : null,
+    draft.details.trim() ? { label: asksIdeaDescription(draft) ? "Your idea" : "Notes", value: draft.details.trim() } : null,
   ].filter(Boolean);
 
   return [

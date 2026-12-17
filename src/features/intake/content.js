@@ -221,14 +221,21 @@ export const SMALL_ORDER_COPY =
 /* ------------------------------------------------------------------ */
 
 export const PROCESS_STAGES = [
-  { value: "idea", label: "I have an idea." },
+  { value: "idea", label: "Just an idea." },
   { value: "references", label: "I have references or inspiration." },
   { value: "artwork_ready", label: "I have artwork ready." },
   { value: "sample_or_prototype", label: "I have a sample or prototype." },
   { value: "complete_specs", label: "I have complete production specifications." },
-  { value: "need_help", label: "I need help deciding." },
 ];
-export const PROCESS_STAGE_LABEL = Object.fromEntries(PROCESS_STAGES.map((s) => [s.value, s.label]));
+
+// Retired: "I need help deciding" described the same thing as an idea with nothing on paper, and
+// choosing "Help me decide" among the services already says it. Still accepted from a saved draft,
+// and still labelled on the records that carry it.
+export const LEGACY_PROCESS_STAGES = ["need_help"];
+
+export const PROCESS_STAGE_LABEL = Object.fromEntries(
+  [...PROCESS_STAGES, { value: "need_help", label: "I need help deciding." }].map((s) => [s.value, s.label]),
+);
 
 export const SERVICES = [
   { value: "creative_direction", label: "Creative direction", note: "Direction, concepts and art direction" },
@@ -357,6 +364,20 @@ export const UPLOAD_COPY = {
 };
 
 export const DETAILS_PLACEHOLDER = "Colours, sizes, placement, the occasion — anything that helps.";
+
+// "Just an idea." is the one answer that carries no detail of its own, so it is the one answer the
+// client must write out. A reference is invited in the same breath, never required.
+export const IDEA_DESCRIPTION = {
+  label: "Describe the idea",
+  hint: "A sentence or two is plenty — what it is, who it's for, and what it should feel like.",
+  placeholder:
+    "e.g. A heavyweight cream hoodie for our youth group, with a small chest mark and the ministry name across the back.",
+  uploadCopy: {
+    label: "References or inspiration",
+    hint: "Screenshots, sketches, a photo of something close to it — anything that shows the direction. PNG, JPG, WEBP, PDF, AI, EPS or PSD — up to 15MB each, 6 files.",
+    privacy: UPLOAD_COPY.privacy,
+  },
+};
 
 export const CONNECT_COPY = {
   nameLabel: "Your name",

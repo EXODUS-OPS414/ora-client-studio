@@ -205,7 +205,11 @@ function buildLandingBrief(data, contact) {
       : "",
     data.design_count ? `Separate designs — ${DESIGN_COUNT_LABEL[data.design_count] ?? data.design_count}` : "",
     data.deadline_kind ? `Timing — ${deadlineText(data)}` : "",
-    `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Still determining"}`,
+    // Delivery is settled with the studio after the quote, so it only earns a line when a method
+    // was actually recorded.
+    data.fulfilment_method && data.fulfilment_method !== "undecided"
+      ? `Delivery — ${FULFILMENT_LABEL[data.fulfilment_method] ?? "Still determining"}`
+      : "",
     data.files.length ? `Files — ${data.files.map((f) => f.file_name).join(", ")}` : "",
     data.details.trim() ? `Details — ${data.details.trim()}` : "",
     `Reply by — ${byPhone ? `phone (${data.phone || contact.value})` : `email (${contact.value})`}`,

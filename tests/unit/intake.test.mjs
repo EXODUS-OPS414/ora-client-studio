@@ -9,7 +9,13 @@ import {
   parseContact,
   validateChapter,
 } from "../../src/features/intake/schema.js";
-import { DEVELOPMENT_GOALS, GARMENTS, QUANTITY_BANDS } from "../../src/features/intake/content.js";
+import {
+  DEVELOPMENT_GOALS,
+  GARMENTS,
+  PROCESS_STAGES,
+  PROCESS_STAGE_LABEL,
+  QUANTITY_BANDS,
+} from "../../src/features/intake/content.js";
 import { processLandingIntake } from "../../src/lib/intake.server.js";
 
 /* ---------------- stand-ins ---------------- */
@@ -209,7 +215,7 @@ describe("chapter validation", () => {
     );
   });
 
-  test("chapter II asks the stage, services, timing and delivery; the date must be real and not past", () => {
+  test("chapter II asks the stage, services and timing; delivery is never asked at intake", () => {
     const base = {
       ...blank,
       project_type: "uniforms",
@@ -218,17 +224,41 @@ describe("chapter validation", () => {
       garments: ["Polos"],
       quantity_exact: "60",
     };
-    assert.deepEqual(Object.keys(validateChapter(1, base)).sort(), [
-      "deadline_kind",
-      "fulfilment_method",
-      "process_stage",
-      "services",
-    ]);
-    const ok = { ...base, process_stage: "artwork_ready", services: ["embroidery"], deadline_kind: "flexible", fulfilment_method: "pickup" };
+    assert.deepEqual(Object.keys(validateChapter(1, base)).sort(), ["deadline_kind", "process_stage", "services"]);
+    const ok = { ...base, process_stage: "artwork_ready", services: ["embroidery"], deadline_kind: "flexible" };
     assert.deepEqual(validateChapter(1, ok), {});
     assert.ok(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2026-02-30" }).requested_date);
     assert.ok(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2020-01-01" }).requested_date);
     assert.deepEqual(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2099-06-01" }), {});
+  });
+
+  test("“Just an idea.” has to be described before the request can continue", () => {
+    const base = {
+      ...blank,
+      project_type: "uniforms",
+      audience: "organization",
+      organization_name: "LHA",
+      garments: ["Polos"],
+      quantity_exact: "60",
+      services: ["embroidery"],
+      deadline_kind: "flexible",
+      process_stage: "idea",
+    };
+    assert.ok(validateChapter(1, base).details);
+    assert.ok(validateChapter(1, { ...base, details: "a hoodie" }).details);
+    assert.deepEqual(validateChapter(1, { ...base, details: "A cream hoodie for our youth group, with a chest mark." }), {});
+    // Every other stage still submits without writing anything.
+    assert.deepEqual(validateChapter(1, { ...base, process_stage: "artwork_ready" }), {});
+  });
+
+  test("“I need help deciding” is no longer offered, and a draft that chose it still submits", () => {
+    assert.equal(PROCESS_STAGES.some((stage) => stage.value === "need_help"), false);
+    assert.equal(PROCESS_STAGE_LABEL.need_help, "I need help deciding.");
+    assert.equal(submission({ process_stage: "need_help" }).process_stage, "need_help");
+  });
+
+  test("a submission with no delivery method recorded is accepted", () => {
+    assert.equal(submission({ fulfilment_method: undefined }).fulfilment_method, "undecided");
   });
 
   test("chapter III requires a name and an email", () => {

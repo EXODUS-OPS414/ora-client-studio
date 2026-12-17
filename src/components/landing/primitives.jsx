@@ -174,7 +174,7 @@ export const TextField = forwardRef(function TextField(
   );
 });
 
-export function TextArea({ id, label, optional, error, counter, className, ...props }) {
+export function TextArea({ id, label, optional, hint, error, counter, className, ...props }) {
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-3">
@@ -183,10 +183,15 @@ export function TextArea({ id, label, optional, error, counter, className, ...pr
         </FieldLabel>
         {counter ? <span className="text-[11.5px] tabular-nums text-ora-muted">{counter}</span> : null}
       </div>
+      {hint ? (
+        <p id={`${id}-hint`} className="mt-1.5 text-[12.5px] font-light leading-relaxed text-ora-muted">
+          {hint}
+        </p>
+      ) : null}
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={[hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
         className={cn(control, "mt-2.5 min-h-[128px] py-4 leading-relaxed")}
         {...props}
       />

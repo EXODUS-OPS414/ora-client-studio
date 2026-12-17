@@ -12,6 +12,7 @@ import {
   GARMENTS,
   GUIDELINE_DEFAULTS,
   LEGACY_GARMENTS,
+  LEGACY_PROCESS_STAGES,
   LEGACY_PROJECT_TYPES,
   LOW_VOLUME_REASONS,
   MAX_QUANTITY,
@@ -109,6 +110,7 @@ const values = (list) => list.map((item) => item.value);
 const projectTypeValues = [...values(PROJECT_TYPES), PROJECT_TYPE_UNSURE.value, ...LEGACY_PROJECT_TYPES];
 const garmentValues = [...GARMENTS, ...LEGACY_GARMENTS];
 const bandValues = values(QUANTITY_BANDS);
+const processStageValues = [...values(PROCESS_STAGES), ...LEGACY_PROCESS_STAGES];
 
 /* ------------------------------------------------------------------ */
 /* Which questions apply                                               */
@@ -147,8 +149,13 @@ export const asksServices = (draft) =>
 export const asksStage = (draft) =>
   ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
 
-export const asksFulfilment = (draft) =>
-  ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
+/**
+ * "Just an idea." carries no detail of its own, so the client writes the idea out before moving on.
+ * Shipping or pickup is deliberately not asked here: it is settled with the studio once a quote is
+ * accepted, and asking at intake only adds a question nobody can answer yet.
+ */
+export const MIN_IDEA_CHARS = 20;
+export const asksIdeaDescription = (draft) => draft.process_stage === "idea";
 
 /** The draft's quantity answer in the shape the qualification engine reads. */
 const draftQuantity = (draft) => ({
@@ -291,7 +298,7 @@ export const intakeSubmissionSchema = z
     low_volume_reason: z.enum([...values(LOW_VOLUME_REASONS), ""]).optional().default(""),
     design_count: z.enum([...values(DESIGN_COUNTS), ""]).optional().default(""),
     services: list(values(SERVICES), SERVICES.length),
-    process_stage: z.enum([...values(PROCESS_STAGES), ""]).optional().default(""),
+    process_stage: z.enum([...processStageValues, ""]).optional().default(""),
     development_goal: z.enum([...values(DEVELOPMENT_GOALS), ""]).optional().default(""),
     development_evaluate: list(values(EVALUATIONS), EVALUATIONS.length),
     development_future_quantity: z.enum([...bandValues, ""]).optional().default(""),
@@ -385,7 +392,8 @@ export function validateChapter(index, draft, settings) {
       else if (!parseDay(draft.requested_date)) errors.requested_date = "Enter a real date.";
       else if (draft.requested_date < localToday()) errors.requested_date = "Choose today or a later date.";
     }
-    if (asksFulfilment(draft) && !draft.fulfilment_method) errors.fulfilment_method = "Shipping, pickup, or still determining?";
+    if (asksIdeaDescription(draft) && draft.details.trim().length < MIN_IDEA_CHARS)
+      errors.details = "Describe the idea — a sentence or two is enough.";
     if (draft.details.length > MAX_DETAILS) errors.details = `Keep details under ${MAX_DETAILS} characters.`;
   }
 
@@ -422,6 +430,8 @@ export function sanitizeDraft(input) {
   clean.quantity_band = oneOf(clean.quantity_band, [...bandValues, ""]);
   clean.low_volume_reason = oneOf(clean.low_volume_reason, [...values(LOW_VOLUME_REASONS), ""]);
   clean.design_count = oneOf(clean.design_count, [...values(DESIGN_COUNTS), ""]);
+  // A retired answer is cleared rather than kept, so the client answers the stage as it is now
+  // instead of continuing with a choice the page no longer shows.
   clean.process_stage = oneOf(clean.process_stage, [...values(PROCESS_STAGES), ""]);
   clean.development_goal = oneOf(clean.development_goal, [...values(DEVELOPMENT_GOALS), ""]);
   clean.development_future_quantity = oneOf(clean.development_future_quantity, [...bandValues, ""]);

@@ -1,11 +1,13 @@
 import { Chip, OptionTile, Question, TextArea, TextField, pad2 } from "@/components/landing/primitives";
 import { UploadDrop } from "@/components/landing/UploadDrop";
-import { DEADLINE_KINDS, DESIGN_COUNTS, FULFILMENT_OPTIONS, PROCESS_STAGES, SERVICES } from "@/features/intake/content";
-import { asksFulfilment, asksGarments, asksStage } from "@/features/intake/schema";
+import { DEADLINE_KINDS, DESIGN_COUNTS, IDEA_DESCRIPTION, PROCESS_STAGES, SERVICES } from "@/features/intake/content";
+import { asksGarments, asksIdeaDescription, asksStage } from "@/features/intake/schema";
 
-/** Chapter II: where the project stands, what ORA should handle, files, timing and delivery. */
+/** Chapter II: where the project stands, what ORA should handle, files and timing. */
 export function ChapterPreferences({ draft, errors, options, uploads, onChange, onToggleService, onAddFiles, onRemoveFile }) {
   const showsDesignCount = asksGarments(draft) && draft.garments.some((g) => g !== "Not sure yet");
+  // An idea with nothing attached to it is written out here, and references are asked for by name.
+  const idea = asksIdeaDescription(draft);
 
   // Sequential numbering for the questions actually shown in this chapter.
   let step = 0;
@@ -14,7 +16,6 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
   const servicesNumber = asksStage(draft) ? take() : "";
   const deadlineNumber = take();
   const designNumber = showsDesignCount ? take() : "";
-  const fulfilmentNumber = asksFulfilment(draft) ? take() : "";
 
   return (
     <div className="space-y-12">
@@ -38,6 +39,19 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
             ))}
           </div>
         </Question>
+      ) : null}
+
+      {idea ? (
+        <TextArea
+          id="q-details"
+          label={IDEA_DESCRIPTION.label}
+          hint={IDEA_DESCRIPTION.hint}
+          value={draft.details}
+          maxLength={options.maxDetails}
+          placeholder={IDEA_DESCRIPTION.placeholder}
+          error={errors.details}
+          onChange={(event) => onChange({ details: event.target.value })}
+        />
       ) : null}
 
       {asksStage(draft) ? (
@@ -67,7 +81,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
 
       <UploadDrop
         id="q-files"
-        copy={options.uploadCopy}
+        copy={idea ? IDEA_DESCRIPTION.uploadCopy : options.uploadCopy}
         accept={options.accept}
         files={draft.files}
         busy={uploads.busy}
@@ -144,41 +158,20 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         </Question>
       ) : null}
 
-      {asksFulfilment(draft) ? (
-        <Question
-          id="q-fulfilment_method"
-          number={fulfilmentNumber}
-          legend="How would you like to receive your order?"
-          error={errors.fulfilment_method}
-        >
-          <div className="flex flex-wrap gap-2">
-            {FULFILMENT_OPTIONS.map((option) => (
-              <Chip
-                key={option.value}
-                type="radio"
-                name="fulfilment_method"
-                value={option.value}
-                checked={draft.fulfilment_method === option.value}
-                onChange={() => onChange({ fulfilment_method: option.value })}
-              >
-                {option.label}
-              </Chip>
-            ))}
-          </div>
-        </Question>
-      ) : null}
-
-      <TextArea
-        id="q-details"
-        label="Anything else you'd like us to know?"
-        optional
-        value={draft.details}
-        maxLength={options.maxDetails}
-        counter={draft.details.length > options.maxDetails * 0.8 ? `${draft.details.length}/${options.maxDetails}` : ""}
-        placeholder={options.detailsPlaceholder}
-        error={errors.details}
-        onChange={(event) => onChange({ details: event.target.value })}
-      />
+      {/* When the idea is being described above, this is the same field: one notes box, never two. */}
+      {idea ? null : (
+        <TextArea
+          id="q-details"
+          label="Anything else you'd like us to know?"
+          optional
+          value={draft.details}
+          maxLength={options.maxDetails}
+          counter={draft.details.length > options.maxDetails * 0.8 ? `${draft.details.length}/${options.maxDetails}` : ""}
+          placeholder={options.detailsPlaceholder}
+          error={errors.details}
+          onChange={(event) => onChange({ details: event.target.value })}
+        />
+      )}
     </div>
   );
 }
