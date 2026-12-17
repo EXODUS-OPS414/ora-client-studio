@@ -92,6 +92,33 @@
     "command_id": {
       "type": "string",
       "description": "Idempotency key of the command that created this record"
+    },
+    "invite_id": {
+      "type": "string",
+      "description": "Booking link that produced the appointment, when one did"
+    },
+    "booked_via": {
+      "type": "string",
+      "enum": [
+        "studio",
+        "portal",
+        "booking_link"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green"
+      ],
+      "description": "Where the appointment was booked from"
+    },
+    "reschedule_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times the appointment was moved; the calendar event is reused, never duplicated"
+    },
+    "last_rescheduled_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [

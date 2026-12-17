@@ -893,6 +893,8 @@ export const QUEUES = {
   approvals: { label: "Client approvals", hint: "Waiting on the client", tab: "approvals", empty: "Nothing awaiting client approval." },
   blocked: { label: "Blocked projects", hint: "On hold, with reason and resolution", tab: "overview", empty: "No projects on hold." },
   consultation: { label: "Consultation required", hint: "Times to propose or confirm", tab: "communications", empty: "No consultations pending." },
+  consultations_upcoming: { label: "Consultations ahead", hint: "Booked consultations in the next seven days", tab: "communications", empty: "No consultations booked in the next week." },
+  replies: { label: "Client email replies", hint: "Replies logged and not yet handled", tab: "communications", empty: "No unhandled replies." },
   follow_up: { label: "Follow-up due", hint: "Next action due today or overdue", tab: "overview", empty: "Nothing due. The studio is current." },
   failed: { label: "Failed notifications", hint: "Emails that did not send", tab: "communications", empty: "Every notification was delivered." },
   messages: { label: "Client messages", hint: "Unhandled messages", tab: "communications", empty: "No unhandled messages." },

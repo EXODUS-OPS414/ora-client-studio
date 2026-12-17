@@ -88,6 +88,58 @@
     "guideline_design": {
       "type": "number",
       "description": "Production guideline: pieces for creative design only"
+    },
+    "consultation_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Draft default. Booking links only offer times while this is on and the studio has confirmed its hours"
+    },
+    "consultation_duration_minutes": {
+      "type": "number",
+      "default": 30,
+      "description": "Draft default: length of a consultation"
+    },
+    "consultation_buffer_minutes": {
+      "type": "number",
+      "default": 15,
+      "description": "Draft default: breathing room kept around every appointment"
+    },
+    "consultation_min_notice_hours": {
+      "type": "number",
+      "default": 24,
+      "description": "Draft default: how far ahead a client must book"
+    },
+    "consultation_horizon_days": {
+      "type": "number",
+      "default": 21,
+      "description": "Draft default: how far ahead appointments are offered"
+    },
+    "consultation_weekdays": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Draft default: weekdays offered for consultations (0 = Sunday)"
+    },
+    "consultation_day_start": {
+      "type": "string",
+      "default": "09:00",
+      "description": "Draft default: earliest consultation start, studio local time (HH:MM)"
+    },
+    "consultation_day_end": {
+      "type": "string",
+      "default": "17:00",
+      "description": "Draft default: latest consultation end, studio local time (HH:MM)"
+    },
+    "consultation_timezone": {
+      "type": "string",
+      "default": "America/New_York",
+      "description": "Draft default: the studio's timezone for consultation hours"
+    },
+    "consultation_invite_expiry_days": {
+      "type": "number",
+      "default": 14,
+      "description": "Draft default: how long a booking link stays valid"
     }
   },
   "required": [],

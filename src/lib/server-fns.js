@@ -282,6 +282,17 @@ export const studioUpdateSettings = createServerFn({ method: "POST" })
       guideline_outerwear: z.number().min(0).max(1000).optional(),
       guideline_sample: z.number().min(0).max(1000).optional(),
       guideline_design: z.number().min(0).max(1000).optional(),
+      // Consultation booking: draft defaults the studio confirms before a link is ever created.
+      consultation_enabled: z.boolean().optional(),
+      consultation_duration_minutes: z.number().min(10).max(240).optional(),
+      consultation_buffer_minutes: z.number().min(0).max(120).optional(),
+      consultation_min_notice_hours: z.number().min(0).max(336).optional(),
+      consultation_horizon_days: z.number().min(1).max(90).optional(),
+      consultation_weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+      consultation_day_start: optionalText(5),
+      consultation_day_end: optionalText(5),
+      consultation_timezone: optionalText(64),
+      consultation_invite_expiry_days: z.number().min(1).max(60).optional(),
     }),
   )
   .handler(async ({ data, context }) => {

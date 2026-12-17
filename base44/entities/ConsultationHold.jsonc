@@ -1,0 +1,81 @@
+{
+  "name": "ConsultationHold",
+  "type": "object",
+  "properties": {
+    "slot_key": {
+      "type": "string",
+      "description": "Database plus start instant. One appointment may hold a given instant across the studio."
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "held",
+        "booked",
+        "released"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "held"
+    },
+    "consultation_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "env": {
+      "type": "string",
+      "enum": [
+        "prod",
+        "test"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "prod"
+    },
+    "held_by": {
+      "type": "string",
+      "description": "booking or studio"
+    }
+  },
+  "required": [
+    "slot_key",
+    "start",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

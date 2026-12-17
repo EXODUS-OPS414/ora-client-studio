@@ -1839,7 +1839,7 @@ const projectRef = (p) => ({
 });
 
 export async function computeWorkload(sr, { now } = {}) {
-  const [projectPage, quotes, approvals, files, consultations, deliveries, messages, issues] = await Promise.all([
+  const [projectPage, quotes, approvals, files, consultations, deliveries, messages, issues, replies] = await Promise.all([
     sr.entities.Project.list({ sort: "-created_date", limit: 500 }),
     rows(sr.entities.Quote, { status: "sent" }, "-sent_at", 200),
     rows(sr.entities.Approval, { status: "pending", decider: "client" }, "-requested_at", 200),
@@ -1848,6 +1848,7 @@ export async function computeWorkload(sr, { now } = {}) {
     rows(sr.entities.NotificationDelivery, { status: { $in: ["failed", "held"] } }, "-created_date", 200),
     rows(sr.entities.StudioMessage, { status: "new" }, "-created_date", 200),
     rows(sr.entities.ProjectIssue, { status: "open" }, "-created_date", 200),
+    rows(sr.entities.EmailReply, { status: "new" }, "-received_at", 200),
   ]);
   // Archived projects leave every queue (they stay findable in the register's archive filter).
   const projects = (Array.isArray(projectPage) ? projectPage : (projectPage?.items ?? [])).filter((p) => !p.archived_at);
@@ -1888,6 +1889,12 @@ export async function computeWorkload(sr, { now } = {}) {
         }),
       )
       .filter((item) => item && !isClosed(item.status)),
+    consultations_upcoming: consultations
+      .filter((c) => c.status === "scheduled" && c.scheduled_start && new Date(c.scheduled_start).getTime() >= t && new Date(c.scheduled_start).getTime() <= t + 604800000)
+      .sort((a, b) => String(a.scheduled_start).localeCompare(String(b.scheduled_start)))
+      .map((c) => withProject(c.project_id, { id: c.id, at: c.scheduled_start, reason: c.calendar_status === "failed" ? "Calendar invitation not created" : "Booked consultation", anchor: `consultation-${c.id}` }))
+      .filter((item) => item && !isClosed(item.status)),
+    replies: replies.map((r) => ({ ...(byId.get(r.project_id) ? projectRef(byId.get(r.project_id)) : { project_code: r.project_code || "", title: "", client_name: r.from_name || r.from_email }), id: r.id, at: r.received_at || r.created_date, reason: `${r.from_email}${r.sender_matches ? "" : " (unrecognised)"}: ${String(r.subject || r.body_text || "").slice(0, 120)}`, anchor: `reply-${r.id}` })),
     follow_up: open
       .filter((p) => p.next_action_due && new Date(p.next_action_due).getTime() <= dueCutoff)
       .sort((a, b) => String(a.next_action_due).localeCompare(String(b.next_action_due)))

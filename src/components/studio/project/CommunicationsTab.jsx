@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatDateTime } from "@/lib/format";
-import { retryCalendar } from "@/lib/workflow-fns";
+import { retryConsultationCalendar } from "@/lib/consultation-fns";
 import { describeError } from "@/lib/useCommand";
 import { useDraft } from "@/lib/useDraft";
 import { TextInput } from "@/components/intake/fields";
@@ -9,6 +9,8 @@ import { Button, ErrorNotice, KeyValue, Panel } from "@/components/workflow/ui";
 import { CommandAction, draftKey, useProject } from "@/components/studio/project/context";
 import { ActionRequests } from "@/components/studio/project/ActionRequests";
 import { ProjectTimeline } from "@/components/studio/project/ProjectTimeline";
+import { EmailReplies } from "@/components/studio/project/EmailReplies";
+import { BookingLink } from "@/components/studio/project/BookingLink";
 
 /* ---------------- Communications ---------------- */
 
@@ -42,6 +44,7 @@ export function CommunicationsTab() {
         </Panel>
         <ActionRequests />
         <Consultations />
+        <EmailReplies />
       </div>
       <ProjectTimeline />
     </div>
@@ -96,9 +99,9 @@ function ConsultationCard({ consultation: c }) {
   const retry = async () => {
     setBusy(true);
     try {
-      const result = await retryCalendar({ data: { consultation_id: c.id } });
-      if (result.ok) toast.success("Calendar invitation created.");
-      else toast.error(result.calendar_error || "Calendar still failing.");
+      const result = await retryConsultationCalendar({ data: { consultation_id: c.id } });
+      if (result.calendar?.calendar_status && result.calendar.calendar_status !== "failed") toast.success("Calendar invitation saved.");
+      else toast.error(result.calendar?.calendar_error || "Calendar still failing.");
       await reload();
     } catch (err) {
       toast.error(describeError(err).message);
@@ -125,7 +128,7 @@ function ConsultationCard({ consultation: c }) {
           <>
             <KeyValue label="When">{`${formatDateTime(c.scheduled_start)} (${c.duration_minutes || 30} min)`}</KeyValue>
             <KeyValue label="Calendar">
-              {c.calendar_status === "created" ? (
+              {["created", "updated"].includes(c.calendar_status) ? (
                 <>
                   Invitation sent{c.meet_link ? " · " : ""}
                   {c.meet_link ? (
@@ -146,12 +149,13 @@ function ConsultationCard({ consultation: c }) {
           </>
         ) : null}
       </dl>
-      {c.status === "scheduled" && c.calendar_status !== "created" ? (
+      {c.status === "scheduled" && !["created", "updated"].includes(c.calendar_status) ? (
         <Button variant="secondary" pending={busy} onClick={retry}>
           Retry calendar invitation
         </Button>
       ) : null}
       {["required", "proposed"].includes(c.status) ? <ProposeTimes consultation={c} /> : null}
+      <BookingLink />
       {c.status === "scheduled" ? <CommandAction command="complete_consultation" keySuffix={c.id} hidden={{ consultation_id: c.id }} variant={ended ? "primary" : "secondary"} /> : null}
       <CommandAction command="cancel_consultation" keySuffix={c.id} hidden={{ consultation_id: c.id }} />
     </div>

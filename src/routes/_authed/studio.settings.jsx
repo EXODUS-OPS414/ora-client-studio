@@ -31,6 +31,16 @@ const DEFAULTS = {
   guideline_outerwear: 6,
   guideline_sample: 1,
   guideline_design: 0,
+  consultation_enabled: false,
+  consultation_duration_minutes: 30,
+  consultation_buffer_minutes: 15,
+  consultation_min_notice_hours: 24,
+  consultation_horizon_days: 21,
+  consultation_weekdays: "1,2,3,4,5",
+  consultation_day_start: "09:00",
+  consultation_day_end: "17:00",
+  consultation_timezone: "America/New_York",
+  consultation_invite_expiry_days: 14,
 };
 
 function StudioSettingsPage() {
@@ -42,7 +52,16 @@ function StudioSettingsPage() {
   useEffect(() => {
     base44.entities.StudioSetting.list()
       .then((rows) => {
-        if (rows?.length) setForm({ ...DEFAULTS, ...rows[0], id: rows[0].id });
+        if (rows?.length) {
+          setForm({
+            ...DEFAULTS,
+            ...rows[0],
+            id: rows[0].id,
+            consultation_weekdays: Array.isArray(rows[0].consultation_weekdays)
+              ? rows[0].consultation_weekdays.join(",")
+              : DEFAULTS.consultation_weekdays,
+          });
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -76,6 +95,19 @@ function StudioSettingsPage() {
           guideline_outerwear: Number(form.guideline_outerwear) || 0,
           guideline_sample: Number(form.guideline_sample) || 0,
           guideline_design: Number(form.guideline_design) || 0,
+          consultation_enabled: !!form.consultation_enabled,
+          consultation_duration_minutes: Number(form.consultation_duration_minutes) || 30,
+          consultation_buffer_minutes: Number(form.consultation_buffer_minutes) || 0,
+          consultation_min_notice_hours: Number(form.consultation_min_notice_hours) || 0,
+          consultation_horizon_days: Number(form.consultation_horizon_days) || 21,
+          consultation_weekdays: String(form.consultation_weekdays || "")
+            .split(",")
+            .map((day) => Number(day.trim()))
+            .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6),
+          consultation_day_start: form.consultation_day_start || "09:00",
+          consultation_day_end: form.consultation_day_end || "17:00",
+          consultation_timezone: form.consultation_timezone || "America/New_York",
+          consultation_invite_expiry_days: Number(form.consultation_invite_expiry_days) || 14,
         },
       });
       toast.success("Studio settings saved");
@@ -231,6 +263,54 @@ function StudioSettingsPage() {
                 Custom garment manufacturing and existing-client replenishment stay supplier-dependent and are always
                 reviewed by a person.
               </p>
+            </fieldset>
+
+            <fieldset className="space-y-4 border border-border p-4">
+              <legend className="px-1 text-[12.5px] font-medium">Consultation booking</legend>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Draft defaults. A booking link offers only the times the studio calendar actually leaves free. Nothing reaches a client
+                until you switch this on and create a link on a project, so confirm these against your real availability first.
+              </p>
+              <div className="flex items-start gap-3">
+                <input id="consultation_enabled" type="checkbox" checked={!!form.consultation_enabled} onChange={set("consultation_enabled")} className="mt-0.5 h-4 w-4 accent-foreground" />
+                <div>
+                  <label htmlFor="consultation_enabled" className="text-[12.5px] font-medium">
+                    Offer consultation times
+                  </label>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                    Off by default. While off no booking link is created, and an existing link tells the client booking is not open.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field id="consultation_duration_minutes" label="Length (minutes)">
+                  <TextInput id="consultation_duration_minutes" type="number" min="10" max="240" value={form.consultation_duration_minutes} onChange={set("consultation_duration_minutes")} />
+                </Field>
+                <Field id="consultation_buffer_minutes" label="Buffer between appointments (minutes)">
+                  <TextInput id="consultation_buffer_minutes" type="number" min="0" max="120" value={form.consultation_buffer_minutes} onChange={set("consultation_buffer_minutes")} />
+                </Field>
+                <Field id="consultation_min_notice_hours" label="Minimum notice (hours)">
+                  <TextInput id="consultation_min_notice_hours" type="number" min="0" max="336" value={form.consultation_min_notice_hours} onChange={set("consultation_min_notice_hours")} />
+                </Field>
+                <Field id="consultation_horizon_days" label="Book up to (days ahead)">
+                  <TextInput id="consultation_horizon_days" type="number" min="1" max="90" value={form.consultation_horizon_days} onChange={set("consultation_horizon_days")} />
+                </Field>
+                <Field id="consultation_day_start" label="Earliest start" hint="24-hour, studio local time.">
+                  <TextInput id="consultation_day_start" type="time" value={form.consultation_day_start} onChange={set("consultation_day_start")} />
+                </Field>
+                <Field id="consultation_day_end" label="Latest end" hint="24-hour, studio local time.">
+                  <TextInput id="consultation_day_end" type="time" value={form.consultation_day_end} onChange={set("consultation_day_end")} />
+                </Field>
+                <Field id="consultation_weekdays" label="Days offered" hint="0 = Sunday, 1 = Monday … 6 = Saturday.">
+                  <TextInput id="consultation_weekdays" value={form.consultation_weekdays} onChange={set("consultation_weekdays")} />
+                </Field>
+                <Field id="consultation_timezone" label="Studio timezone" hint="IANA name, e.g. America/New_York.">
+                  <TextInput id="consultation_timezone" value={form.consultation_timezone} onChange={set("consultation_timezone")} />
+                </Field>
+                <Field id="consultation_invite_expiry_days" label="Booking link valid for (days)">
+                  <TextInput id="consultation_invite_expiry_days" type="number" min="1" max="60" value={form.consultation_invite_expiry_days} onChange={set("consultation_invite_expiry_days")} />
+                </Field>
+              </div>
             </fieldset>
 
             <button

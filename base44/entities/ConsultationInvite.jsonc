@@ -1,0 +1,87 @@
+{
+  "name": "ConsultationInvite",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "token": {
+      "type": "string",
+      "description": "Unguessable bearer token for the public booking page. Grants booking for this project only."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consultation_id": {
+      "type": "string"
+    },
+    "booking_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times the link produced or changed a booking"
+    },
+    "last_used_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "env": {
+      "type": "string",
+      "enum": [
+        "prod",
+        "test"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "prod",
+      "description": "Which database this invite was written from, so a Test invite never books a Production project"
+    }
+  },
+  "required": [
+    "project_id",
+    "token",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

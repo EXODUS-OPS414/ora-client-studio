@@ -13,6 +13,7 @@ export const COMMUNICATION_LABEL = {
   phone_follow_up: "Phone follow-up",
   client_message: "Client message",
   client_email_confirmed: "Email confirmed",
+  email_reply: "Client email reply",
   email: "Email",
 };
 

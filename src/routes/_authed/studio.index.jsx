@@ -29,7 +29,7 @@ const KPI_ORDER = [
   "messages",
   "failed",
 ];
-const PREVIEWS = ["follow_up", "new", "payments_due", "late", "issues", "approvals", "blocked", "failed", "consultation"];
+const PREVIEWS = ["follow_up", "new", "payments_due", "late", "issues", "approvals", "blocked", "failed", "consultation", "consultations_upcoming", "replies"];
 const URGENT = ["follow_up", "failed", "blocked", "late", "issues"];
 const TASK_LIMIT = 8;
 

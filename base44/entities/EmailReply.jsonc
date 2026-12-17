@@ -1,0 +1,101 @@
+{
+  "name": "EmailReply",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_code": {
+      "type": "string"
+    },
+    "from_email": {
+      "type": "string"
+    },
+    "from_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string",
+      "description": "Message id from the reply headers, used to stop the same reply being logged twice"
+    },
+    "reply_key": {
+      "type": "string",
+      "description": "Dedupe key: the message id, or a hash of sender, date and subject when no id is available"
+    },
+    "thread_id": {
+      "type": "string"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "body_text": {
+      "type": "string",
+      "description": "Plain text only; any markup is stripped before it is stored"
+    },
+    "source_link": {
+      "type": "string",
+      "description": "Link back to the original message in the studio's mailbox. Attachments are never copied."
+    },
+    "sender_matches": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the sender is the project's recorded client address"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "handled"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "new"
+    },
+    "handled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "handled_by": {
+      "type": "string"
+    },
+    "logged_by_email": {
+      "type": "string"
+    },
+    "logged_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "body_text",
+    "reply_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
