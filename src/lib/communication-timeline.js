@@ -48,6 +48,8 @@ export function buildCommunicationTimeline({ events = [], messages = [], deliver
       body: clientFacing ? event.client_summary || event.summary : event.summary,
       visibility: clientFacing ? "client" : "private",
       actor: event.actor_name || "",
+      // Links a request to its resolution, so "pending" can be worked out from the timeline alone.
+      subject_id: event.subject_id ?? "",
       deliveries: notes,
     });
   }
@@ -82,4 +84,43 @@ export function buildCommunicationTimeline({ events = [], messages = [], deliver
   }
 
   return items.sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
+}
+
+/* ------------------------------------------------------------------ */
+/* Timeline filters                                                    */
+/* ------------------------------------------------------------------ */
+
+// The studio's three working views. No filter active shows everything; more than one shows the
+// union, so combining filters never hides an entry the studio asked to see.
+export const TIMELINE_FILTERS = [
+  { key: "internal", label: "Internal notes", match: (item) => item.kind === "internal_note" },
+  { key: "client", label: "Client updates", match: (item) => item.kind === "studio_update" },
+  { key: "action", label: "Pending action requests", match: (item, pending) => item.kind === "client_action_requested" && pending.has(item.subject_id || item.id) },
+];
+
+// A request counts as pending until a resolution or cancellation event carries the same subject id.
+// A request with no recorded subject id cannot be shown to be resolved, so it stays visible.
+export function pendingActionIds(items = []) {
+  const resolved = new Set();
+  for (const item of items) {
+    if ((item.kind === "client_action_resolved" || item.kind === "client_action_cancelled") && item.subject_id) {
+      resolved.add(item.subject_id);
+    }
+  }
+  return new Set(
+    items
+      .filter((item) => item.kind === "client_action_requested" && !(item.subject_id && resolved.has(item.subject_id)))
+      .map((item) => item.subject_id || item.id),
+  );
+}
+
+export function filterTimeline(items = [], active = []) {
+  if (!active.length) return items;
+  const pending = pendingActionIds(items);
+  const chosen = TIMELINE_FILTERS.filter((filter) => active.includes(filter.key));
+  return items.filter((item) => chosen.some((filter) => filter.match(item, pending)));
+}
+
+export function timelineFilterCount(items = [], key) {
+  return TIMELINE_FILTERS.some((filter) => filter.key === key) ? filterTimeline(items, [key]).length : 0;
 }

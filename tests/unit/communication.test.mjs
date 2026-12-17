@@ -5,7 +5,12 @@ import test from "node:test";
 import { runCommand, retryDelivery } from "../../src/lib/workflow.server.js";
 import { composeActionRequest, composeClientUpdate } from "../../src/lib/client-message.server.js";
 import { renderEmail } from "../../src/lib/notification-email.server.js";
-import { buildCommunicationTimeline } from "../../src/lib/communication-timeline.js";
+import {
+  buildCommunicationTimeline,
+  filterTimeline,
+  pendingActionIds,
+  timelineFilterCount,
+} from "../../src/lib/communication-timeline.js";
 import { cmd, fakeBase44, seedProject, studio } from "./support.mjs";
 
 const run = (sr, project, command, input, commandId = cmd()) =>
@@ -200,4 +205,29 @@ test("the timeline holds each message once, with its delivery attached", () => {
   // Newest first.
   const times = timeline.map((item) => item.at);
   assert.deepEqual(times, [...times].sort().reverse());
+});
+
+test("the timeline filters separate internal notes, client updates and pending action requests", () => {
+  const items = [
+    { id: "event-e1", kind: "studio_update", subject_id: "", at: "2026-12-12T10:00:00Z" },
+    { id: "event-e2", kind: "internal_note", subject_id: "", at: "2026-12-11T10:00:00Z" },
+    { id: "event-e3", kind: "client_action_requested", subject_id: "a1", at: "2026-12-10T10:00:00Z" },
+    { id: "event-e4", kind: "client_action_requested", subject_id: "a2", at: "2026-12-09T10:00:00Z" },
+    { id: "event-e5", kind: "client_action_resolved", subject_id: "a2", at: "2026-12-08T10:00:00Z" },
+    { id: "message-m1", kind: "message", subject_id: "", at: "2026-12-07T10:00:00Z" },
+  ];
+
+  // A request is pending until a resolution carries the same subject id.
+  assert.deepEqual(pendingActionIds(items), new Set(["a1"]));
+  assert.equal(timelineFilterCount(items, "internal"), 1);
+  assert.equal(timelineFilterCount(items, "client"), 1);
+  assert.equal(timelineFilterCount(items, "action"), 1);
+  // No filter shows everything; two filters show their union, never less.
+  assert.equal(filterTimeline(items, []).length, items.length);
+  assert.deepEqual(
+    filterTimeline(items, ["internal", "client"]).map((item) => item.kind),
+    ["studio_update", "internal_note"],
+  );
+  // A request with no recorded subject id cannot be shown to be resolved, so it stays visible.
+  assert.equal(filterTimeline([{ id: "event-x", kind: "client_action_requested", subject_id: "" }], ["action"]).length, 1);
 });

@@ -42,7 +42,7 @@ hold wins" check can only narrow a race to milliseconds — it cannot settle it.
 changed to a **studio-confirmation workflow**:
 
 1. The client chooses a time. The app records it as a **request** (`Consultation.status = proposed`
-   with the requested start/end) and keeps a best-effort hold. No calendar event is written and no
+   with the requested start/end) and writes a slot-hold row. No calendar event is written and no
    invitation is sent. The page says the time is requested and awaiting confirmation.
 2. The studio confirms from the project's Consultation card. Confirmation is the only path that:
    - refuses if the project already has a scheduled consultation (one active booking per consultation),
@@ -110,3 +110,36 @@ No existing field changed type or meaning; existing records remain valid without
 The full consolidated checklist (intake, communication, access, production board, deadline calendar)
 is retained in `docs/operations/ACCEPTANCE-MATRIX.md`. The 12-item booking/reply checklist
 supplements it and was **not executed** in this session; see the handoff in the release report.
+
+## Pending appointment requests and slot holds (verified in code)
+
+A pending request is **not** a reservation. It is shown to the client as "Requested — not yet
+confirmed", and no invitation, calendar event or confirmation wording exists until the studio
+confirms.
+
+**Does a pending request remove the slot from availability? No.** Verified in
+`consultation-booking.server.js`: `availableSlots` subtracts only (a) calendar busy time and (b)
+consultations with `status: "scheduled"`. `ConsultationHold` rows are never read there. A second
+client can therefore be offered, and can request, the same instant; the studio's confirmation overlap
+check (with buffer, across projects) is what prevents two appointments. The hold table's own
+`slot_key` check only runs inside `reserveSlot` and compares against holds in status `booked`, a
+status this workflow no longer sets, so holds do not currently gate anything.
+
+How the hold row is released:
+
+| Path | Released? |
+| --- | --- |
+| Client withdraws a request (`cancelBookedConsultation`) | Yes — `releaseHoldsFor` marks its holds `released` |
+| Client moves a request (`rescheduleConsultation`) | Yes for the old start — all but the new start are released |
+| Studio confirms | Yes — holds for that consultation are released; the appointment then blocks the time through `status: "scheduled"` |
+| Studio rejects/cancels the consultation | **No** — the studio's cancel command does not call `releaseHoldsFor`, so the row stays `held` |
+| Abandoned (client never returns, link expires) | **No** — there is no expiry sweep; rows stay `held` indefinitely |
+
+Both unreleased cases are inert today because availability ignores holds: they leave stale rows, not
+blocked times. **If holds are ever made authoritative, an expiry and a release on studio cancellation
+must be added first**, otherwise an abandoned request would silently remove a slot for good. Recorded
+as a known limitation, not fixed here.
+
+**Simultaneous confirmation limitation (retained):** confirmation is a read-then-write overlap check,
+not an atomic constraint. Two staff confirming at the same instant can both pass it. No atomic
+protection is claimed anywhere.

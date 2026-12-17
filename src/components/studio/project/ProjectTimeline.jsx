@@ -7,6 +7,8 @@ import { formatDateTime } from "@/lib/format";
 import { markMessageHandled, retryNotification } from "@/lib/workflow-fns";
 import { describeError } from "@/lib/useCommand";
 import { Button, Empty, ErrorNotice, Panel } from "@/components/workflow/ui";
+import { filterTimeline } from "@/lib/communication-timeline";
+import { TimelineFilters } from "@/components/studio/project/TimelineFilters";
 import { useProject } from "@/components/studio/project/context";
 
 const VISIBILITY = {
@@ -17,14 +19,22 @@ const VISIBILITY = {
 export function ProjectTimeline() {
   const { view } = useProject();
   const items = view.timeline ?? [];
+  const [active, setActive] = useState([]);
+  const shown = filterTimeline(items, active);
   return (
-    <Panel title={`Communication timeline (${items.length})`} id="notifications">
-      {items.length ? (
+    <Panel
+      title={`Communication timeline (${active.length ? `${shown.length} of ${items.length}` : items.length})`}
+      id="notifications"
+    >
+      {items.length ? <TimelineFilters items={items} active={active} onChange={setActive} /> : null}
+      {shown.length ? (
         <ol className="divide-y divide-border">
-          {items.map((item) => (
+          {shown.map((item) => (
             <TimelineItem key={item.id} item={item} />
           ))}
         </ol>
+      ) : items.length ? (
+        <Empty>No entries match these filters. Choose Show all to see everything.</Empty>
       ) : (
         <Empty>No communication recorded for this project yet.</Empty>
       )}
