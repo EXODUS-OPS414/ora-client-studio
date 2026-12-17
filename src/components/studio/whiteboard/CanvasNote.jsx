@@ -35,7 +35,7 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
           onDragStart(note.id, "move", event);
         }}
         className={cn(
-          "relative bg-card shadow-[0_8px_20px_rgba(0,0,0,0.14)]",
+          "group relative bg-card shadow-[0_8px_20px_rgba(0,0,0,0.14)]",
           selected && editable && "outline outline-1 outline-offset-2 outline-foreground",
           editable && "cursor-grab touch-none select-none",
         )}
@@ -118,12 +118,18 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
             role="button"
             tabIndex={-1}
             aria-label="Drag to resize"
+            title="Drag to resize"
             onPointerDown={(event) => {
               event.stopPropagation();
               onDragStart(note.id, "resize", event);
             }}
-            className="absolute -bottom-1 -right-1 h-4 w-4 cursor-nwse-resize border border-border bg-card"
-          />
+            className={cn(
+              "absolute -bottom-1 -right-1 h-5 w-5 cursor-nwse-resize border border-border bg-card transition-opacity",
+              selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+            )}
+          >
+            <span aria-hidden="true" className="absolute bottom-1 right-1 h-2 w-2 border-b border-r border-muted-foreground" />
+          </span>
         ) : null}
       </article>
     </div>

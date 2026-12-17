@@ -19,7 +19,7 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
   const placed = notes.map((note, index) => {
     const spot = positionOf(note, index);
     const position = live[note.id] ?? spot;
-    return { note, x: position.x, y: position.y, width: live[note.id]?.width ?? widthOf(note), z: zOf(note) };
+    return { note, x: position.x, y: position.y, width: live[note.id]?.width ?? widthOf(note), z: live[note.id]?.z ?? zOf(note) };
   });
 
   const surface = {
@@ -33,8 +33,10 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
     if (!item) return;
     event.preventDefault();
     setSelected(id);
-    dragRef.current = { id, kind, startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y, originWidth: item.width, surface };
-    liveRef.current = { ...liveRef.current, [id]: { x: item.x, y: item.y, width: item.width } };
+    // Whatever you pick up comes to the front, so it is never dragged underneath something else.
+    const raised = placed.reduce((max, entry) => Math.max(max, entry.z), 0) + 1;
+    dragRef.current = { id, kind, startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y, originWidth: item.width, surface, raised };
+    liveRef.current = { ...liveRef.current, [id]: { x: item.x, y: item.y, width: item.width, z: raised } };
     setLive(liveRef.current);
     setDragging(true);
   };
@@ -50,11 +52,12 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
       const dy = event.clientY - drag.startY;
       const next =
         drag.kind === "resize"
-          ? { x: drag.originX, y: drag.originY, width: clamp(drag.originWidth + dx, MIN_WIDTH, MAX_WIDTH) }
+          ? { x: drag.originX, y: drag.originY, width: clamp(drag.originWidth + dx, MIN_WIDTH, MAX_WIDTH), z: drag.raised }
           : {
               x: clamp(drag.originX + dx, 0, drag.surface.w - 140),
               y: clamp(drag.originY + dy, 0, drag.surface.h - 90),
               width: drag.originWidth,
+              z: drag.raised,
             };
       liveRef.current = { ...liveRef.current, [drag.id]: next };
       setLive(liveRef.current);
@@ -76,7 +79,15 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
       // A plain click is not a move: only a real change is worth saving.
       const shifted = moved && (Math.abs(moved.x - drag.originX) > 1 || Math.abs(moved.y - drag.originY) > 1 || Math.abs(moved.width - drag.originWidth) > 1);
       if (drag && shifted && onLayout) {
-        onLayout([{ id: drag.id, pos_x: Math.round(moved.x), pos_y: Math.round(moved.y), width: Math.round(moved.width) }]);
+        onLayout([
+          {
+            id: drag.id,
+            pos_x: Math.round(moved.x),
+            pos_y: Math.round(moved.y),
+            width: Math.round(moved.width),
+            z: moved.z ?? drag.raised,
+          },
+        ]);
       }
       liveRef.current = {};
       setLive({});

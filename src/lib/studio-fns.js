@@ -502,6 +502,8 @@ export const updateBoardLayout = createServerFn({ method: "POST" })
             pos_x: z.number().min(0).max(20000),
             pos_y: z.number().min(0).max(20000),
             width: z.number().min(120).max(900),
+            // Which piece sits on top: raised when it is picked up, so stacking survives a reload.
+            z: z.number().min(0).max(1e15).optional(),
           }),
         )
         .min(1)
@@ -517,6 +519,7 @@ export const updateBoardLayout = createServerFn({ method: "POST" })
         pos_x: Math.round(item.pos_x),
         pos_y: Math.round(item.pos_y),
         width: Math.round(item.width),
+        ...(item.z === undefined ? {} : { z: item.z }),
       })),
     );
     return { ok: true };
