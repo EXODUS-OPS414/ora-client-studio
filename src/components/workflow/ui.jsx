@@ -2,7 +2,7 @@
 // ORA style (bordered cards, small uppercase headers, square buttons).
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { currentPath } from "@/lib/authReturnTo";
 import { useDraft } from "@/lib/useDraft";
 import { Field, TextArea, TextInput } from "@/components/intake/fields";
@@ -82,11 +82,13 @@ export const todayInput = (offsetDays = 0) => new Date(Date.now() + offsetDays *
 // A form for one command, built from a field list. Text is kept as a draft on this device until
 // the command succeeds. fields: [{ name, label, type: text|textarea|date|day|datetime|checkbox|number|select,
 // required, hint, options, defaultValue, showIf }]
-export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, error, onReload, onCancel, confirm, tone = "primary", hidden = {}, preview }) {
+export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, error, onReload, onCancel, confirm, tone = "primary", hidden = {}, preview, assist }) {
   const initial = Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? (f.type === "checkbox" ? false : "")]));
   const [values, setValues, clearDraft, restored] = useDraft(draftKey, initial);
   const [confirmed, setConfirmed] = useState(false);
   const [missing, setMissing] = useState([]);
+  const [assistPending, setAssistPending] = useState(false);
+  const [assistError, setAssistError] = useState("");
   const formId = useId();
   const firstRef = useRef(null);
 
@@ -100,6 +102,21 @@ export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, e
 
   const set = (name, value) => setValues((prev) => ({ ...prev, [name]: value }));
   const visible = fields.filter((f) => !f.showIf || f.showIf(values));
+
+  // Fills the form from the studio's own record. Whatever comes back stays editable text.
+  const runAssist = async () => {
+    if (assistPending) return;
+    setAssistError("");
+    setAssistPending(true);
+    try {
+      const draft = await assist.run(values);
+      if (draft) setValues((prev) => ({ ...prev, ...draft }));
+    } catch (err) {
+      setAssistError(String(err?.message ?? err) || "The AI draft didn't come back. Try again.");
+    } finally {
+      setAssistPending(false);
+    }
+  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -129,6 +146,20 @@ export function ActionForm({ draftKey, fields, submitLabel, onSubmit, pending, e
         <p id={`${formId}-restored`} className="text-[11px] text-muted-foreground">
           Restored your unsaved draft.
         </p>
+      ) : null}
+      {assist ? (
+        <div className="space-y-1.5">
+          <Button variant="secondary" pending={assistPending} onClick={runAssist} disabled={assistPending} className="min-h-[36px]">
+            {assistPending ? null : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+            {assist.label ?? "Draft with AI"}
+          </Button>
+          <p className="text-[11px] text-muted-foreground">{assist.hint ?? "Writes a first version you can edit."}</p>
+          {assistError ? (
+            <p role="alert" className="text-[11px] text-destructive">
+              {assistError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {visible.map((f, index) => {
         const id = `${formId}-${f.name}`;
