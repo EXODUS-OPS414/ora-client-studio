@@ -182,6 +182,7 @@ export function QueuePage() {
 function QueueRow({ item, queue, from }) {
   const def = QUEUES[queue];
   const router = useRouter();
+  const navigate = Route.useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const hasProject = !!item.project_code && !!item.title;
@@ -204,7 +205,19 @@ function QueueRow({ item, queue, from }) {
   };
 
   return (
-    <li className="px-4 py-3">
+    <li
+      className={`px-4 py-3 ${hasProject ? "cursor-pointer transition-colors hover:bg-background/60" : ""}`}
+      onClick={(event) => {
+        // The whole row opens the project; its links and buttons keep their own behaviour.
+        if (!hasProject || event.target.closest?.("a,button")) return;
+        navigate({
+          to: "/studio/projects/$code",
+          params: { code: item.project_code },
+          search: { tab: def.tab === "overview" ? undefined : def.tab, from },
+          hash: item.anchor,
+        });
+      }}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {hasProject ? (

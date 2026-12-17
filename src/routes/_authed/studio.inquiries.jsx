@@ -47,6 +47,12 @@ export function StudioInquiriesPage() {
     setFilter({ q: value.trim() || undefined });
   };
 
+  // Anywhere in the row opens the project; the row's own links and buttons keep their behaviour.
+  const openProject = (event, project) => {
+    if (event.target.closest?.("a,button")) return;
+    navigate({ to: "/studio/projects/$code", params: { code: project.project_code }, search: { from: here } });
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     const query = {};
@@ -207,7 +213,11 @@ export function StudioInquiriesPage() {
             </thead>
             <tbody>
               {filtered.map((project) => (
-                <tr key={project.id} className="border-b border-border last:border-b-0 hover:bg-background/60">
+                <tr
+                  key={project.id}
+                  onClick={(event) => openProject(event, project)}
+                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-background/60"
+                >
                   <td className="whitespace-nowrap px-4 py-3 text-[11.5px] text-muted-foreground">
                     <Link
                       to="/studio/projects/$code"
