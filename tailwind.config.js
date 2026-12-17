@@ -96,7 +96,8 @@ export default {
   			mono: ['var(--font-mono)'],
   			'ora-display': ['var(--ora-font-display)'],
   			'ora-text': ['var(--ora-font-text)'],
-  			'ora-note': ['var(--ora-font-note)']
+  			'ora-note': ['var(--ora-font-note)'],
+  			marker: ['var(--font-marker)']
   		},
   		fontSize: {
   			'ora-hero-lead': ['var(--ora-hero-lead-size)', { lineHeight: '1.08', letterSpacing: '0' }],

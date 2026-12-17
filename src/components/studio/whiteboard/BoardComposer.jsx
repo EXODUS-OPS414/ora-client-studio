@@ -104,7 +104,7 @@ export function BoardComposer({ onAdd }) {
 
       <div className="mt-3">
         <label htmlFor="board-body" className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-          Notes
+          Notes <span className="normal-case tracking-normal">(optional)</span>
         </label>
         <textarea
           id="board-body"

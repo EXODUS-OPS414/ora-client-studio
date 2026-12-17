@@ -1,37 +1,64 @@
 import { Image } from "@/components/ui/image";
 import { WHITEBOARD_KIND_LABEL } from "@/lib/productionStages";
 
-export function BoardNoteCard({ note, actions }) {
+// A note keeps its angle between renders: the tilt comes from its id, never from a random value.
+const tilt = (id) => {
+  const sum = String(id ?? "")
+    .split("")
+    .reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  return [-1.6, -0.8, 0.9, 1.5][sum % 4];
+};
+
+// A strip of tape holding a print to the board.
+function Tape({ className }) {
+  return <span aria-hidden="true" className={`pointer-events-none absolute h-5 w-14 bg-sand/90 shadow-[0_1px_2px_rgba(0,0,0,0.08)] ${className}`} />;
+}
+
+function SharedStamp() {
   return (
-    <article className="mb-4 break-inside-avoid border border-border bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          {WHITEBOARD_KIND_LABEL[note.kind] ?? note.kind}
+    <span className="font-marker inline-block -rotate-2 border border-destructive/60 px-1.5 text-[14px] uppercase tracking-[0.12em] text-destructive">
+      Shared
+    </span>
+  );
+}
+
+// Two ways something sits on the board: a print taped up (images, mockups, swatches) or a thought
+// written straight onto the surface in marker.
+export function BoardNoteCard({ note, actions }) {
+  const angle = tilt(note.id);
+  const label = WHITEBOARD_KIND_LABEL[note.kind] ?? note.kind;
+  const shared = note.shared && !note.needs_share_confirmation;
+  const pinned = !!note.imageUrl;
+
+  return (
+    <article className="mb-6 break-inside-avoid" style={{ transform: `rotate(${angle}deg)` }}>
+      {pinned ? (
+        <div className="relative bg-card p-2.5 pb-9 shadow-[0_8px_20px_rgba(0,0,0,0.16)]">
+          <Tape className="-left-5 -top-2 -rotate-12" />
+          <Tape className="-right-5 -top-2 rotate-12" />
+          <Image src={note.imageUrl} alt={note.title} fittingType="fit" className="w-full" />
+          <p className="font-marker absolute inset-x-3 bottom-2 truncate text-[18px] leading-none text-foreground">{note.title}</p>
+        </div>
+      ) : (
+        <div className="px-1">
+          <p className="font-marker text-[14px] uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+          <h3 className="font-marker mt-0.5 text-[28px] leading-[1.1] text-foreground">{note.title}</h3>
+        </div>
+      )}
+
+      {note.body ? (
+        <p className="font-marker mt-1.5 whitespace-pre-line px-1 text-[20px] leading-[1.25] text-foreground/85">{note.body}</p>
+      ) : null}
+
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 px-1">
+        <span className="font-marker text-[15px] text-muted-foreground">
+          {pinned ? `${label} · ` : ""}
+          {note.author_name || "Studio"}
         </span>
-        {note.project_code ? (
-          <span className="text-[10.5px] text-muted-foreground">{note.project_code}</span>
-        ) : null}
+        {shared ? <SharedStamp /> : null}
       </div>
 
-      <h3 className="mt-2 font-display text-[20px] leading-tight tracking-[-0.01em]">{note.title}</h3>
-      {note.body ? (
-        <p className="mt-2 whitespace-pre-line text-[12.5px] leading-relaxed text-muted-foreground">{note.body}</p>
-      ) : null}
-      {note.imageUrl ? (
-        <Image
-          src={note.imageUrl}
-          alt={note.title}
-          fittingType="fit"
-          className="mt-3 w-full border border-border"
-        />
-      ) : null}
-
-      <p className="mt-3 text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">
-        {note.author_name || "Studio"}
-        {actions ? (note.shared ? " · Shared" : " · Internal") : null}
-      </p>
-
-      {actions ? <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">{actions}</div> : null}
+      {actions ? <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">{actions}</div> : null}
     </article>
   );
 }

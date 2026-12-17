@@ -172,7 +172,7 @@ function Composer({ projectId, studio, draftKey, reload }) {
         </label>
       </div>
       <label className="block text-[12.5px]">
-        Details
+        Details <span className="text-muted-foreground">(optional)</span>
         <TextArea value={form.body} onChange={set("body")} maxLength={2000} className="mt-1 min-h-[88px]" />
       </label>
       <div className="flex flex-wrap items-center gap-3">
