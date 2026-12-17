@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, ArrowLeft, CircleDollarSign, Factory, FolderOpen, LayoutDashboard, LogOut, PenLine, Settings } from "lucide-react";
+import { Activity, ArrowLeft, CircleDollarSign, Factory, FolderOpen, LayoutDashboard, LogOut, PenLine, Settings, Shirt } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { Wordmark } from "@/components/site/Wordmark";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const nav = [
   { to: "/studio", label: "Command centre", Icon: LayoutDashboard, exact: true },
   { to: "/studio/inquiries", label: "Projects", Icon: FolderOpen },
+  { to: "/studio/catalog", label: "Garments", Icon: Shirt },
   { to: "/studio/finance", label: "Finance", Icon: CircleDollarSign },
   { to: "/studio/dashboard", label: "Production board", Icon: Factory, staff: true },
   { to: "/studio/whiteboard", label: "Whiteboard", Icon: PenLine },

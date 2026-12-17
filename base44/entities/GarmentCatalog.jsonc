@@ -1,0 +1,145 @@
+{
+  "name": "GarmentCatalog",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The garment as the studio refers to it, e.g. Heavyweight cotton tee"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "tee",
+        "polo",
+        "button_up",
+        "sweatshirt",
+        "hoodie",
+        "outerwear",
+        "headwear",
+        "accessory",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "blue",
+        "gray",
+        "pink",
+        "green",
+        "gray"
+      ],
+      "default": "tee"
+    },
+    "description": {
+      "type": "string",
+      "description": "The line that appears on a quote when this garment is chosen"
+    },
+    "supplier": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "sampling",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "approved",
+      "description": "Only an approved garment may be quoted. A newly sourced garment stays in sampling until a sample is approved."
+    },
+    "colors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sizes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tiers": {
+      "type": "array",
+      "description": "The price ladder: what the studio pays per piece at each quantity, and optionally what it charges",
+      "items": {
+        "type": "object",
+        "properties": {
+          "min_qty": {
+            "type": "number",
+            "description": "The quantity this tier starts at"
+          },
+          "unit_cost": {
+            "type": "number",
+            "description": "Studio cost per piece at this tier"
+          },
+          "unit_price": {
+            "type": "number",
+            "description": "Price per piece at this tier. Blank means the cost marked up to the garment's margin."
+          }
+        }
+      }
+    },
+    "margin_percent": {
+      "type": "number",
+      "description": "Gross margin the price is derived from when a tier has no price of its own"
+    },
+    "decoration": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "embroidery, screen_printing, dtf_printing"
+    },
+    "lead_time_days": {
+      "type": "number"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes on the garment. Never shown to the client."
+    },
+    "sample_approved_at": {
+      "type": "string"
+    },
+    "sample_approved_by": {
+      "type": "string"
+    },
+    "sample_notes": {
+      "type": "string",
+      "description": "How the sample performed before the garment was approved"
+    }
+  },
+  "required": [
+    "name",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

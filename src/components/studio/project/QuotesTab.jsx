@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -13,6 +14,8 @@ import { CommandAction, draftKey, useProject } from "@/components/studio/project
 import { QuoteLines } from "@/components/workflow/QuoteLines";
 import { QuoteDelivery } from "@/components/studio/project/QuoteDelivery";
 import { deliveryReady } from "@/components/studio/project/delivery";
+import { listCatalog } from "@/lib/catalog-fns";
+import { unitCostFor, unitPriceFor } from "@/lib/catalog";
 
 const STATUS_COPY = {
   draft: "Draft — not visible to the client",
@@ -137,6 +140,14 @@ function initialForm(draft, view) {
 
 const num = (value) => (value === "" || value === undefined || value === null ? undefined : Number(value));
 
+// What the picked garments cost the studio, so the quote's margin fills itself in.
+function garmentsCost(costs, lineItems) {
+  const linked = lineItems.filter((line) => line.catalog_id);
+  if (!linked.length) return costs;
+  const total = linked.reduce((sum, line) => sum + (Number(line.catalog_cost) || 0) * (Number(line.quantity) || 0), 0);
+  return { ...costs, garments: String(Math.round(total * 100) / 100) };
+}
+
 function QuoteBuilder({ draft }) {
   const { view, user, cmd, reload } = useProject();
   const base = initialForm(draft, view);
@@ -145,8 +156,41 @@ function QuoteBuilder({ draft }) {
   const [error, setError] = useState(null);
   const [confirmSend, setConfirmSend] = useState(false);
   const [deliveryAck, setDeliveryAck] = useState(false);
+  const [garments, setGarments] = useState([]);
+  const loadCatalog = useServerFn(listCatalog);
+  useEffect(() => {
+    loadCatalog()
+      .then((rows) => setGarments(rows.filter((garment) => garment.status === "approved")))
+      .catch(() => setGarments([]));
+  }, [loadCatalog]);
+
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
-  const setLine = (index, key, value) => setForm((prev) => ({ ...prev, line_items: prev.line_items.map((l, i) => (i === index ? { ...l, [key]: value } : l)) }));
+  const garmentById = (id) => garments.find((garment) => garment.id === id);
+  // A line taken from the catalogue keeps its price and blank cost in step with its quantity.
+  const withCatalogPrice = (line) => {
+    if (!line.catalog_id) return line;
+    const garment = garmentById(line.catalog_id);
+    if (!garment) return line;
+    const price = unitPriceFor(garment, num(line.quantity));
+    const cost = unitCostFor(garment, num(line.quantity));
+    return { ...line, unit_price: price === null ? line.unit_price : String(price), catalog_cost: cost ?? line.catalog_cost };
+  };
+  const setLine = (index, key, value) =>
+    setForm((prev) => {
+      const line_items = prev.line_items.map((l, i) => (i === index ? withCatalogPrice({ ...l, [key]: value }) : l));
+      return { ...prev, line_items, estimated_costs: garmentsCost(prev.estimated_costs, line_items) };
+    });
+  const pickGarment = (index, id) =>
+    setForm((prev) => {
+      const garment = garmentById(id);
+      const line_items = prev.line_items.map((line, i) => {
+        if (i !== index) return line;
+        if (!garment) return { ...line, catalog_id: "", catalog_cost: undefined };
+        const described = line.description?.trim() ? line.description : garment.description || garment.name;
+        return withCatalogPrice({ ...line, catalog_id: id, description: described, pricing: "unit" });
+      });
+      return { ...prev, line_items, estimated_costs: garmentsCost(prev.estimated_costs, line_items) };
+    });
   const lines = form.line_items.filter((l) => l.description.trim());
   const lineInput = (l) =>
     l.pricing === "fixed"
@@ -260,7 +304,22 @@ function QuoteBuilder({ draft }) {
           <div className="mt-2 space-y-2">
             {form.line_items.map((line, index) => (
               <div key={index} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_80px_130px_120px_100px_auto] sm:items-center">
-                <TextInput aria-label={`Item ${index + 1} description`} placeholder="Description" value={line.description} onChange={(e) => setLine(index, "description", e.target.value)} className="col-span-2 sm:col-span-1" maxLength={300} />
+                <div className="col-span-2 space-y-1 sm:col-span-1">
+                  <select
+                    aria-label={`Item ${index + 1} garment from the catalogue`}
+                    value={line.catalog_id ?? ""}
+                    onChange={(e) => pickGarment(index, e.target.value)}
+                    className="min-h-[36px] w-full border border-border bg-card px-2 text-[12px]"
+                  >
+                    <option value="">Choose a garment…</option>
+                    {garments.map((garment) => (
+                      <option key={garment.id} value={garment.id}>
+                        {garment.name}
+                      </option>
+                    ))}
+                  </select>
+                  <TextInput aria-label={`Item ${index + 1} description`} placeholder="Description" value={line.description} onChange={(e) => setLine(index, "description", e.target.value)} maxLength={300} />
+                </div>
                 <TextInput aria-label={`Item ${index + 1} quantity`} placeholder="Qty" inputMode="numeric" type="number" min="0" value={line.quantity} onChange={(e) => setLine(index, "quantity", e.target.value)} />
                 <select
                   aria-label={`Item ${index + 1} pricing`}
@@ -292,6 +351,11 @@ function QuoteBuilder({ draft }) {
             <Button variant="secondary" onClick={() => setForm((prev) => ({ ...prev, line_items: [...prev.line_items, emptyLine()] }))}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add line
             </Button>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {garments.length
+                ? "Pick a garment from the catalogue and its description, per-piece price for that quantity and blank cost fill in. Change the quantity and the price follows."
+                : "Add the garments you already use under Garments, and quotes will fill themselves in from them."}
+            </p>
           </div>
         </fieldset>
 
