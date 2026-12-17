@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { CLIENT_MILESTONES } from "@/lib/intakeOptions";
 import { formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ReorderButton } from "@/components/workflow/ReorderButton";
 
 export function ProjectList({ projects, email }) {
   return (
@@ -55,12 +56,12 @@ export function ProjectList({ projects, email }) {
               CLIENT_MILESTONES.findIndex((milestone) => milestone.statuses.includes(project.status)),
             );
             return (
-              <li key={project.id}>
+              <li key={project.id} className="border border-border bg-card transition-colors hover:border-foreground/40">
                 <Link
                   to="/projects/$code"
                   params={{ code: project.project_code }}
                   search={project.action ? { tab: project.action.tab } : {}}
-                  className="block border border-border bg-card p-5 transition-colors hover:border-foreground/40"
+                  className="block p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -101,6 +102,22 @@ export function ProjectList({ projects, email }) {
                     ))}
                   </div>
                 </Link>
+                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border px-5 py-4">
+                  {project.status === "completed" ? (
+                    <ReorderButton projectId={project.id} label="Order this again" />
+                  ) : (
+                    <span />
+                  )}
+                  <Link
+                    to="/projects/$code"
+                    params={{ code: project.project_code }}
+                    search={{ tab: "board" }}
+                    className="inline-flex min-h-[40px] items-center gap-2 border border-border px-3 text-[12px] transition-colors hover:border-foreground"
+                  >
+                    Open the whiteboard
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
               </li>
             );
           })}

@@ -29,12 +29,6 @@ export function PortalShell({ children, email }) {
               My projects
             </Link>
             <Link
-              to="/whiteboard"
-              className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
-            >
-              Studio live
-            </Link>
-            <Link
               to="/" hash="begin"
               className="hidden min-h-[40px] items-center border border-border px-3 text-[12px] transition-colors hover:border-foreground sm:inline-flex"
             >
@@ -62,7 +56,6 @@ export function PortalShell({ children, email }) {
         <nav aria-label="Portal" className="flex border-t border-border sm:hidden">
           {[
             { to: "/projects", label: "My projects" },
-            { to: "/whiteboard", label: "Studio live" },
             { to: "/", hash: "begin", label: "New project" },
           ].map((item) => (
             <Link

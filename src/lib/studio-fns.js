@@ -340,15 +340,17 @@ export const reviewProjectFile = createServerFn({ method: "POST" })
 /* Studio whiteboard                                                   */
 /* ------------------------------------------------------------------ */
 
-async function boardNotes(sr, { sharedOnly }) {
-  const page = await sr.entities.StudioBoardNote.list({ sort: "-created_date", limit: 60 });
-  // The shared board is seen by every signed-in client, so it carries only general studio notes
-  // marked shared: nothing tied to a project, nothing internal, no project codes.
-  const notes = (page.items ?? []).filter((note) =>
-    sharedOnly
+async function boardNotes(sr, { sharedOnly, projectId }) {
+  const page = await sr.entities.StudioBoardNote.list({ sort: "-created_date", limit: projectId ? 200 : 60 });
+  // A board belongs to one client's project. Without a project there is no shared wall any more:
+  // the studio's own general notes stay internal to the studio.
+  const notes = (page.items ?? []).filter((note) => {
+    // A comment is read on the project's board; the canvas holds the pieces themselves.
+    if (projectId) return note.project_id === projectId && !note.parent_id;
+    return sharedOnly
       ? note.shared === true && !!note.shared_confirmed_at && !note.project_id && !note.project_code && note.visibility !== "internal" && !note.parent_id
-      : true,
-  );
+      : !note.project_id;
+  });
   return Promise.all(
     notes.map(async (note) => {
       let imageUrl = "";
@@ -376,6 +378,11 @@ async function boardNotes(sr, { sharedOnly }) {
         width: note.width ?? null,
         z: note.z ?? null,
         aspect: note.aspect ?? null,
+        // Who put it there, whether this client may see it, and whether the studio has kept it.
+        visibility: note.visibility || (note.shared === true ? "client" : "internal"),
+        author_role: note.author_role || "studio",
+        author_email: note.author_email || "",
+        review_status: note.review_status || "approved",
         imageUrl,
       };
     }),
@@ -390,12 +397,36 @@ export const getSharedBoard = createServerFn({ method: "GET" })
     return { notes: await boardNotes(sr, { sharedOnly: true }) };
   });
 
+// One board per client project. Without a project, only the studio's own general notes come back.
 export const getStudioBoard = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ project_id: optionalText(60) }).optional())
+  .handler(async ({ data, context }) => {
+    if (!isAdmin(context.user)) deny("Studio access required");
+    const sr = context.getBase44().asServiceRole;
+    return { notes: await boardNotes(sr, { sharedOnly: false, projectId: data?.project_id || "" }) };
+  });
+
+// The boards the studio can open, with how many client additions are waiting to be kept.
+export const getBoardProjects = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     if (!isAdmin(context.user)) deny("Studio access required");
     const sr = context.getBase44().asServiceRole;
-    return { notes: await boardNotes(sr, { sharedOnly: false }) };
+    const page = await sr.entities.Project.list({ sort: "-created_date", limit: 200 });
+    const projects = (page.items ?? []).filter((project) => !project.archived_at && project.status !== "cancelled");
+    const waiting = await sr.entities.StudioBoardNote.aggregate({ query: { review_status: "pending" }, groupBy: "project_id" });
+    const counts = new Map((waiting?.rows ?? []).map((row) => [row.project_id, row.count]));
+    return {
+      boards: projects.map((project) => ({
+        id: project.id,
+        project_code: project.project_code,
+        title: project.title || "Untitled project",
+        client_name: project.client_name || "",
+        status: project.status,
+        pending: counts.get(project.id) ?? 0,
+      })),
+    };
   });
 
 export const addBoardNote = createServerFn({ method: "POST" })
@@ -406,6 +437,10 @@ export const addBoardNote = createServerFn({ method: "POST" })
       title: z.string().min(2).max(120),
       body: optionalText(2000),
       image_uri: optionalText(500),
+      // The client board this belongs to, and whether that client may see it.
+      project_id: optionalText(60),
+      project_code: optionalText(40),
+      visibility: z.enum(["internal", "client"]).optional(),
       shared: z.boolean().optional(),
       // Required to share: the screen echoes who will see it.
       confirm_audience: z.literal("all_clients").optional(),
@@ -430,7 +465,11 @@ export const addBoardNote = createServerFn({ method: "POST" })
       pos_y: data.pos_y ?? null,
       width: data.width ?? null,
       z: Date.now(),
-      project_code: "", // project notes belong on the project's own board
+      project_id: data.project_id || "",
+      project_code: data.project_code || "",
+      visibility: data.visibility || "internal",
+      author_role: "studio",
+      review_status: "approved",
       shared: data.shared === true,
       shared_confirmed_at: data.shared === true ? new Date().toISOString() : "",
       shared_confirmed_by: data.shared === true ? context.user.email || "" : "",
@@ -457,6 +496,9 @@ export const addBoardPhotos = createServerFn({ method: "POST" })
         )
         .min(1)
         .max(24),
+      project_id: optionalText(60),
+      project_code: optionalText(40),
+      visibility: z.enum(["internal", "client"]).optional(),
       shared: z.boolean().optional(),
       confirm_audience: z.literal("all_clients").optional(),
     }),
@@ -480,7 +522,11 @@ export const addBoardPhotos = createServerFn({ method: "POST" })
         pos_y: photo.pos_y,
         width: photo.width ?? null,
         z: Date.now() + index,
-        project_code: "",
+        project_id: data.project_id || "",
+        project_code: data.project_code || "",
+        visibility: data.visibility || "internal",
+        author_role: "studio",
+        review_status: "approved",
         shared,
         shared_confirmed_at: shared ? new Date().toISOString() : "",
         shared_confirmed_by: shared ? context.user.email || "" : "",
@@ -534,6 +580,9 @@ export const updateBoardNote = createServerFn({ method: "POST" })
       title: optionalText(120),
       body: optionalText(2000),
       kind: z.enum(["concept", "sketch", "mockup", "note", "idea"]).optional(),
+      // Show or hide one item on this client's board, and keep what the client placed.
+      visibility: z.enum(["internal", "client"]).optional(),
+      review_status: z.enum(["pending", "approved"]).optional(),
       confirm_audience: z.literal("all_clients").optional(),
     }),
   )
@@ -552,8 +601,10 @@ export const updateBoardNote = createServerFn({ method: "POST" })
     if (data.title) patch.title = data.title;
     if (data.body !== undefined) patch.body = data.body;
     if (data.kind) patch.kind = data.kind;
+    if (data.visibility) patch.visibility = data.visibility;
+    if (data.review_status) patch.review_status = data.review_status;
     const note = await sr.entities.StudioBoardNote.update(data.id, patch);
-    return { note: { id: note.id, shared: note.shared } };
+    return { note: { id: note.id, shared: note.shared, visibility: note.visibility, review_status: note.review_status } };
   });
 
 export const deleteBoardNote = createServerFn({ method: "POST" })

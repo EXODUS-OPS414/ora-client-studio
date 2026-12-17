@@ -70,6 +70,19 @@
     "author_email": {
       "type": "string"
     },
+    "review_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "approved",
+      "description": "What a client placed on their board waits for the studio to keep it. The client is never shown this."
+    },
     "parent_id": {
       "type": "string",
       "description": "Set on a comment: the note it replies to"

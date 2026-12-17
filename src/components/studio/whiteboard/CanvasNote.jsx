@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Pencil, Share2, Trash2 } from "lucide-react";
+import { Check, Pencil, Eye, EyeOff, Trash2 } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import { WHITEBOARD_KIND_LABEL } from "@/lib/productionStages";
 import { cn } from "@/lib/utils";
 
-// One thing pinned to the board: a print taped up, or a thought written on the surface. It can be
+// One thing pinned to the board: a print taped up, or a thought written on the surface. It is
 // dragged and resized from here; where it lands is decided by the board.
-export function CanvasNote({ item, editable, selected, onSelect, onDragStart, onEdit, onDelete, onShare }) {
+export function CanvasNote({ item, editable, selected, onSelect, onDragStart, onDragMove, onDragEnd, onEdit, onDelete, onShare, onApprove }) {
   const { note, x, y, width, z } = item;
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(note.title ?? "");
@@ -18,8 +18,38 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
   }, [note.id, note.title, note.body]);
 
   const label = WHITEBOARD_KIND_LABEL[note.kind] ?? note.kind;
-  const shared = note.shared && !note.needs_share_confirmation;
   const pinned = !!note.imageUrl;
+  const fromClient = note.author_role === "client";
+  const waiting = fromClient && note.review_status === "pending";
+  const shared = note.visibility === "client";
+
+  // Press, then move. The note follows the pointer until it is let go; capturing the pointer keeps
+  // the moves coming even when it leaves the note, which is what makes the drop land.
+  const begin = (mode) => (event) => {
+    onSelect(note.id);
+    if (!editable) return;
+    if (mode === "move" && event.target.closest("[data-no-drag]")) return;
+    event.preventDefault();
+    const el = event.currentTarget;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    try {
+      el.setPointerCapture(event.pointerId);
+    } catch {
+      // Without capture the moves still arrive while the pointer stays on the note.
+    }
+    const move = (e) => onDragMove(note.id, mode, e.clientX - startX, e.clientY - startY, e.clientX, e.clientY);
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      onDragEnd(note.id);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    onDragStart(note.id, mode);
+  };
 
   const save = () => {
     setEditing(false);
@@ -29,11 +59,9 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
   return (
     <div className="absolute" style={{ left: x, top: y, width, zIndex: z }}>
       <article
-        onPointerDown={(event) => {
-          onSelect(note.id);
-          if (!editable || event.target.closest("[data-no-drag]")) return;
-          onDragStart(note.id, "move", event);
-        }}
+        onPointerDown={begin("move")}
+        // Without this the browser drags the picture itself and the note never moves.
+        onDragStart={(event) => event.preventDefault()}
         className={cn(
           "group relative bg-card shadow-[0_8px_20px_rgba(0,0,0,0.14)]",
           selected && editable && "outline outline-1 outline-offset-2 outline-foreground",
@@ -87,8 +115,18 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
         ) : null}
 
         <div className="flex items-center justify-between gap-2 px-3 pb-2">
-          <span className="font-marker truncate text-[13px] text-muted-foreground">{note.author_name || "Studio"}</span>
-          {shared ? <span className="font-marker shrink-0 -rotate-2 border border-destructive/60 px-1 text-[12px] uppercase tracking-[0.1em] text-destructive">Shared</span> : null}
+          <span className="font-marker truncate text-[13px] text-muted-foreground">
+            {fromClient ? `${note.author_name || "Client"} · client` : note.author_name || "Studio"}
+          </span>
+          {waiting ? (
+            <span className="font-marker shrink-0 -rotate-2 border border-foreground/40 px-1 text-[12px] uppercase tracking-[0.1em] text-foreground/70">
+              New
+            </span>
+          ) : shared ? (
+            <span className="font-marker shrink-0 -rotate-2 border border-destructive/60 px-1 text-[12px] uppercase tracking-[0.1em] text-destructive">
+              Client sees
+            </span>
+          ) : null}
         </div>
 
         {selected && editable && !editing ? (
@@ -96,14 +134,26 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
             <button type="button" onClick={() => setEditing(true)} aria-label="Edit this note" className="flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground">
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+            {onApprove && waiting ? (
+              <button
+                type="button"
+                onClick={() => onApprove(note)}
+                aria-label="Keep this on the board"
+                title="Keep this on the board"
+                className="flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
             {onShare ? (
               <button
                 type="button"
                 onClick={() => onShare(note)}
-                aria-label={shared ? "Make this note internal" : "Share this note with clients"}
+                aria-label={shared ? "Hide from this client" : "Show to this client"}
+                title={shared ? "Hide from this client" : "Show to this client"}
                 className="flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground"
               >
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {shared ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
             ) : null}
             <button type="button" onClick={() => onDelete(note)} aria-label="Remove from the board" className="flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-destructive">
@@ -121,7 +171,7 @@ export function CanvasNote({ item, editable, selected, onSelect, onDragStart, on
             title="Drag to resize"
             onPointerDown={(event) => {
               event.stopPropagation();
-              onDragStart(note.id, "resize", event);
+              begin("resize")(event);
             }}
             className={cn(
               "absolute -bottom-1 -right-1 h-5 w-5 cursor-nwse-resize border border-border bg-card transition-opacity",

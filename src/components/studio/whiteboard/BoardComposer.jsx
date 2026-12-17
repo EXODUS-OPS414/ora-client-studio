@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { Images, Loader2, Paperclip, Plus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { WHITEBOARD_KINDS } from "@/lib/productionStages";
-import { ConfirmShare } from "@/components/workflow/ConfirmShare";
 import { nextSpot } from "@/components/studio/whiteboard/board-layout";
 
 const readAspect = (file) =>
@@ -22,18 +21,20 @@ const readAspect = (file) =>
 
 const nameOf = (file) => file.name.replace(/\.[^.]+$/, "").slice(0, 110) || "Sketch";
 
-export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
+// Adds to one client's board. Everything starts studio-only: showing it to the client is a separate,
+// deliberate tick, so nothing reaches them by accident.
+export function BoardComposer({ onAdd, onAddPhotos, notes = [], clientName, scoped = true }) {
   const inputRef = useRef(null);
   const [kind, setKind] = useState("concept");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  // Private by default. Notes for one project belong on that project's board, not here.
-  const [shared, setShared] = useState(false);
-  const [confirming, setConfirming] = useState("");
+  const [showToClient, setShowToClient] = useState(false);
   const [photos, setPhotos] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const visibility = scoped && showToClient ? "client" : "internal";
 
   const pickPhotos = async (files) => {
     const list = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
@@ -55,7 +56,7 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
     }
   };
 
-  const pinPhotos = async (share) => {
+  const pinPhotos = async () => {
     setSaving(true);
     setError("");
     const spot = nextSpot(notes);
@@ -67,19 +68,17 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
       pos_x: spot.x + (index % 3) * 380,
       pos_y: spot.y + Math.floor(index / 3) * 400,
     }));
-    const ok = await onAddPhotos({
-      photos: payload,
-      shared: share,
-      ...(share ? { confirm_audience: "all_clients" } : {}),
-    });
+    const ok = await onAddPhotos({ photos: payload, visibility });
     setSaving(false);
-    if (ok) {
-      setPhotos([]);
-      setShared(false);
-    }
+    if (ok) setPhotos([]);
   };
 
-  const saveNote = async (share) => {
+  const saveNote = async (event) => {
+    event.preventDefault();
+    if (title.trim().length < 2) {
+      setError("Give the note a short title.");
+      return;
+    }
     setSaving(true);
     setError("");
     const spot = nextSpot(notes);
@@ -87,43 +86,21 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
       kind,
       title: title.trim(),
       body: body.trim(),
-      shared: share,
+      visibility,
       pos_x: spot.x,
       pos_y: spot.y,
       width: 300,
-      ...(share ? { confirm_audience: "all_clients" } : {}),
     });
     setSaving(false);
     if (ok) {
       setTitle("");
       setBody("");
-      setShared(false);
     }
-  };
-
-  const submit = async (event) => {
-    event.preventDefault();
-    if (title.trim().length < 2) {
-      setError("Give the note a short title.");
-      return;
-    }
-    if (shared) {
-      setConfirming("note");
-      return;
-    }
-    await saveNote(false);
-  };
-
-  const confirm = async () => {
-    const action = confirming;
-    setConfirming("");
-    if (action === "photos") await pinPhotos(true);
-    else await saveNote(true);
   };
 
   return (
-    <form onSubmit={submit} className="border border-border bg-card p-4">
-      <h2 className="text-[11px] uppercase tracking-[0.18em]">Add to the board</h2>
+    <form onSubmit={saveNote} className="border border-border bg-card p-4">
+      <h2 className="text-[11px] uppercase tracking-[0.18em]">Add to this board</h2>
 
       <div className="mt-3">
         <label htmlFor="board-kind" className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
@@ -170,6 +147,21 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
         />
       </div>
 
+      {scoped ? (
+        <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-[12px] leading-relaxed text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={showToClient}
+            onChange={(event) => setShowToClient(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
+          />
+          <span>
+            Show {clientName ? clientName.split(" ")[0] : "this client"} this
+            <span className="block text-[11px]">Off means it stays on your side of the board only.</span>
+          </span>
+        </label>
+      ) : null}
+
       <div className="mt-4 border-t border-border pt-3">
         <p className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Photos</p>
         <button
@@ -206,7 +198,7 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
           <button
             type="button"
             disabled={saving || uploading}
-            onClick={() => (shared ? setConfirming("photos") : pinPhotos(false))}
+            onClick={pinPhotos}
             className="mt-2 inline-flex min-h-[38px] w-full items-center justify-center gap-2 bg-foreground px-3 text-[11.5px] uppercase tracking-[0.14em] text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -214,17 +206,6 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
           </button>
         ) : null}
       </div>
-
-      <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-[12px] leading-relaxed text-muted-foreground">
-        <input
-          type="checkbox"
-          checked={shared}
-          onChange={(event) => setShared(event.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
-        />
-        Also show on the client studio board (every signed-in client will see it). For one client's project, use the
-        board on that project instead.
-      </label>
 
       {error ? <p className="mt-2 text-[11.5px] text-destructive">{error}</p> : null}
 
@@ -234,18 +215,8 @@ export function BoardComposer({ onAdd, onAddPhotos, notes = [] }) {
         className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-2 bg-foreground px-4 text-[11.5px] uppercase tracking-[0.14em] text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        {saving ? "Saving…" : shared ? "Pin and share…" : "Pin the note"}
+        {saving ? "Saving…" : "Pin the note"}
       </button>
-
-      <ConfirmShare
-        open={!!confirming}
-        onOpenChange={(open) => (open ? null : setConfirming(""))}
-        title={confirming === "photos" ? `${photos.length} photo${photos.length === 1 ? "" : "s"}` : title.trim()}
-        recipient="Every signed-in client account on the ORA portal"
-        detail="It is not tied to any project. You can make it internal again at any time."
-        confirmLabel="Share with every client"
-        onConfirm={confirm}
-      />
     </form>
   );
 }

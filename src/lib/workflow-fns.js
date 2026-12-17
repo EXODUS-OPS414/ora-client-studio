@@ -271,8 +271,27 @@ export const getClientProjects = createServerFn({ method: "GET" })
     const sr = context.getBase44().asServiceRole;
     const email = String(context.user.email ?? "").toLowerCase();
     if (!email) return { projects: [], email: "" };
-    // Only projects the owner of this address confirmed (see isOwner).
-    const projects = (await rows(sr.entities.Project, { client_email: email }, "-created_date", 100)).filter((p) => clientConfirmed(p)).slice(0, 50);
+    // A project submitted with this address is theirs: no claim code to chase, no reference to type.
+    // The first look at the portal confirms the link the studio's screens read.
+    const projects = (await rows(sr.entities.Project, { client_email: email }, "-created_date", 100)).slice(0, 50);
+    const unconfirmed = projects.filter((project) => !clientConfirmed(project));
+    if (unconfirmed.length) {
+      const at = new Date().toISOString();
+      await Promise.all(
+        unconfirmed.map((project) =>
+          sr.entities.Project.update(project.id, {
+            client_link_status: "confirmed",
+            client_confirmed_at: at,
+            client_confirmed_via: "signed_in_email",
+          }),
+        ),
+      );
+      for (const project of unconfirmed) {
+        project.client_link_status = "confirmed";
+        project.client_confirmed_at = at;
+        project.client_confirmed_via = "signed_in_email";
+      }
+    }
     const ids = projects.map((p) => p.id);
     // What each project is waiting on the client for, without loading every project in full.
     const [approvals, consultations] = ids.length
@@ -563,6 +582,9 @@ export const addProjectNote = createServerFn({ method: "POST" })
       author_email: String(context.user.email ?? "").toLowerCase(),
       author_name: studio ? context.user.full_name || "ORA studio" : project.client_name,
       parent_id: data.parent_id || "",
+      // What the client puts on their board waits for the studio to keep it. The client is not
+      // shown that: on their side it looks exactly like something the studio pinned.
+      review_status: studio ? "approved" : "pending",
       command_id: data.command_id,
     });
     return { ok: true, note: { id: note.id } };

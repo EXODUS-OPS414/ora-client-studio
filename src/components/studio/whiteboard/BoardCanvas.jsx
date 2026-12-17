@@ -1,19 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CanvasNote } from "@/components/studio/whiteboard/CanvasNote";
 import { MAX_WIDTH, MIN_WIDTH, SURFACE, clamp, positionOf, widthOf, zOf } from "@/components/studio/whiteboard/board-layout";
 
 // The studio wall: one big surface you scroll in both directions, where everything can be moved,
-// resized and written on. Read-only viewers (the client studio board) scroll it too, but nothing moves.
-export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onEdit, onDelete, onShare, onAddNote, toolbar }) {
+// resized and written on. Read-only viewers (a client's board) scroll it too, but nothing moves.
+export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onEdit, onDelete, onShare, onApprove, onAddNote, toolbar, panel }) {
   const scrollerRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState("");
   const [live, setLive] = useState({});
   const liveRef = useRef({});
   const dragRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
   const [panning, setPanning] = useState(false);
 
   const placed = notes.map((note, index) => {
@@ -27,80 +26,67 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
     h: Math.max(SURFACE.h, ...placed.map((item) => item.y + 460)),
   };
 
-  const startDrag = (id, kind, event) => {
+  const beginDrag = (id, mode) => {
     if (!editable) return;
     const item = placed.find((entry) => entry.note.id === id);
     if (!item) return;
-    event.preventDefault();
-    setSelected(id);
     // Whatever you pick up comes to the front, so it is never dragged underneath something else.
     const raised = placed.reduce((max, entry) => Math.max(max, entry.z), 0) + 1;
-    dragRef.current = { id, kind, startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y, originWidth: item.width, surface, raised };
+    dragRef.current = { id, mode, originX: item.x, originY: item.y, originWidth: item.width, surface, raised };
     liveRef.current = { ...liveRef.current, [id]: { x: item.x, y: item.y, width: item.width, z: raised } };
     setLive(liveRef.current);
-    setDragging(true);
   };
 
-  // Moving or resizing: the board keeps up, scrolling itself when the pointer reaches an edge so an
+  // The board keeps up with the pointer, scrolling itself when the pointer reaches an edge so an
   // item can travel past the part of the wall you can see.
-  useEffect(() => {
-    if (!dragging) return undefined;
-    const move = (event) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      const next =
-        drag.kind === "resize"
-          ? { x: drag.originX, y: drag.originY, width: clamp(drag.originWidth + dx, MIN_WIDTH, MAX_WIDTH), z: drag.raised }
-          : {
-              x: clamp(drag.originX + dx, 0, drag.surface.w - 140),
-              y: clamp(drag.originY + dy, 0, drag.surface.h - 90),
-              width: drag.originWidth,
-              z: drag.raised,
-            };
-      liveRef.current = { ...liveRef.current, [drag.id]: next };
-      setLive(liveRef.current);
+  const dragTo = (id, mode, dx, dy, clientX, clientY) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== id) return;
+    const next =
+      mode === "resize"
+        ? { x: drag.originX, y: drag.originY, width: clamp(drag.originWidth + dx, MIN_WIDTH, MAX_WIDTH), z: drag.raised }
+        : {
+            x: clamp(drag.originX + dx, 0, drag.surface.w - 140),
+            y: clamp(drag.originY + dy, 0, drag.surface.h - 90),
+            width: drag.originWidth,
+            z: drag.raised,
+          };
+    liveRef.current = { ...liveRef.current, [id]: next };
+    setLive(liveRef.current);
 
-      const scroller = scrollerRef.current;
-      if (!scroller) return;
-      const rect = scroller.getBoundingClientRect();
-      const edge = 64;
-      if (event.clientX > rect.right - edge) scroller.scrollLeft += 18;
-      else if (event.clientX < rect.left + edge) scroller.scrollLeft -= 18;
-      if (event.clientY > rect.bottom - edge) scroller.scrollTop += 18;
-      else if (event.clientY < rect.top + edge) scroller.scrollTop -= 18;
-    };
-    const stop = () => {
-      const drag = dragRef.current;
-      dragRef.current = null;
-      setDragging(false);
-      const moved = drag ? liveRef.current[drag.id] : null;
-      // A plain click is not a move: only a real change is worth saving.
-      const shifted = moved && (Math.abs(moved.x - drag.originX) > 1 || Math.abs(moved.y - drag.originY) > 1 || Math.abs(moved.width - drag.originWidth) > 1);
-      if (drag && shifted && onLayout) {
-        onLayout([
-          {
-            id: drag.id,
-            pos_x: Math.round(moved.x),
-            pos_y: Math.round(moved.y),
-            width: Math.round(moved.width),
-            z: moved.z ?? drag.raised,
-          },
-        ]);
-      }
-      liveRef.current = {};
-      setLive({});
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-    };
-  }, [dragging, onLayout]);
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const rect = scroller.getBoundingClientRect();
+    const edge = 64;
+    if (clientX > rect.right - edge) scroller.scrollLeft += 18;
+    else if (clientX < rect.left + edge) scroller.scrollLeft -= 18;
+    if (clientY > rect.bottom - edge) scroller.scrollTop += 18;
+    else if (clientY < rect.top + edge) scroller.scrollTop -= 18;
+  };
+
+  const endDrag = (id) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== id) return;
+    dragRef.current = null;
+    const moved = liveRef.current[id];
+    // A plain click is not a move: only a real change is worth saving.
+    const shifted =
+      moved &&
+      (Math.abs(moved.x - drag.originX) > 1 || Math.abs(moved.y - drag.originY) > 1 || Math.abs(moved.width - drag.originWidth) > 1);
+    if (shifted && onLayout) {
+      onLayout([
+        {
+          id,
+          pos_x: Math.round(moved.x),
+          pos_y: Math.round(moved.y),
+          width: Math.round(moved.width),
+          z: moved.z ?? drag.raised,
+        },
+      ]);
+    }
+    liveRef.current = {};
+    setLive({});
+  };
 
   // A mouse drag on the bare surface walks the wall around; on a phone the board scrolls itself.
   const startPan = (event) => {
@@ -108,32 +94,26 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
     if (event.target !== event.currentTarget) return;
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    dragRef.current = { pan: true, startX: event.clientX, startY: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
-    setPanning(true);
-  };
-
-  useEffect(() => {
-    if (!panning) return undefined;
-    const move = (event) => {
-      const pan = dragRef.current;
-      const scroller = scrollerRef.current;
-      if (!pan?.pan || !scroller) return;
-      scroller.scrollLeft = pan.left - (event.clientX - pan.startX);
-      scroller.scrollTop = pan.top - (event.clientY - pan.startY);
+    const el = event.currentTarget;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const left = scroller.scrollLeft;
+    const top = scroller.scrollTop;
+    const move = (e) => {
+      scroller.scrollLeft = left - (e.clientX - startX);
+      scroller.scrollTop = top - (e.clientY - startY);
     };
     const stop = () => {
-      dragRef.current = null;
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", stop);
+      el.removeEventListener("pointercancel", stop);
       setPanning(false);
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-    };
-  }, [panning]);
+    setPanning(true);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", stop);
+    el.addEventListener("pointercancel", stop);
+  };
 
   const addHere = (event) => {
     if (!editable || !onAddNote || event.target !== event.currentTarget) return;
@@ -145,7 +125,7 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
   };
 
   return (
-    <div className={expanded ? "fixed inset-0 z-50 flex flex-col bg-background p-3" : "relative"}>
+    <div className={expanded ? "fixed inset-0 z-[60] flex flex-col bg-background p-3" : "relative"}>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           {editable
@@ -157,48 +137,61 @@ export function BoardCanvas({ notes = [], editable = false, empty, onLayout, onE
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="inline-flex min-h-[36px] items-center gap-2 border border-border px-2.5 text-[11.5px] transition-colors hover:border-foreground"
+            className={cn(
+              "inline-flex min-h-[36px] items-center gap-2 border px-2.5 text-[11.5px] transition-colors",
+              expanded ? "border-foreground bg-foreground text-primary-foreground" : "border-border hover:border-foreground",
+            )}
           >
             {expanded ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
-            {expanded ? "Close the wall" : "Expand the wall"}
+            {expanded ? "Exit full screen" : "Expand the wall"}
           </button>
         </div>
       </div>
 
-      <div
-        ref={scrollerRef}
-        className={cn(
-          "overflow-auto border border-border bg-card shadow-[inset_0_0_90px_rgba(0,0,0,0.06)]",
-          expanded ? "flex-1" : "h-[68vh] min-h-[440px]",
-          panning ? "cursor-grabbing" : "cursor-grab",
-        )}
-      >
-        <div
-          className="relative"
-          style={{ width: surface.w, height: surface.h }}
-          onPointerDown={startPan}
-          onDoubleClick={addHere}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setSelected("");
-          }}
-        >
-          {placed.map((item) => (
-            <CanvasNote
-              key={item.note.id}
-              item={item}
-              editable={editable}
-              selected={selected === item.note.id}
-              onSelect={setSelected}
-              onDragStart={startDrag}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onShare={onShare}
-            />
-          ))}
-          {!notes.length ? (
-            <p className="font-marker absolute left-10 top-10 max-w-[36ch] text-[22px] leading-tight text-muted-foreground">{empty}</p>
-          ) : null}
+      <div className={expanded ? "flex min-h-0 flex-1 flex-col gap-4 lg:flex-row" : ""}>
+        <div className={expanded ? "flex min-h-0 flex-1 flex-col" : ""}>
+          <div
+            ref={scrollerRef}
+            className={cn(
+              "overflow-auto border border-border bg-card shadow-[inset_0_0_90px_rgba(0,0,0,0.06)]",
+              expanded ? "min-h-[360px] flex-1" : "h-[68vh] min-h-[440px]",
+              panning ? "cursor-grabbing" : "cursor-grab",
+            )}
+          >
+            <div
+              className="relative"
+              style={{ width: surface.w, height: surface.h }}
+              onPointerDown={startPan}
+              onDoubleClick={addHere}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setSelected("");
+              }}
+            >
+              {placed.map((item) => (
+                <CanvasNote
+                  key={item.note.id}
+                  item={item}
+                  editable={editable}
+                  selected={selected === item.note.id}
+                  onSelect={setSelected}
+                  onDragStart={beginDrag}
+                  onDragMove={dragTo}
+                  onDragEnd={endDrag}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                  onShare={onShare}
+                  onApprove={onApprove}
+                />
+              ))}
+              {!notes.length ? (
+                <p className="font-marker absolute left-10 top-10 max-w-[36ch] text-[22px] leading-tight text-muted-foreground">{empty}</p>
+              ) : null}
+            </div>
+          </div>
         </div>
+
+        {/* Full screen keeps the way to add things beside the wall, so nothing is out of reach. */}
+        {expanded && panel ? <div className="min-h-0 overflow-auto lg:w-[340px] lg:shrink-0">{panel}</div> : null}
       </div>
     </div>
   );
