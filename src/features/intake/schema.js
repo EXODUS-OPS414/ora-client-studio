@@ -31,6 +31,7 @@ import {
   quantityStatus,
   resolveGuidelines,
 } from "./qualification";
+import { suggestedServices } from "./services";
 
 export const MAX_FILES = 6;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -150,9 +151,10 @@ export const asksStage = (draft) =>
   ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
 
 /**
- * "Just an idea." carries no detail of its own, so the client writes the idea out before moving on.
- * Shipping or pickup is deliberately not asked here: it is settled with the studio once a quote is
- * accepted, and asking at intake only adds a question nobody can answer yet.
+ * "Just an idea." carries no detail of its own, so the client either writes the idea out or shows
+ * it with a reference — one or the other, never both. Shipping or pickup is deliberately not asked
+ * here: it is settled with the studio once a quote is accepted, and asking at intake only adds a
+ * question nobody can answer yet.
  */
 export const MIN_IDEA_CHARS = 20;
 export const asksIdeaDescription = (draft) => draft.process_stage === "idea";
@@ -234,6 +236,18 @@ export function applyChange(prev, patch, settings) {
     // A name captured for one audience doesn't carry to another that asks its own.
     if (inferredAudience(patch.project_type) !== inferredAudience(prev.project_type) && !audienceIsAsked(patch.project_type)) {
       next.organization_name = "";
+    }
+    // Services suggested for the previous project type are withdrawn with it; anything the client
+    // chose themselves stays. The new type's suggestions take their place, pre-selected and editable.
+    if (!asksServices(next)) {
+      next.services = [];
+      next.services_auto = [];
+    } else {
+      const withdrawn = new Set(prev.services_auto ?? []);
+      const kept = (prev.services ?? []).filter((value) => !withdrawn.has(value));
+      const auto = suggestedServices(next);
+      next.services = [...new Set([...kept, ...auto])];
+      next.services_auto = auto;
     }
   }
 
@@ -392,8 +406,9 @@ export function validateChapter(index, draft, settings) {
       else if (!parseDay(draft.requested_date)) errors.requested_date = "Enter a real date.";
       else if (draft.requested_date < localToday()) errors.requested_date = "Choose today or a later date.";
     }
-    if (asksIdeaDescription(draft) && draft.details.trim().length < MIN_IDEA_CHARS)
-      errors.details = "Describe the idea — a sentence or two is enough.";
+    // An idea is carried either way: written out, or shown with a reference. Never both.
+    if (asksIdeaDescription(draft) && draft.details.trim().length < MIN_IDEA_CHARS && !(draft.files ?? []).length)
+      errors.details = "Describe the idea, or add a reference below — one or the other is enough.";
     if (draft.details.length > MAX_DETAILS) errors.details = `Keep details under ${MAX_DETAILS} characters.`;
   }
 
@@ -444,6 +459,8 @@ export function sanitizeDraft(input) {
   const listOf = (value, allowed) => (Array.isArray(value) ? value.filter((item) => allowed.includes(item)) : []);
   clean.garments = listOf(clean.garments, garmentValues);
   clean.services = listOf(clean.services, values(SERVICES));
+  // Which of those the intake suggested: only a value still chosen can be withdrawn later.
+  clean.services_auto = listOf(clean.services_auto, values(SERVICES)).filter((value) => clean.services.includes(value));
   clean.reorder_changes = listOf(clean.reorder_changes, values(REORDER_CHANGES));
   clean.development_evaluate = listOf(clean.development_evaluate, values(EVALUATIONS));
   clean.files = Array.isArray(clean.files) ? clean.files.filter((file) => file?.file_uri) : [];
@@ -459,7 +476,10 @@ export function sanitizeDraft(input) {
     clean.quantity_exact = "";
     clean.quantity_undecided = false;
   }
-  if (!asksServices(clean)) clean.services = [];
+  if (!asksServices(clean)) {
+    clean.services = [];
+    clean.services_auto = [];
+  }
   if (!asksDevelopment(clean)) {
     clean.development_goal = "";
     clean.development_evaluate = [];

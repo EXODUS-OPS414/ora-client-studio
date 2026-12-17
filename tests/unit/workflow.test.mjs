@@ -15,6 +15,7 @@ import {
   runCommand,
 } from "../../src/lib/workflow.server.js";
 import { renderEmail } from "../../src/lib/notification-email.server.js";
+import { deliveryNotice, deliveryReady } from "../../src/components/studio/project/delivery.js";
 
 import { clientA, cmd, fakeBase44, fresh, seedProject, studio, toQuoteIssued, tomorrow } from "./support.mjs";
 
@@ -486,5 +487,30 @@ describe("payments and release", () => {
     assert.equal((await step("record_refund", { amount: 600, method: "check", reference: "R1", reason: "x" })).code, "invalid_input");
     // authorize_production starts from client approval: artwork still comes first.
     assert.equal((await step("authorize_production", {})).code, "invalid_state");
+  });
+});
+
+describe("quote delivery", () => {
+  test("pickup needs nothing, a shipped order needs its cost or an explicit statement", () => {
+    assert.equal(deliveryReady({ method: "pickup", shipping: 0, acknowledged: false }), true);
+    assert.equal(deliveryReady({ method: "shipping", shipping: 0, acknowledged: false }), false);
+    assert.equal(deliveryReady({ method: "shipping", shipping: 25, acknowledged: false }), true);
+    assert.equal(deliveryReady({ method: "shipping", shipping: 0, acknowledged: true }), true);
+  });
+
+  test("an undecided method is settled by the studio, never assumed", () => {
+    assert.equal(deliveryReady({ method: "undecided", shipping: 0, acknowledged: false }), false);
+    assert.equal(deliveryReady({ method: "", shipping: 0, acknowledged: false }), false);
+    // A cost on the quote settles it even before the method is recorded.
+    assert.equal(deliveryReady({ method: "undecided", shipping: 40, acknowledged: false }), true);
+    assert.equal(deliveryReady({ method: "undecided", shipping: 0, acknowledged: true }), true);
+  });
+
+  test("the notice asks for the acknowledgement only when delivery isn't charged", () => {
+    assert.equal(deliveryNotice({ method: "pickup", shipping: 0 }).needsAcknowledgment, false);
+    assert.equal(deliveryNotice({ method: "shipping", shipping: 25 }).needsAcknowledgment, false);
+    assert.equal(deliveryNotice({ method: "shipping", shipping: 0 }).needsAcknowledgment, true);
+    assert.equal(deliveryNotice({ method: "undecided", shipping: 0 }).needsAcknowledgment, true);
+    assert.equal(deliveryNotice({ method: "undecided", shipping: 40 }).needsAcknowledgment, false);
   });
 });

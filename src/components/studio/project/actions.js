@@ -4,6 +4,7 @@ import { STATUS_LABEL } from "@/lib/intakeOptions";
 import { nextProductionStatus } from "@/lib/workflow-model";
 import { todayInput } from "@/components/workflow/ui";
 import { COST_CATEGORIES, PAYMENT_METHODS, PAYMENT_TERMS, formatMoney } from "@/lib/finance-model";
+import { missingDetailsRequest } from "@/components/studio/project/missing-details";
 
 const opts = (map) => Object.entries(map).map(([value, label]) => ({ value, label: typeof label === "string" ? label : label.label }));
 const methodField = (label = "Method") => ({ name: "method", label, type: "select", required: true, defaultValue: "bank_transfer", options: opts(PAYMENT_METHODS) });
@@ -376,15 +377,31 @@ export const ACTION_SPECS = {
       },
     ],
   },
-  request_client_action: {
-    title: "Request a client action",
-    submit: "Send request",
-    success: "Request recorded.",
-    preview: "client_message",
-    fields: [
-      { name: "request", label: "What do you need from the client?", type: "textarea", required: true, hint: "e.g. “Confirm the size run” or “Approve the artwork proof”." },
-      { name: "due_date", label: "Respond by (optional)", type: "day", hint: "Recorded as the deadline and shown in the request email." },
-    ],
+  // Opens with a draft built from the qualification result: a message that asks only for what still
+  // blocks pricing. It is editable, the email preview shows exactly what would be sent, and nothing
+  // leaves the studio until someone has read it and submitted.
+  request_client_action: (project) => {
+    const draft = missingDetailsRequest(project);
+    return {
+      title: "Request a client action",
+      submit: "Send request",
+      success: "Request recorded.",
+      preview: "client_message",
+      confirm: "I've read this message and it asks only for what's still missing.",
+      fields: [
+        {
+          name: "request",
+          label: "What do you need from the client?",
+          type: "textarea",
+          required: true,
+          defaultValue: draft,
+          hint: draft
+            ? "Drafted from what the qualification says is still missing. Edit anything before sending."
+            : "e.g. “Confirm the size run” or “Approve the artwork proof”.",
+        },
+        { name: "due_date", label: "Respond by (optional)", type: "day", hint: "Recorded as the deadline and shown in the request email." },
+      ],
+    };
   },
   resolve_client_action: {
     title: "Mark resolved",

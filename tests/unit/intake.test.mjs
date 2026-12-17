@@ -4,6 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyChange,
   checkUploadCandidate,
   intakeSubmissionSchema,
   parseContact,
@@ -16,6 +17,7 @@ import {
   PROCESS_STAGE_LABEL,
   QUANTITY_BANDS,
 } from "../../src/features/intake/content.js";
+import { suggestedServices } from "../../src/features/intake/services.js";
 import { processLandingIntake } from "../../src/lib/intake.server.js";
 
 /* ---------------- stand-ins ---------------- */
@@ -232,7 +234,7 @@ describe("chapter validation", () => {
     assert.deepEqual(validateChapter(1, { ...ok, deadline_kind: "fixed_date", requested_date: "2099-06-01" }), {});
   });
 
-  test("“Just an idea.” has to be described before the request can continue", () => {
+  test("“Just an idea.” needs a description or a reference, never both", () => {
     const base = {
       ...blank,
       project_type: "uniforms",
@@ -247,8 +249,31 @@ describe("chapter validation", () => {
     assert.ok(validateChapter(1, base).details);
     assert.ok(validateChapter(1, { ...base, details: "a hoodie" }).details);
     assert.deepEqual(validateChapter(1, { ...base, details: "A cream hoodie for our youth group, with a chest mark." }), {});
+    // One uploaded reference carries the idea on its own.
+    assert.deepEqual(
+      validateChapter(1, { ...base, files: [{ file_uri: "private/ref-1.png", file_name: "ref.png", file_type: "image/png", size: 2048 }] }),
+      {},
+    );
     // Every other stage still submits without writing anything.
     assert.deepEqual(validateChapter(1, { ...base, process_stage: "artwork_ready" }), {});
+  });
+
+  test("services are pre-selected for the project type, editable, and withdrawn when the type changes", () => {
+    const started = applyChange({ ...blank }, { project_type: "uniforms" });
+    assert.deepEqual(started.services, suggestedServices({ project_type: "uniforms" }));
+    assert.deepEqual(started.services_auto, started.services);
+
+    // The client keeps one suggestion and adds one of their own.
+    const edited = { ...started, services: ["embroidery", "production_management"] };
+    const moved = applyChange(edited, { project_type: "brand_development" });
+    // The withdrawn suggestion leaves with the old type; the client's own choice stays.
+    assert.deepEqual(moved.services, ["production_management", ...suggestedServices({ project_type: "brand_development" })]);
+    assert.deepEqual(moved.services_auto, suggestedServices({ project_type: "brand_development" }));
+
+    // A type that asks for no services carries none.
+    const guidance = applyChange(edited, { project_type: "guidance" });
+    assert.deepEqual(guidance.services, []);
+    assert.deepEqual(guidance.services_auto, []);
   });
 
   test("“I need help deciding” is no longer offered, and a draft that chose it still submits", () => {

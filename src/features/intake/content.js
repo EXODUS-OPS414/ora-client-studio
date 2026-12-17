@@ -369,7 +369,7 @@ export const DETAILS_PLACEHOLDER = "Colours, sizes, placement, the occasion — 
 // client must write out. A reference is invited in the same breath, never required.
 export const IDEA_DESCRIPTION = {
   label: "Describe the idea",
-  hint: "A sentence or two is plenty — what it is, who it's for, and what it should feel like.",
+  hint: "A sentence or two is plenty — what it is, who it's for, and what it should feel like. Or skip this and add a reference below: one or the other is enough.",
   placeholder:
     "e.g. A heavyweight cream hoodie for our youth group, with a small chest mark and the ministry name across the back.",
   uploadCopy: {

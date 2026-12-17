@@ -1,13 +1,37 @@
-import { Chip, OptionTile, Question, TextArea, TextField, pad2 } from "@/components/landing/primitives";
+import { useState } from "react";
+import { Chip, OptionTile, Question, TextArea, TextField, TextButton, pad2 } from "@/components/landing/primitives";
 import { UploadDrop } from "@/components/landing/UploadDrop";
 import { DEADLINE_KINDS, DESIGN_COUNTS, IDEA_DESCRIPTION, PROCESS_STAGES, SERVICES } from "@/features/intake/content";
 import { asksGarments, asksIdeaDescription, asksStage } from "@/features/intake/schema";
+import { suggestedServices } from "@/features/intake/services";
 
 /** Chapter II: where the project stands, what ORA should handle, files and timing. */
 export function ChapterPreferences({ draft, errors, options, uploads, onChange, onToggleService, onAddFiles, onRemoveFile }) {
   const showsDesignCount = asksGarments(draft) && draft.garments.some((g) => g !== "Not sure yet");
   // An idea with nothing attached to it is written out here, and references are asked for by name.
   const idea = asksIdeaDescription(draft);
+
+  // Services: what fits this project type comes first, already ticked and freely editable. The rest
+  // stay behind "See all services" — and stay open whenever the client has picked one of them, so a
+  // chosen answer is never hidden.
+  const [showAllServices, setShowAllServices] = useState(false);
+  const suggested = suggestedServices(draft);
+  const chosenOther = (draft.services ?? []).filter((value) => !suggested.includes(value));
+  const servicesExpanded = showAllServices || chosenOther.length > 0;
+  const suggestedList = SERVICES.filter((service) => suggested.includes(service.value));
+  const otherList = SERVICES.filter((service) => !suggested.includes(service.value));
+  const serviceTile = (service) => (
+    <OptionTile
+      key={service.value}
+      type="checkbox"
+      name="services"
+      value={service.value}
+      label={service.label}
+      note={service.note}
+      checked={draft.services.includes(service.value)}
+      onChange={() => onToggleService(service.value)}
+    />
+  );
 
   // Sequential numbering for the questions actually shown in this chapter.
   let step = 0;
@@ -59,23 +83,25 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
           id="q-services"
           number={servicesNumber}
           legend="What would you like ORA to handle?"
-          hint="Select all that apply."
+          hint="Suggested for this kind of project and already ticked — change any of them, and the rest are one click away."
           error={errors.services}
         >
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {SERVICES.map((service) => (
-              <OptionTile
-                key={service.value}
-                type="checkbox"
-                name="services"
-                value={service.value}
-                label={service.label}
-                note={service.note}
-                checked={draft.services.includes(service.value)}
-                onChange={() => onToggleService(service.value)}
-              />
-            ))}
-          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{suggestedList.map(serviceTile)}</div>
+          {otherList.length && !servicesExpanded ? (
+            <TextButton onClick={() => setShowAllServices(true)} aria-expanded="false" className="mt-3">
+              See all services ({otherList.length})
+            </TextButton>
+          ) : null}
+          {servicesExpanded ? (
+            <>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{otherList.map(serviceTile)}</div>
+              {showAllServices && !chosenOther.length ? (
+                <TextButton onClick={() => setShowAllServices(false)} aria-expanded="true" className="mt-3">
+                  Show suggested only
+                </TextButton>
+              ) : null}
+            </>
+          ) : null}
         </Question>
       ) : null}
 

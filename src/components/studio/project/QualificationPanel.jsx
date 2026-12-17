@@ -27,7 +27,12 @@ export function QualificationPanel() {
 
   if (!project.qualification) return null;
   const overridden = Boolean(project.qualification_override_reason);
-  const tabLink = (tab) => ({ to: "/studio/projects/$code", params: { code: project.project_code }, search: { tab } });
+  const tabLink = (tab, action) => ({
+    to: "/studio/projects/$code",
+    params: { code: project.project_code },
+    search: { tab, ...(action ? { action } : {}) },
+  });
+  const missing = project.qualification_missing ?? [];
 
   const save = async (event) => {
     event.preventDefault();
@@ -62,11 +67,11 @@ export function QualificationPanel() {
 
         {project.qualification_reason ? <p className="text-[13px] leading-relaxed">{project.qualification_reason}</p> : null}
 
-        {project.qualification_missing?.length ? (
+        {missing.length ? (
           <div>
             <p className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Still needed</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12.5px]">
-              {project.qualification_missing.map((item) => (
+              {missing.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
@@ -100,8 +105,8 @@ export function QualificationPanel() {
           <Link {...tabLink("quotes")} className={linkClass}>
             Prepare quotation
           </Link>
-          <Link {...tabLink("communications")} className={linkClass}>
-            Request clarification
+          <Link {...tabLink("communications", "request_client_action")} className={linkClass}>
+            {missing.length ? "Request missing details" : "Request clarification"}
           </Link>
           <Link {...tabLink("communications")} className={linkClass}>
             Recommend consultation

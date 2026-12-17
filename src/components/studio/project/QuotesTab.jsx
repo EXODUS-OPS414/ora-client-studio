@@ -11,6 +11,8 @@ import { Field, TextArea, TextInput } from "@/components/intake/fields";
 import { Button, Empty, ErrorNotice, KeyValue, Panel, todayInput } from "@/components/workflow/ui";
 import { CommandAction, draftKey, useProject } from "@/components/studio/project/context";
 import { QuoteLines } from "@/components/workflow/QuoteLines";
+import { QuoteDelivery } from "@/components/studio/project/QuoteDelivery";
+import { deliveryReady } from "@/components/studio/project/delivery";
 
 const STATUS_COPY = {
   draft: "Draft — not visible to the client",
@@ -142,6 +144,7 @@ function QuoteBuilder({ draft }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [confirmSend, setConfirmSend] = useState(false);
+  const [deliveryAck, setDeliveryAck] = useState(false);
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
   const setLine = (index, key, value) => setForm((prev) => ({ ...prev, line_items: prev.line_items.map((l, i) => (i === index ? { ...l, [key]: value } : l)) }));
   const lines = form.line_items.filter((l) => l.description.trim());
@@ -241,7 +244,12 @@ function QuoteBuilder({ draft }) {
 
   const termsReady = (!exception || form.terms_reason.trim()) && (!isNetTerms(form.payment_terms) || form.terms_approved === true);
   const marginReady = !projected.below_target || form.margin_exception_reason.trim().length > 0;
-  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0) && termsReady && marginReady;
+  // Delivery is settled before the client approves a price: charged on the quote, or the studio
+  // states in so many words that it is included or quoted separately.
+  const deliveryMethod = view.project.fulfilment_method || "undecided";
+  const shippingAmount = num(form.shipping) ?? 0;
+  const deliveryOk = deliveryReady({ method: deliveryMethod, shipping: shippingAmount, acknowledged: deliveryAck });
+  const canSend = lines.length > 0 && totals.total > 0 && form.valid_until >= todayInput(0) && termsReady && marginReady && deliveryOk;
 
   return (
     <Panel title={draft ? `Draft quote v${draft.version}` : `New quote v${nextVersion}`} id="quote-builder" action={<span className="text-[11px] text-muted-foreground">Drafts are never shown to the client</span>}>
@@ -308,6 +316,8 @@ function QuoteBuilder({ draft }) {
             <TextInput id="q-valid" type="date" min={todayInput(0)} value={form.valid_until} onChange={set("valid_until")} />
           </Field>
         </div>
+
+        <QuoteDelivery method={deliveryMethod} shipping={shippingAmount} acknowledged={deliveryAck} onAcknowledge={setDeliveryAck} />
         <fieldset className="space-y-3 border border-border p-3" id="quote-terms">
           <legend className="px-1 text-[12.5px] font-medium">Payment terms</legend>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -410,6 +420,13 @@ function QuoteBuilder({ draft }) {
           <div className="border border-foreground p-3">
             <p className="text-[12.5px]">
               Send quote v{nextVersion} for {formatMoney(totals.total, form.currency)} to {view.project.client_email}? The client is emailed and can accept or ask for changes.
+              {shippingAmount > 0
+                ? ` Delivery of ${formatMoney(shippingAmount, form.currency)} is included.`
+                : deliveryMethod === "pickup"
+                  ? " Local pickup, with no delivery charge."
+                  : deliveryMethod === "shipping"
+                    ? " Delivery is included in the prices above."
+                    : " Delivery is quoted separately."}
               {view.quotes.some((q) => q.status === "sent") ? " The quote they have now is replaced." : ""}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -436,7 +453,7 @@ function QuoteBuilder({ draft }) {
             ) : null}
           </div>
         )}
-        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, a valid-until date from today{exception ? ", a reason for the payment terms" : ""}{isNetTerms(form.payment_terms) ? " and your approval of the credit terms" : ""}{projected.below_target ? ", and why the margin is below target" : ""}.</p> : null}
+        {!canSend ? <p className="text-[11px] text-muted-foreground">To send: at least one priced line, a total above zero, a valid-until date from today{exception ? ", a reason for the payment terms" : ""}{isNetTerms(form.payment_terms) ? " and your approval of the credit terms" : ""}{projected.below_target ? ", and why the margin is below target" : ""}{deliveryOk ? "" : ", and how delivery is handled"}.</p> : null}
       </div>
     </Panel>
   );

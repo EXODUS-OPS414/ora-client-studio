@@ -51,6 +51,9 @@ const blankDraft = () => ({
   low_volume_reason: "",
   design_count: "",
   services: [],
+  // The services the intake pre-selected for the chosen project type, so a later change of type
+  // can withdraw exactly those and leave the client's own choices alone.
+  services_auto: [],
   process_stage: "",
   development_goal: "",
   development_evaluate: [],
