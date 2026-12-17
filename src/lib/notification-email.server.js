@@ -60,8 +60,7 @@ export async function attemptDelivery(sr, delivery, project) {
   let status = "sent";
   let error = "";
   try {
-    // A stored payload from before the category was set still goes out as transactional.
-    const result = await sr.integrations.Core.SendEmail({ category: "transactional", ...delivery.payload });
+    const result = await sr.integrations.Core.SendEmail(delivery.payload);
     if (result && result.success === false) {
       status = "failed";
       error = result.message || result.reason || "Email refused by provider";

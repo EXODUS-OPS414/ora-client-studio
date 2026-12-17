@@ -137,13 +137,7 @@ async function recordDelivery(sr, { to, payload, event, project, outcome, audien
 
 export async function sendAndLog(sr, { to, template_name, variables, event, project, subject, body, hold = false, audience }) {
   if (!to) return { status: "failed", message: "No recipient configured" };
-  // Everything sent here answers something a person just did (an inquiry, a request, a
-  // consultation), so it goes out as transactional. Uncategorised, the platform treats it as
-  // marketing and screens it: a send to a client who is not an app user can be refused or paused,
-  // which is how a confirmation silently failed to leave after a submission.
-  const payload = template_name
-    ? { to, template_name, variables, category: "transactional" }
-    : { to, subject, body, category: "transactional" };
+  const payload = template_name ? { to, template_name, variables } : { to, subject, body };
   if (hold) {
     await logAutomation(sr, { event, status: "failed", message: EMAILS_HELD_MESSAGE, project, recipient: to });
     await recordDelivery(sr, { to, payload, event, project, audience, outcome: { status: "failed", message: EMAILS_HELD_MESSAGE, held: true } });
