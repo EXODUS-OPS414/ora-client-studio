@@ -1,6 +1,7 @@
 // Deadline calendar: which date a project's milestone uses and how it is labelled, the free all-day
-// event it produces, and the one-event-per-project behaviour of the sync (create, move, fall back,
-// remove, concurrency, and a recorded failure).
+// event it produces, and the sync against Google — create, move, clear, restore, the fallback chain,
+// closed-project cleanup, 409 recovery with an ownership check, deleted events, two racing syncs,
+// and Test/Production isolation.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { deadlineChain, deadlineOf } from "../../src/lib/deadline.js";
@@ -12,6 +13,7 @@ import {
 } from "../../src/lib/calendar-deadline.server.js";
 
 const EVENTS_ROOT = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+const PROD = { env: "prod" };
 
 const project = (over = {}) => ({
   id: "p1",
@@ -34,17 +36,22 @@ function fakeSr({ token = "tok" } = {}) {
     connectors: { getConnection: async () => (token ? { accessToken: token } : {}) },
     entities: {
       ProjectCalendarEvent: {
-        filter: async (query) => ({ items: rows.filter((row) => row.project_id === query.project_id).slice().reverse() }),
-        list: async () => ({ items: rows.slice() }),
+        filter: async (query) => ({
+          items: rows
+            .filter((row) => row.project_id === query.project_id && row.env === query.env)
+            .reverse()
+            .map((row) => ({ ...row })),
+        }),
+        list: async () => ({ items: rows.map((row) => ({ ...row })) }),
         create: async (data) => {
           const row = { id: `c${++seq}`, ...data };
           rows.push(row);
-          return row;
+          return { ...row };
         },
         update: async (id, data) => {
           const row = rows.find((item) => item.id === id);
           Object.assign(row, data);
-          return row;
+          return { ...row };
         },
         delete: async (id) => {
           const index = rows.findIndex((item) => item.id === id);
@@ -55,38 +62,77 @@ function fakeSr({ token = "tok" } = {}) {
   };
 }
 
-const ok = (payload) => ({ ok: true, status: 200, json: async () => payload });
+const json = (payload, status = 200) => ({ ok: status < 400, status, json: async () => payload });
 
-// Stands in for Google Calendar: one event per id, a repeated insert refused with 409, and a patch
-// of an event that is not there refused with 404 — the two behaviours the sync depends on.
+/**
+ * Stands in for Google Calendar, including the parts the sync depends on: a chosen id can only be
+ * inserted once (409 after that), a deleted event keeps its id as a cancelled leftover that a patch
+ * cannot revive, and a patch of an event that is not there is 404.
+ */
 function googleStub({ failStatus = 0 } = {}) {
   const events = new Map();
+  const cancelled = new Map();
   const calls = [];
+  let generated = 0;
   const original = globalThis.fetch;
+
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? "GET";
     const body = options.body ? JSON.parse(options.body) : null;
-    const target = String(url).startsWith(`${EVENTS_ROOT}/`) ? decodeURIComponent(String(url).slice(EVENTS_ROOT.length + 1)) : "";
+    const target = String(url).startsWith(`${EVENTS_ROOT}/`)
+      ? decodeURIComponent(String(url).slice(EVENTS_ROOT.length + 1))
+      : "";
     calls.push({ method, id: target, body });
-    if (failStatus) return { ok: false, status: failStatus, json: async () => ({ error: { message: "Insufficient permission" } }) };
+    if (failStatus) return json({ error: { message: "Insufficient permission" } }, failStatus);
+
     if (method === "POST") {
-      if (events.has(body.id)) return { ok: false, status: 409, json: async () => ({ error: { message: "The requested identifier already exists." } }) };
-      events.set(body.id, body);
-      return ok({ id: body.id, htmlLink: `https://calendar.example/${body.id}` });
+      if (body.id && (events.has(body.id) || cancelled.has(body.id))) {
+        return json({ error: { message: "The requested identifier already exists." } }, 409);
+      }
+      const id = body.id ?? `generated${++generated}`;
+      events.set(id, { ...body, id, status: "confirmed", htmlLink: `https://calendar.example/${id}` });
+      return json(events.get(id));
+    }
+    if (method === "GET") {
+      if (events.has(target)) return json(events.get(target));
+      if (cancelled.has(target)) return json({ ...cancelled.get(target), status: "cancelled" });
+      return json({ error: { message: "Not Found" } }, 404);
     }
     if (method === "PATCH") {
-      if (!events.has(target)) return { ok: false, status: 404, json: async () => ({ error: { message: "Not Found" } }) };
-      events.set(target, body);
-      return ok({ id: target, htmlLink: `https://calendar.example/${target}` });
+      if (!events.has(target)) return json({ error: { message: "Not Found" } }, 404);
+      const merged = { ...events.get(target), ...body, id: target, status: "confirmed" };
+      events.set(target, merged);
+      return json(merged);
     }
     if (method === "DELETE") {
-      events.delete(target);
+      const gone = events.get(target);
+      if (gone) {
+        events.delete(target);
+        cancelled.set(target, gone);
+      }
       return { ok: true, status: 204, json: async () => ({}) };
     }
-    return ok({});
+    return json({});
   };
-  return { events, calls, restore: () => (globalThis.fetch = original) };
+
+  return {
+    events,
+    cancelled,
+    calls,
+    restore: () => {
+      globalThis.fetch = original;
+    },
+  };
 }
+
+const withStub = async (options, run) => {
+  const google = googleStub(options);
+  try {
+    await run(google);
+  } finally {
+    google.restore();
+  }
+};
 
 describe("deadlineOf", () => {
   test("the promise wins, then the studio's expected date, then the client's request", () => {
@@ -108,15 +154,11 @@ describe("deadlineOf", () => {
     assert.equal(requested.note, "Client's preference, not yet confirmed");
   });
 
-  test("clearing the promise falls back to the next eligible date, with that date's label", () => {
+  test("the fallback chain is promise, then estimate, then request", () => {
     const full = project({ confirmed_delivery: "2027-02-10", expected_ship_date: "2027-02-05", target_date: "2027-01-30" });
     assert.deepEqual(deadlineChain(full).map((entry) => entry.kind), ["promised", "expected", "requested"]);
-    const withoutPromise = deadlineOf({ ...full, confirmed_delivery: "" });
-    assert.equal(withoutPromise.day, "2027-02-05");
-    assert.equal(withoutPromise.label, "Expected ready");
-    const onlyRequest = deadlineOf({ ...full, confirmed_delivery: "", expected_ship_date: "" });
-    assert.equal(onlyRequest.day, "2027-01-30");
-    assert.equal(onlyRequest.label, "Requested delivery");
+    assert.equal(deadlineOf({ ...full, confirmed_delivery: "" }).label, "Expected ready");
+    assert.equal(deadlineOf({ ...full, confirmed_delivery: "", expected_ship_date: "" }).label, "Requested delivery");
   });
 
   test("a timestamp is reduced to its day, and no date at all is null", () => {
@@ -144,6 +186,8 @@ describe("deadlineEventBody", () => {
     assert.equal(body.attendees, undefined, "no invitation is sent");
     assert.equal(body.start.dateTime, undefined, "all-day, not a timed slot");
     assert.equal(body.extendedProperties.private.ora_deadline_kind, "expected");
+    assert.equal(body.extendedProperties.private.ora_project_id, "p1");
+    assert.equal(body.extendedProperties.private.ora_env, "prod");
   });
 
   test("the requested date is described as a preference, not a promise", () => {
@@ -162,44 +206,47 @@ describe("deadlineEventBody", () => {
     assert.equal(live.extendedProperties.private.ora_env, "prod");
   });
 
-  test("the event id is fixed per project, in Google's id alphabet", () => {
+  test("the event id is fixed per project, database and generation", () => {
     assert.match(eventIdFor(project()), /^ora[0-9a-v]{12}$/);
     assert.equal(eventIdFor(project()), eventIdFor(project()));
     assert.notEqual(eventIdFor(project()), eventIdFor(project({ id: "p2" })));
+    assert.notEqual(eventIdFor(project()), eventIdFor(project(), "test"), "Test and Production never share an id");
+    assert.notEqual(eventIdFor(project()), eventIdFor(project(), "prod", 1), "a replacement uses a new id");
   });
 });
 
 describe("syncProjectDeadline", () => {
-  test("creates one event, then moves it instead of creating a second", async () => {
+  test("creates one free all-day event, then moves it instead of creating a second", async () => {
     const sr = fakeSr();
-    const google = googleStub();
-    try {
-      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
+    await withStub({}, async (google) => {
+      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
       assert.equal(first.status, "synced");
       assert.equal(first.env, "prod");
+      assert.equal(first.deadline_kind, "promised");
       assert.equal(google.events.size, 1);
 
-      const moved = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-17" }), { env: "prod" });
+      const event = google.events.get(first.event_id);
+      assert.deepEqual(event.start, { date: "2027-02-10" });
+      assert.equal(event.transparency, "transparent");
+      assert.equal(event.attendees, undefined);
+
+      const moved = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-17" }), PROD);
       assert.equal(moved.status, "synced");
-      assert.equal(sr.rows.length, 1, "still one record for the project");
       assert.equal(moved.event_id, first.event_id, "the same event moved");
+      assert.equal(sr.rows.length, 1, "still one record for the project");
       assert.equal(google.events.size, 1, "no second event");
       assert.equal(google.calls.filter((call) => call.method === "POST").length, 1);
       assert.equal(google.calls.filter((call) => call.method === "PATCH").length, 1);
       assert.deepEqual(google.events.get(first.event_id).start, { date: "2027-02-17" });
-    } finally {
-      google.restore();
-    }
+    });
   });
 
-  test("clearing the promise moves the same event to the next eligible date and relabels it", async () => {
+  test("clearing the promise moves the same event to the estimate and relabels it", async () => {
     const sr = fakeSr();
-    const google = googleStub();
-    const full = project({ confirmed_delivery: "2027-02-10", expected_ship_date: "2027-02-05" });
-    try {
-      const first = await syncProjectDeadline(sr, full, { env: "prod" });
-      assert.equal(first.deadline_kind, "promised");
-      const cleared = await syncProjectDeadline(sr, { ...full, confirmed_delivery: "" }, { env: "prod" });
+    await withStub({}, async (google) => {
+      const full = project({ confirmed_delivery: "2027-02-10", expected_ship_date: "2027-02-05" });
+      const first = await syncProjectDeadline(sr, full, PROD);
+      const cleared = await syncProjectDeadline(sr, { ...full, confirmed_delivery: "" }, PROD);
       assert.equal(cleared.status, "synced");
       assert.equal(cleared.deadline_kind, "expected");
       assert.equal(cleared.event_id, first.event_id, "the event moved, not replaced");
@@ -208,96 +255,214 @@ describe("syncProjectDeadline", () => {
       assert.deepEqual(event.start, { date: "2027-02-05" });
       assert.match(event.summary, /Expected ready/);
       assert.doesNotMatch(event.summary, /Promised delivery/);
-    } finally {
-      google.restore();
-    }
+    });
   });
 
-  test("no eligible date left takes the event off the calendar", async () => {
+  test("the whole chain falls back promise → estimate → request, then leaves the calendar", async () => {
     const sr = fakeSr();
-    const google = googleStub();
-    try {
-      await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
-      const cleared = await syncProjectDeadline(sr, project(), { env: "prod" });
-      assert.equal(cleared.status, "removed");
-      assert.equal(cleared.event_id, "");
+    await withStub({}, async (google) => {
+      const full = project({ confirmed_delivery: "2027-02-10", expected_ship_date: "2027-02-05", target_date: "2027-01-30" });
+      const first = await syncProjectDeadline(sr, full, PROD);
+      assert.match(google.events.get(first.event_id).summary, /Promised delivery/);
+      const expected = await syncProjectDeadline(sr, { ...full, confirmed_delivery: "" }, PROD);
+      assert.equal(expected.deadline_kind, "expected");
+      assert.match(google.events.get(first.event_id).summary, /Expected ready/);
+      const requested = await syncProjectDeadline(sr, { ...full, confirmed_delivery: "", expected_ship_date: "" }, PROD);
+      assert.equal(requested.deadline_kind, "requested");
+      assert.match(google.events.get(first.event_id).summary, /Requested delivery/);
+      assert.deepEqual(google.events.get(first.event_id).start, { date: "2027-01-30" });
+
+      const gone = await syncProjectDeadline(sr, project(), PROD);
+      assert.equal(gone.status, "removed");
+      assert.equal(gone.event_id, "");
       assert.equal(google.events.size, 0);
       assert.equal(google.calls.filter((call) => call.method === "DELETE").length, 1);
-    } finally {
-      google.restore();
+    });
+  });
+
+  test("a deadline cleared and restored lands on a fresh event, never the deleted id", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+      const cleared = await syncProjectDeadline(sr, project(), PROD);
+      assert.equal(cleared.status, "removed");
+      const restored = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-03-01" }), PROD);
+      assert.equal(restored.status, "synced");
+      assert.notEqual(restored.event_id, first.event_id, "Google keeps the deleted id, so a new one is used");
+      assert.equal(google.events.size, 1, "exactly one live event");
+      assert.ok(google.events.has(restored.event_id));
+      assert.deepEqual(google.events.get(restored.event_id).start, { date: "2027-03-01" });
+      assert.equal(restored.generation, 1);
+    });
+  });
+
+  test("completed, cancelled and archived projects keep no reminder", async () => {
+    for (const status of ["completed", "cancelled", "archived"]) {
+      const sr = fakeSr();
+      await withStub({}, async (google) => {
+        await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+        const closed = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10", status }), {
+          env: "prod",
+          closed: true,
+        });
+        assert.equal(closed.status, "removed", `${status} leaves no reminder`);
+        assert.equal(google.events.size, 0, `${status} has no active event`);
+        assert.equal(closed.deadline_day, "2027-02-10", "the date stays on the record as history");
+      });
     }
   });
 
-  test("a completed, cancelled or archived project keeps no reminder", async () => {
+  test("a 409 for our own event converges on it instead of creating a second", async () => {
     const sr = fakeSr();
-    const google = googleStub();
-    try {
-      await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
-      const closed = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10", status: "completed" }), { env: "prod", closed: true });
-      assert.equal(closed.status, "removed");
-      assert.equal(google.events.size, 0, "no misleading active reminder");
-      assert.equal(closed.deadline_day, "2027-02-10", "the date stays on the record as history");
-    } finally {
-      google.restore();
-    }
-  });
-
-  test("two syncs racing still leave one event and one record", async () => {
-    const sr = fakeSr();
-    const google = googleStub();
-    const target = project({ confirmed_delivery: "2027-02-10" });
-    try {
-      const [a, b] = await Promise.all([
-        syncProjectDeadline(sr, target, { env: "prod" }),
-        syncProjectDeadline(sr, target, { env: "prod" }),
-      ]);
-      assert.equal(google.events.size, 1, "one event on the calendar");
-      assert.equal(a.event_id, b.event_id, "both syncs point at the same event");
-      await projectCalendarRecord(sr, target.id);
-      assert.equal(sr.rows.length, 1, "one record per project");
-    } finally {
-      google.restore();
-    }
-  });
-
-  test("an event deleted in Google is created again", async () => {
-    const sr = fakeSr();
-    const google = googleStub();
-    try {
-      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
-      google.events.delete(first.event_id);
-      const again = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-12" }), { env: "prod" });
-      assert.equal(again.status, "synced");
+    await withStub({}, async (google) => {
+      const id = eventIdFor(project(), "prod", 0);
+      google.events.set(id, {
+        ...deadlineEventBody(project({ confirmed_delivery: "2027-02-10" })),
+        id,
+        status: "confirmed",
+        htmlLink: `https://calendar.example/${id}`,
+      });
+      const result = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-12" }), PROD);
+      assert.equal(result.status, "synced");
+      assert.equal(result.event_id, id, "the existing event was taken over");
       assert.equal(google.events.size, 1);
-      assert.equal(google.calls.filter((call) => call.method === "POST").length, 2);
-    } finally {
-      google.restore();
-    }
+      assert.deepEqual(google.events.get(id).start, { date: "2027-02-12" }, "and moved to the new date");
+    });
+  });
+
+  test("a 409 for an event that is not this project's is never taken over", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const id = eventIdFor(project(), "prod", 0);
+      const foreign = {
+        id,
+        status: "confirmed",
+        summary: "Someone else's appointment",
+        start: { date: "2027-01-05" },
+        extendedProperties: { private: { ora_project_id: "p2", ora_env: "prod" } },
+      };
+      google.events.set(id, foreign);
+
+      const result = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+      assert.equal(result.status, "synced");
+      assert.notEqual(result.event_id, id, "a different event was created");
+      assert.deepEqual(google.events.get(id), foreign, "the foreign event is untouched");
+      assert.equal(google.calls.filter((call) => call.method === "PATCH" && call.id === id).length, 0, "never patched");
+      assert.equal(google.events.size, 2);
+    });
+  });
+
+  test("a 409 for the same project in the other database is never taken over", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const testId = eventIdFor(project(), "test", 0);
+      google.events.set(testId, {
+        ...deadlineEventBody(project({ confirmed_delivery: "2027-02-10" }), { env: "test" }),
+        id: testId,
+        status: "confirmed",
+      });
+      // A Test record cannot block Production, and the Production sync must not touch it.
+      const result = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+      assert.equal(result.status, "synced");
+      assert.equal(result.event_id, eventIdFor(project(), "prod", 0));
+      assert.match(google.events.get(testId).summary, /^\[TEST\] /, "the test event is untouched");
+    });
+  });
+
+  test("an event deleted in Google is replaced", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+      // Deleted from the calendar: Google keeps the id as a cancelled leftover.
+      const gone = google.events.get(first.event_id);
+      google.events.delete(first.event_id);
+      google.cancelled.set(first.event_id, gone);
+
+      const again = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-12" }), PROD);
+      assert.equal(again.status, "synced");
+      assert.notEqual(again.event_id, first.event_id);
+      assert.equal(google.events.size, 1, "the deadline is on the calendar again");
+      assert.deepEqual(google.events.get(again.event_id).start, { date: "2027-02-12" });
+      assert.equal(again.generation, 1);
+    });
+  });
+
+  test("two syncs recovering the same deleted event converge on one event and one record", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const first = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
+      const gone = google.events.get(first.event_id);
+      google.events.delete(first.event_id);
+      google.cancelled.set(first.event_id, gone);
+
+      const target = project({ confirmed_delivery: "2027-02-12" });
+      const [a, b] = await Promise.all([syncProjectDeadline(sr, target, PROD), syncProjectDeadline(sr, target, PROD)]);
+
+      assert.equal(a.status, "synced");
+      assert.equal(b.status, "synced");
+      assert.equal(google.events.size, 1, "one active replacement");
+      assert.equal(a.event_id, b.event_id, "both syncs converged on the same event");
+      assert.ok(google.events.has(a.event_id));
+      assert.equal(google.cancelled.has(a.event_id), false, "the replacement is a live event, not a leftover");
+
+      const record = await projectCalendarRecord(sr, target.id, "prod");
+      assert.equal(sr.rows.length, 1, "one authoritative record");
+      assert.equal(record.event_id, a.event_id);
+      assert.equal(record.status, "synced");
+    });
+  });
+
+  test("two syncs racing from scratch still leave one event and one record", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const target = project({ confirmed_delivery: "2027-02-10" });
+      const [a, b] = await Promise.all([syncProjectDeadline(sr, target, PROD), syncProjectDeadline(sr, target, PROD)]);
+      assert.equal(google.events.size, 1);
+      assert.equal(a.event_id, b.event_id);
+      const record = await projectCalendarRecord(sr, target.id, "prod");
+      assert.equal(sr.rows.length, 1);
+      assert.equal(record.event_id, a.event_id);
+    });
+  });
+
+  test("Test and Production events stay distinct even when the project id overlaps", async () => {
+    const sr = fakeSr();
+    await withStub({}, async (google) => {
+      const target = project({ confirmed_delivery: "2027-02-10" });
+      const test = await syncProjectDeadline(sr, target, { env: "test" });
+      const prod = await syncProjectDeadline(sr, target, PROD);
+
+      assert.notEqual(test.event_id, prod.event_id, "one event per database");
+      assert.equal(google.events.size, 2);
+      assert.match(google.events.get(test.event_id).summary, /^\[TEST\] /);
+      assert.doesNotMatch(google.events.get(prod.event_id).summary, /\[TEST\]/);
+
+      const testRecord = await projectCalendarRecord(sr, target.id, "test");
+      const prodRecord = await projectCalendarRecord(sr, target.id, "prod");
+      assert.equal(testRecord.env, "test");
+      assert.equal(testRecord.event_id, test.event_id);
+      assert.equal(prodRecord.env, "prod");
+      assert.equal(prodRecord.event_id, prod.event_id);
+    });
   });
 
   test("a provider failure is recorded and never thrown", async () => {
     const sr = fakeSr();
-    const google = googleStub({ failStatus: 403 });
-    try {
-      const record = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
+    await withStub({ failStatus: 403 }, async () => {
+      const record = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
       assert.equal(record.status, "failed");
       assert.match(record.last_error, /Insufficient permission/);
       assert.equal(record.deadline_day, "2027-02-10", "the deadline is still known");
-    } finally {
-      google.restore();
-    }
+    });
   });
 
   test("no connection is reported, not thrown", async () => {
     const sr = fakeSr({ token: "" });
-    const google = googleStub();
-    try {
-      const record = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), { env: "prod" });
+    await withStub({}, async (google) => {
+      const record = await syncProjectDeadline(sr, project({ confirmed_delivery: "2027-02-10" }), PROD);
       assert.equal(record.status, "failed");
       assert.match(record.last_error, /not connected/);
       assert.equal(google.calls.length, 0);
-    } finally {
-      google.restore();
-    }
+    });
   });
 });

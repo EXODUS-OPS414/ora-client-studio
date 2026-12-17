@@ -29,6 +29,11 @@
       "default": "prod",
       "description": "Which database this record was written from: prod, or test for an event created while the editor was on the Test database. A test event is labelled [TEST] on the calendar."
     },
+    "generation": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this project's calendar event has been replaced. Google keeps a deleted event's id, so each replacement uses the next generation's id."
+    },
     "event_id": {
       "type": "string",
       "description": "Google Calendar event id; empty when nothing is on the calendar"

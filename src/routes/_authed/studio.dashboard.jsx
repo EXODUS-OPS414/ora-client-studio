@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { getStudioDashboard, reviewProjectFile } from "@/lib/studio-fns";
+import { getStudioDashboard, moveProjectStage, reviewProjectFile } from "@/lib/studio-fns";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { StudioDashboard } from "@/components/studio/dashboard/StudioDashboard";
 
@@ -48,6 +48,13 @@ function StudioDashboardPage() {
     }
   };
 
+  // Dragging a project to another stage on the board moves its production pieces.
+  const move = async (project, stage) => {
+    const outcome = await moveProjectStage({ data: { project_id: project.id, stage } });
+    if (outcome?.moved) await load();
+    return outcome;
+  };
+
   return (
     <StudioShell user={user} allowStaff>
       <StudioDashboard
@@ -57,6 +64,7 @@ function StudioDashboardPage() {
         onRefresh={load}
         onOpenFile={openFile}
         onReviewFile={reviewFile}
+        onMove={move}
         busyId={busyId}
       />
     </StudioShell>

@@ -4,10 +4,10 @@ import { DashboardKpis } from "@/components/studio/dashboard/DashboardKpis";
 import { ActiveProjectRow } from "@/components/studio/dashboard/ActiveProjectRow";
 import { ArtworkQueue } from "@/components/studio/dashboard/ArtworkQueue";
 import { StageTrack } from "@/components/studio/dashboard/StageTrack";
-import { ProductionBoard } from "@/components/studio/dashboard/ProductionBoard";
+import { ProjectKanban } from "@/components/studio/dashboard/ProjectKanban";
 import { SyncDeadlinesButton } from "@/components/studio/dashboard/SyncDeadlinesButton";
 
-export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, onReviewFile, busyId }) {
+export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, onReviewFile, onMove, busyId }) {
   const projects = data?.projects ?? [];
   const files = data?.files ?? [];
 
@@ -55,7 +55,7 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
       </div>
 
       <div className="mt-8">
-        <ProductionBoard projects={projects} loading={loading && !data} />
+        <ProjectKanban projects={projects} loading={loading && !data} onMove={onMove} />
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.65fr_1fr] lg:items-start">

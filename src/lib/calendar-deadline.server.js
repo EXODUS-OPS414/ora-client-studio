@@ -4,15 +4,21 @@
 // is added and no invitation is sent, and nothing here can email a client. One all-day event per
 // project, marked "free" so a reminder can never take a day out of the studio's availability.
 //
-// Isolation: the event id is derived from the project's id, so two syncs racing each other land on
-// the same event instead of creating two. Events made while the editor is on the Test database are
-// labelled [TEST] and tagged ora_env=test, so test data can never be mistaken for a commitment.
+// Isolation: the event id is derived from the project's id, the database and a generation, so two
+// syncs racing each other land on the same event instead of creating two, Test data can never share
+// an event with Production, and a deleted event's id (which Google keeps) is not reused. Events
+// made while the editor is on the Test database are labelled [TEST] and tagged ora_env=test.
+//
+// A 409 means the id is taken. Before taking that event over, the sync reads it and checks it
+// belongs to this project and this database; anything else is left untouched.
 
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { deadlineOf } from "@/lib/deadline";
 
 const EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const BASE32 = "0123456789abcdefghijklmnopqrstuv";
+// A deleted event keeps its id in Google, so a replacement moves on to the next generation.
+const GENERATION_TRIES = 3;
 
 /**
  * Which database the caller is working in: "test" when the editor is switched to the Test
@@ -42,11 +48,13 @@ const fnv = (value) => {
 };
 
 /**
- * The event id a project's deadline always uses. Google accepts a caller-chosen id and refuses a
- * second insert of the same one with 409, so concurrent syncs converge on a single event.
+ * The event id a project's deadline uses: one per project, per database, per generation. Google
+ * accepts a caller-chosen id and refuses a second insert of the same one with 409, so concurrent
+ * syncs converge on a single event; the database is part of the seed, so a Test project and a
+ * Production project never share an event even when their identifiers overlap.
  */
-export function eventIdFor(project) {
-  const seed = `ora:${project?.id ?? ""}`;
+export function eventIdFor(project, env = "prod", generation = 0) {
+  const seed = `ora:${env}:${project?.id ?? ""}:${generation}`;
   let out = "";
   for (let index = 0; index < 12; index += 1) out += BASE32[fnv(`${seed}:${index}`) % 32];
   return `ora${out}`;
@@ -67,7 +75,6 @@ export function deadlineEventBody(project, { env = "prod" } = {}) {
   if (project.quantity_exact) lines.push(`Pieces: ${project.quantity_exact}`);
   lines.push(`Studio: /studio/projects/${project.project_code}`);
   return {
-    id: eventIdFor(project),
     summary: `${test ? "[TEST] " : ""}${project.project_code} — ${deadline.label}: ${title}`,
     description: (test ? ["TEST DATA — not a commitment. Delete when the test run is done.", ""] : []).concat(lines).join("\n"),
     start: { date: deadline.day },
@@ -89,6 +96,14 @@ export function deadlineEventBody(project, { env = "prod" } = {}) {
 
 const message = (error) => String(error?.message ?? error ?? "Calendar sync failed").slice(0, 300);
 
+const authHeaders = (token) => ({ Authorization: `Bearer ${token}` });
+const jsonHeaders = (token) => ({ ...authHeaders(token), "Content-Type": "application/json" });
+
+async function failure(response) {
+  const payload = await response.json().catch(() => ({}));
+  return new Error(payload?.error?.message || `Calendar request failed (${response.status})`);
+}
+
 async function tokenFor(sr) {
   const connection = await sr.connectors.getConnection("googlecalendar");
   const token = connection?.accessToken ?? connection?.access_token;
@@ -96,9 +111,9 @@ async function tokenFor(sr) {
   return token;
 }
 
-/** The project's calendar record, or null when it has never been synced. */
-export async function projectCalendarRecord(sr, projectId) {
-  const page = await sr.entities.ProjectCalendarEvent.filter({ project_id: projectId }, { sort: "-created_date", limit: 20 });
+/** The project's calendar record for this database, or null when it has never been synced. */
+export async function projectCalendarRecord(sr, projectId, env = "prod") {
+  const page = await sr.entities.ProjectCalendarEvent.filter({ project_id: projectId, env }, { sort: "-created_date", limit: 20 });
   const list = page?.items ?? (Array.isArray(page) ? page : []);
   // Two syncs racing on a project with no record can both create one. The newest wins and the
   // older copies go, so the project keeps a single record pointing at the single event.
@@ -114,35 +129,60 @@ async function upsert(sr, existing, data) {
 async function removeEvent(token, eventId) {
   const response = await fetch(`${EVENTS}/${encodeURIComponent(eventId)}`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
   });
-  if (!response.ok && response.status !== 404 && response.status !== 410) {
-    throw new Error(`Calendar request failed (${response.status})`);
-  }
+  if (!response.ok && response.status !== 404 && response.status !== 410) throw await failure(response);
 }
 
-async function putEvent(token, body, eventId) {
-  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  let response = null;
+/** The event Google holds under this id, or null when it is gone. */
+async function readEvent(token, eventId) {
+  const response = await fetch(`${EVENTS}/${encodeURIComponent(eventId)}`, { headers: authHeaders(token) });
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) throw await failure(response);
+  return await response.json().catch(() => null);
+}
+
+/**
+ * Whether the event under one of our ids is this project's deadline in this database. Checked
+ * before any update, so a 409 never overwrites an event that belongs to something else.
+ */
+export function belongsToProject(event, project, env) {
+  const props = event?.extendedProperties?.private ?? {};
+  return event?.status !== "cancelled" && props.ora_project_id === project.id && props.ora_env === env;
+}
+
+/**
+ * Writes the deadline event: moves the event already recorded for this project, or creates one.
+ * Creation uses a chosen id so racing syncs converge; when the id is taken by our own event the
+ * sync takes it over, and when it is a cancelled leftover or someone else's event it moves on.
+ */
+async function writeEvent(token, project, env, { eventId, generation }) {
+  const body = deadlineEventBody(project, { env });
+  const patch = (id) =>
+    fetch(`${EVENTS}/${encodeURIComponent(id)}`, { method: "PATCH", headers: jsonHeaders(token), body: JSON.stringify({ ...body, id }) });
+  const insert = (id) =>
+    fetch(EVENTS, { method: "POST", headers: jsonHeaders(token), body: JSON.stringify({ ...body, id }) });
+
   if (eventId) {
-    response = await fetch(`${EVENTS}/${encodeURIComponent(eventId)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
-    // Deleted in Google since the last sync: create it again rather than stay wrong.
-    if (response.status === 404 || response.status === 410) response = null;
+    const response = await patch(eventId);
+    if (response.ok) return { event: await response.json(), generation };
+    // Gone from Google since the last sync: create a replacement rather than stay wrong.
+    if (response.status !== 404 && response.status !== 410) throw await failure(response);
   }
-  if (!response) response = await fetch(EVENTS, { method: "POST", headers, body: JSON.stringify(body) });
-  if (response.status === 409) {
-    // Another sync created this project's event first, or Google still holds the id of a deleted
-    // one. Take the existing event over; if it is only a cancelled leftover, insert a fresh event
-    // without a chosen id so the calendar really holds the deadline.
-    const patched = await fetch(`${EVENTS}/${encodeURIComponent(body.id)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
-    const existing = await patched.json().catch(() => ({}));
-    if (patched.ok && existing.status !== "cancelled") return existing;
-    const { id, ...unclaimed } = body;
-    response = await fetch(EVENTS, { method: "POST", headers, body: JSON.stringify(unclaimed) });
+
+  for (let step = 0; step < GENERATION_TRIES; step += 1) {
+    const candidate = generation + step;
+    const id = eventIdFor(project, env, candidate);
+    const response = await insert(id);
+    if (response.ok) return { event: await response.json(), generation: candidate };
+    if (response.status !== 409) throw await failure(response);
+    const found = await readEvent(token, id);
+    // Not this project's event in this database (or a cancelled leftover): never take it over.
+    if (!belongsToProject(found, project, env)) continue;
+    const patched = await patch(id);
+    if (patched.ok) return { event: await patched.json(), generation: candidate };
   }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload?.error?.message || `Calendar request failed (${response.status})`);
-  return payload;
+  throw new Error("The calendar refused every available event id for this project");
 }
 
 /**
@@ -151,10 +191,11 @@ async function putEvent(token, body, eventId) {
  * is recorded on the project's calendar record, so a calendar problem cannot block a studio action.
  */
 export async function syncProjectDeadline(sr, project, { env = calendarEnv(), closed = false } = {}) {
-  const existing = await projectCalendarRecord(sr, project.id);
+  const existing = await projectCalendarRecord(sr, project.id, env);
   const current = deadlineOf(project);
   const target = closed ? null : current;
   const synced_at = new Date().toISOString();
+  const generation = existing?.generation ?? 0;
   const save = (data) =>
     upsert(sr, existing, {
       project_id: project.id,
@@ -162,6 +203,7 @@ export async function syncProjectDeadline(sr, project, { env = calendarEnv(), cl
       deadline_day: current?.day ?? "",
       deadline_kind: current?.kind ?? "",
       env,
+      generation,
       ...data,
     });
   const kept = { event_id: existing?.event_id ?? "", event_link: existing?.event_link ?? "" };
@@ -170,16 +212,23 @@ export async function syncProjectDeadline(sr, project, { env = calendarEnv(), cl
     if (!kept.event_id) return save({ status: "removed", ...kept, last_error: "", synced_at });
     try {
       await removeEvent(await tokenFor(sr), kept.event_id);
-      return save({ status: "removed", event_id: "", event_link: "", last_error: "", synced_at });
+      // The removed id stays in Google, so the next event for this project uses a fresh one.
+      return save({ status: "removed", event_id: "", event_link: "", generation: generation + 1, last_error: "", synced_at });
     } catch (error) {
       return save({ status: "failed", ...kept, last_error: message(error), synced_at });
     }
   }
 
   try {
-    const token = await tokenFor(sr);
-    const payload = await putEvent(token, deadlineEventBody(project, { env }), kept.event_id);
-    return await save({ status: "synced", event_id: payload.id, event_link: payload.htmlLink ?? "", last_error: "", synced_at });
+    const written = await writeEvent(await tokenFor(sr), project, env, { eventId: kept.event_id, generation });
+    return await save({
+      status: "synced",
+      event_id: written.event.id,
+      event_link: written.event.htmlLink ?? "",
+      generation: written.generation,
+      last_error: "",
+      synced_at,
+    });
   } catch (error) {
     return save({ status: "failed", ...kept, last_error: message(error), synced_at });
   }

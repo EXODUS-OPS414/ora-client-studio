@@ -258,6 +258,33 @@ export const deleteProductionItem = createServerFn({ method: "POST" })
     return { deleted: true };
   });
 
+/**
+ * Moves a project's pieces into a stage, for the dashboard board. Only production items move: the
+ * project's workflow status, approvals and payments are untouched, so a drag can never stand in for
+ * a guarded studio action.
+ */
+export const moveProjectStage = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ project_id: z.string().min(3).max(60), stage: z.enum(STAGE_VALUES) }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const project = await sr.entities.Project.get(data.project_id);
+    const ids = new Set(await assignedProjectIds(sr, lower(context.user.email)));
+    if (!canAccess(context.user, project, ids)) deny("You are not assigned to this project");
+    if (CLOSED_STATUSES.includes(project.status)) {
+      setResponseStatus(409);
+      throw Object.assign(new Error("This project is closed. Reopen it before moving its pieces."), { status: 409 });
+    }
+
+    const page = await sr.entities.ProductionItem.filter({ project_id: project.id }, { limit: 200 });
+    const items = (page.items ?? []).filter((item) => item.stage !== data.stage);
+    if (!items.length) {
+      return { moved: 0, message: "This project has no production pieces to move yet. Add them on the project page." };
+    }
+    await sr.entities.ProductionItem.bulkUpdate(items.map((item) => ({ id: item.id, stage: data.stage })));
+    return { moved: items.length };
+  });
+
 /* ------------------------------------------------------------------ */
 /* Assignments and artwork review                                      */
 /* ------------------------------------------------------------------ */
