@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
-import { OraLockup } from "@/components/landing/LandingHero";
+import { OraLockup } from "@/components/landing/OraLockup";
 
 /**
  * "Inside ORA" — the closing chapter of the homepage, on the same ivory paper as the hero:

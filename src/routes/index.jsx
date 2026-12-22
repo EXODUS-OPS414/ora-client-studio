@@ -1,14 +1,12 @@
 import { useRef } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
-import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/LandingHero";
+import { StudioMobileHero } from "@/components/landing/StudioMobileHero";
 import { DESKTOP_ROOM_URL, StudioDesktopHero } from "@/components/landing/StudioDesktopHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
-import { MenuButton } from "@/components/public/MenuButton";
-import { SERVICE_LIST } from "@/components/public/navigation";
 import { getPublicSettings } from "@/lib/public-settings-fns";
-import { CHAPTERS, EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
+import { EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   // The seasonal greeting is read on the server, so the hero paints with it already decided.
@@ -35,9 +33,8 @@ export const Route = createFileRoute("/")({
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap",
       },
-      // Each hero preloads only the photo its own layout shows.
-      ...HERO_PRELOAD.map((href) => ({ rel: "preload", as: "image", href, media: "(max-width: 1199px)" })),
-      { rel: "preload", as: "image", href: DESKTOP_ROOM_URL, media: "(min-width: 1200px)" },
+      // One photograph opens the page at every width: the room, in the stacked hero and the desktop one.
+      { rel: "preload", as: "image", href: DESKTOP_ROOM_URL },
     ],
   }),
   component: LandingPage,
@@ -47,10 +44,6 @@ const footerLink =
   "inline-flex min-h-[44px] items-center font-light underline decoration-ora-line-strong underline-offset-[6px] transition-colors hover:text-ora-text hover:decoration-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 const headerLink =
   "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
-// The menu trigger, styled to sit in the hero header like its neighbours.
-const heroMenuLink =
-  "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
-
 function AccountLink() {
   const { isAuthenticated, isLoadingAuth, user } = useAuth();
   if (isLoadingAuth) return <span className="w-16" />;
@@ -81,29 +74,14 @@ function LandingPage() {
         Skip to the project intake
       </a>
       <main>
-        {/* Below 1200px the existing hero; at 1200px and up the desktop composition. */}
+        {/* Below 1200px the same composition stacked for a phone or tablet; above it, the desktop one. */}
         <div className="ora9-legacy">
-          <LandingHero
+          <StudioMobileHero
             copy={HERO}
             seasonal={seasonal}
-            stages={CHAPTERS}
             exploreHref={EXPLORE_STUDIO_HREF}
             onBegin={begin}
-            services={SERVICE_LIST}
-            header={
-              <LandingHeader
-                exploreHref="/services"
-                exploreLabel="Services"
-                startLabel={HERO.startCta}
-                onStart={begin}
-                account={<AccountLink />}
-                menu={
-                  <MenuButton className={heroMenuLink} onStart={begin}>
-                    Menu
-                  </MenuButton>
-                }
-              />
-            }
+            account={<AccountLink />}
           />
         </div>
         <StudioDesktopHero exploreHref="/services" onBegin={begin} />

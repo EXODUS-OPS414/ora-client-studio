@@ -49,6 +49,14 @@
 }
 
 /* One measure, one gutter, one frame: every public page is built inside this. */
+/* The hero's own display face: Cormorant, the face the desktop hero is set in. */
+.hero-display {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-synthesis: none;
+}
+
 .pub-frame {
   width: 100%;
   max-width: 1320px;

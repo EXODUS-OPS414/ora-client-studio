@@ -8,7 +8,7 @@ const pad2 = (n) => String(n).padStart(2, "0");
 
 /**
  * Desktop: Frame 03's left brand panel — kicker, the chapters (completed ones can be
- * revisited), a window onto the atelier from Frame 06, and the closing line.
+ * revisited), a wash of the room the page opened on, and the closing line.
  */
 export function ChapterRail({ chapters, current, onJump, kicker, footer }) {
   return (
