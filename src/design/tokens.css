@@ -54,9 +54,9 @@
   --ora-nav-tracking: 0.08em; /* Inter 12.5px, 1px tracking — navigation */
   --ora-wide-tracking: 0.17em; /* Inter 12–13px, 2px tracking — kickers, step count */
 
-  /* Shape */
-  --ora-radius-field: 4px; /* Frame 03/04 inputs: 4–5px */
-  --ora-radius-button: 3px; /* Frame 03/04 CTA */
+  /* Shape — square throughout, as the desktop hero: nothing rounded competes with the rules. */
+  --ora-radius-field: 0px;
+  --ora-radius-button: 0px;
 
   /* Measure */
   --ora-gutter: clamp(20px, 4.2vw, 64px);

@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ActionLink } from "@/components/public/ActionLink";
 import { PageIntro } from "@/components/public/PageIntro";
 import { PublicShell } from "@/components/public/PublicShell";
 import { Section } from "@/components/public/Section";
+import { StartBand } from "@/components/public/StartBand";
 import { PROCESS_EXAMPLE, PROCESS_STEPS } from "@/components/public/process-content";
 
 export const Route = createFileRoute("/process")({
@@ -27,17 +27,29 @@ function ProcessPage() {
     <PublicShell>
       <PageIntro
         eyebrow="Our Process"
-        title="From inquiry to delivery"
+        index="02"
+        title={
+          <>
+            From inquiry <em>to delivery</em>
+          </>
+        }
         lead="Six steps, and the same studio accountable for all of them. An inquiry is not an order, and a quote is an estimate until you accept it."
       />
 
-      <div className="mx-auto w-full max-w-[1320px] px-[clamp(20px,4vw,60px)]">
+      <div className="pub-frame">
         <ol className="mt-[clamp(40px,6vw,72px)] border-t border-pub-line">
           {PROCESS_STEPS.map((step) => (
-            <li key={step.num} className="grid gap-4 border-b border-pub-line py-7 md:grid-cols-[auto_1fr_1.2fr] md:items-baseline md:gap-8">
-              <span className="text-[11px] tabular-nums uppercase tracking-[0.24em] text-pub-muted">{step.num}</span>
+            <li
+              key={step.num}
+              className="grid gap-4 border-b border-pub-line py-7 md:grid-cols-[auto_1fr_1.2fr] md:items-baseline md:gap-8"
+            >
+              <span className="font-ora-display text-[clamp(1.5rem,2.2vw,2.1rem)] leading-none tabular-nums text-pub-oak">
+                {step.num}
+              </span>
               <div>
-                <h2 className="font-ora-display text-[clamp(24px,2.6vw,32px)] leading-[1.1]">{step.label}</h2>
+                <h2 className="font-ora-display text-[clamp(1.5rem,2.6vw,2.1rem)] leading-[1.02] tracking-[-0.02em]">
+                  {step.label}
+                </h2>
                 <p className="mt-1.5 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted">{step.owner}</p>
               </div>
               <div>
@@ -52,29 +64,30 @@ function ProcessPage() {
         </ol>
       </div>
 
-      <Section title={PROCESS_EXAMPLE.title} intro={PROCESS_EXAMPLE.intro}>
-        <div className="grid gap-10 border-t border-pub-line pt-8 md:grid-cols-2 md:gap-16">
-          {[PROCESS_EXAMPLE.branded, PROCESS_EXAMPLE.custom].map((path) => (
-            <div key={path.label}>
-              <h3 className="text-[11px] uppercase tracking-[0.24em] text-pub-muted">{path.label}</h3>
-              <ol className="mt-4 space-y-3 text-[15px] leading-[1.6]">
-                {path.lines.map((line) => (
-                  <li key={line} className="border-t border-pub-line pt-3">
-                    {line}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
-        </div>
-      </Section>
+      <div className="mt-[clamp(32px,4vw,56px)]">
+        <Section tone="ink" index="01" title={PROCESS_EXAMPLE.title} intro={PROCESS_EXAMPLE.intro}>
+          <div className="grid gap-10 border-t border-ora-cream/15 pt-8 md:grid-cols-2 md:gap-16">
+            {[PROCESS_EXAMPLE.branded, PROCESS_EXAMPLE.custom].map((path) => (
+              <div key={path.label}>
+                <h3 className="text-[11px] uppercase tracking-[0.24em] text-ora-champagne">{path.label}</h3>
+                <ol className="mt-4 space-y-3 text-[15px] leading-[1.6] text-ora-cream">
+                  {path.lines.map((line) => (
+                    <li key={line} className="border-t border-ora-cream/15 pt-3">
+                      {line}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </Section>
+      </div>
 
-      <div className="mx-auto w-full max-w-[1320px] px-[clamp(20px,4vw,60px)] pb-[clamp(48px,7vw,96px)]">
-        <div className="border-t border-pub-line pt-8">
-          <ActionLink to="/" hash="begin">
-            Start a Project
-          </ActionLink>
-        </div>
+      <div className="mt-[clamp(48px,7vw,96px)]">
+        <StartBand
+          title="The first step is the only one you take alone."
+          body="Send the idea and the date. The studio reads it, checks it against how we work, and tells you plainly what comes next."
+        />
       </div>
     </PublicShell>
   );

@@ -77,6 +77,11 @@ export default {
   				muted: 'var(--pub-muted)',
   				line: 'var(--pub-line)',
   				'line-strong': 'var(--pub-line-strong)',
+  				accent: 'var(--pub-accent)',
+  				oak: 'var(--pub-oak)',
+  				deep: 'var(--pub-deep)',
+  				'on-deep': 'var(--pub-on-deep)',
+  				'on-deep-muted': 'var(--pub-on-deep-muted)',
   				focus: 'var(--pub-focus)',
   				error: 'var(--pub-error)',
   				success: 'var(--pub-success)'

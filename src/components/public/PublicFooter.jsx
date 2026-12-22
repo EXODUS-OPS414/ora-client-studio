@@ -4,19 +4,21 @@ import { MessageStudio } from "./MessageStudio";
 import { SERVICE_LIST } from "./navigation";
 
 const linkClass =
-  "inline-flex min-h-[40px] items-center text-[13px] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus";
-const heading = "text-[10.5px] uppercase tracking-[0.24em] text-pub-muted";
+  "inline-flex min-h-[40px] items-center text-[13px] text-ora-muted transition-colors hover:text-ora-parchment focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus";
+const heading = "text-[10.5px] uppercase tracking-[0.24em] text-ora-champagne";
 
-/** The shared public footer: the same destinations as the menu, plus the studio's contact form. */
+/** The shared public footer: the espresso band that closes every page, as the homepage does. */
 export function PublicFooter() {
   return (
-    <footer className="mt-[clamp(56px,8vw,112px)] border-t border-pub-line">
-      <div className="mx-auto grid w-full max-w-[1320px] gap-10 px-[clamp(20px,4vw,60px)] py-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr]">
+    <footer className="pub-band mt-[clamp(56px,8vw,112px)]">
+      <div className="pub-frame grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr]">
         <div>
           <Link to="/" aria-label="ORA Collective Studios — home">
-            <Wordmark />
+            <Wordmark tone="light" />
           </Link>
-          <p className="mt-5 font-ora-display text-[22px] leading-[1.25]">Ideation to Creation.</p>
+          <p className="mt-5 font-ora-display text-[22px] italic leading-[1.25] text-ora-parchment">
+            Ideation to Creation.
+          </p>
         </div>
 
         <nav aria-label="Services">
@@ -67,7 +69,7 @@ export function PublicFooter() {
         </nav>
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-1 border-t border-pub-line px-[clamp(20px,4vw,60px)] py-6 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted sm:flex-row sm:justify-between">
+      <div className="pub-frame flex flex-col gap-1 border-t border-ora-cream/15 py-6 text-[10.5px] uppercase tracking-[0.2em] text-ora-muted sm:flex-row sm:justify-between">
         <p>© {new Date().getFullYear()} ORA Collective Studios</p>
         <p>Every inquiry is read by a person</p>
       </div>

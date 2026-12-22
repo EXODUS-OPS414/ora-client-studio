@@ -3,19 +3,140 @@
  * character onto the inner public pages (services, process, about, sign-in).
  *
  * Values are plain hex (not HSL channels) so they can be used directly with Tailwind's
- * `pub-*` colours in tailwind.config.js. The homepage keeps its own espresso `--ora-*` tokens.
+ * `pub-*` colours in tailwind.config.js. The homepage keeps its own espresso `--ora-*` tokens;
+ * the dark bands here reuse them so a page and the homepage are lit by the same light.
  */
 :root {
   --pub-canvas: #f6f4ed; /* warm ivory page */
-  --pub-plane: #eae6dd; /* secondary plane / limestone */
+  --pub-plane: #ece7dc; /* secondary plane / limestone */
   --pub-field: #fffefa; /* input surface */
   --pub-ink: #211a15; /* primary ink */
   --pub-muted: #5b534a; /* supporting copy */
   --pub-line: #cdc6ba; /* quiet separator */
   --pub-line-strong: #766d62; /* essential control boundary */
+  --pub-accent: #b39a6b; /* champagne: rules, arrows, underlines — decoration only */
+  --pub-oak: #7d6238; /* the same oak, darkened to read as text on ivory (5.8:1) */
+  --pub-deep: #17110e; /* espresso band — the homepage's surface */
+  --pub-on-deep: #f2ede7;
+  --pub-on-deep-muted: #b8ac9f;
   --pub-focus: #704322; /* focus ring */
   --pub-error: #902f26;
   --pub-success: #315b40;
+}
+
+/*
+ * The intake (#begin) stands on the same ivory paper as the landing hero instead of its own
+ * espresso room: the same daylight, ink and oak, so the walk from the hero into the first
+ * question reads as one continuous page. Every intake component already reads these tokens, so
+ * the surface is remapped here and the form's structure and behaviour stay untouched.
+ */
+#begin {
+  border-top: 1px solid var(--pub-line); /* the seam between the hero and the first question */
+  --ora-surface: 47 34% 95%; /* ivory canvas */
+  --ora-panel: 41 30% 89%; /* limestone panel, the rail behind the questions */
+  --ora-field: 45 60% 99%; /* near-white field */
+  --ora-raised: 41 30% 89%; /* selected tile */
+  --ora-line: 38 16% 77%;
+  --ora-line-strong: 33 9% 42%;
+  --ora-champagne: 36 38% 36%; /* oak: numerals, rules, the one filled control */
+  --ora-cream: 25 22% 11%; /* placeholders and quiet text are ink on paper */
+  --ora-parchment: 25 22% 11%;
+  --ora-text: 25 22% 11%;
+  --ora-muted: 31 10% 32%;
+  --ora-on-champagne: 40 33% 96%;
+  --ora-error: 5 58% 36%;
+  --ora-focus: 25 54% 29%;
+}
+
+/* One measure, one gutter, one frame: every public page is built inside this. */
+.pub-frame {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 60px);
+}
+
+/* ---------------------------------------------------------------- masthead */
+
+.pub-masthead {
+  padding-top: clamp(34px, 5.5vw, 76px);
+}
+
+.pub-eyebrow {
+  font-family: var(--ora-font-text);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--pub-muted);
+}
+
+/* The chapter numeral, set in display type like the homepage's 01 02 03. */
+.pub-numeral {
+  font-family: var(--ora-font-display);
+  font-size: clamp(1.05rem, 1.4vw, 1.3rem);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--pub-oak);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pub-title {
+  margin: 0;
+  font-family: var(--ora-font-display);
+  font-weight: 400;
+  font-size: clamp(2.7rem, 7.4vw, 6.6rem);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.pub-title em {
+  font-style: italic;
+}
+
+.pub-lead {
+  max-width: 44ch;
+  font-family: var(--ora-font-text);
+  font-size: clamp(1rem, 1.1vw, 1.0625rem);
+  line-height: 1.62;
+  color: var(--pub-muted);
+}
+
+/* ------------------------------------------------------------------ bands */
+
+.pub-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--pub-deep);
+  color: var(--pub-on-deep);
+}
+
+/* ---------------------------------------------------------------- motion */
+
+/* A quiet entrance, CSS only so it plays before hydration. */
+.pub-rise {
+  opacity: 0;
+  transform: translateY(0.5rem);
+  animation: pub-rise 720ms var(--ora-ease) forwards;
+  animation-delay: calc(var(--pub-i, 0) * 70ms + 60ms);
+}
+
+@keyframes pub-rise {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pub-rise {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
 }
 
 /* The menu is a full-height editorial surface, not a floating card. */

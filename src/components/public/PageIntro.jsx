@@ -1,12 +1,23 @@
-/** The opening block of an inner public page: eyebrow, display heading and one lead paragraph. */
-export function PageIntro({ eyebrow, title, lead, children }) {
+import { cn } from "@/lib/utils";
+
+/**
+ * The opening block of an inner public page: the eyebrow and chapter numeral on one hairline,
+ * then one very large display line with the lead set beside it. Every inner page opens this
+ * way, so the whole site reads as one publication rather than a set of separate pages.
+ */
+export function PageIntro({ eyebrow, index, title, lead, children, className }) {
   return (
-    <header className="mx-auto w-full max-w-[1320px] px-[clamp(20px,4vw,60px)] pt-[clamp(44px,6vw,88px)]">
-      {eyebrow ? <p className="text-[11px] uppercase tracking-[0.24em] text-pub-muted">{eyebrow}</p> : null}
-      <h1 className="mt-4 max-w-[18ch] font-ora-display text-[clamp(44px,6vw,88px)] font-normal leading-[1.02]">{title}</h1>
-      {lead ? (
-        <p className="mt-6 max-w-[58ch] text-[16px] leading-[1.6] text-pub-muted sm:text-[17px]">{lead}</p>
-      ) : null}
+    <header className={cn("pub-frame pub-masthead", className)}>
+      <div className="flex items-baseline justify-between gap-6 border-b border-pub-line pb-4">
+        {eyebrow ? <p className="pub-eyebrow">{eyebrow}</p> : <span />}
+        {index ? <span className="pub-numeral">{index}</span> : null}
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+        <h1 className="pub-title">{title}</h1>
+        {lead ? <p className="pub-lead lg:pb-3">{lead}</p> : null}
+      </div>
+
       {children}
     </header>
   );
