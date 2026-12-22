@@ -35,7 +35,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
 
         {/* Tall enough to hold the lock-up and the headline on a phone, shorter on a tablet so the
             photograph is cropped less and the form below it stays in reach. */}
-        <div className="flex min-h-[68svh] flex-col px-6 pb-10 pt-6 sm:min-h-[54svh] sm:px-10 sm:pt-8">
+        <div className="flex min-h-[68svh] flex-col px-6 pb-10 pt-6 landscape:min-h-[80svh] sm:min-h-[54svh] sm:px-10 sm:pt-8">
           <div className="flex items-center justify-between gap-4">
             <a
               href="/"
@@ -52,11 +52,13 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
             </div>
           </div>
 
-          <div className="mt-auto">
+          {/* The type takes the open right side of the frame, as it does on the desktop hero, so a
+              rotated phone no longer stacks it over the busiest part of the photograph. */}
+          <div className="mt-auto ml-auto max-w-[26ch] text-right">
             <p className="text-[11px] uppercase tracking-[0.26em] text-ora-champagne">Apparel design studio</p>
             <h1
               id="ora-hook"
-              className="hero-display mt-4 text-[clamp(2.9rem,13.5vw,5.2rem)] leading-[0.95] text-ora-cream"
+              className="hero-display mt-4 text-[clamp(2.6rem,12vw,5.2rem)] leading-[0.95] text-ora-cream"
             >
               <span className="block italic">Ideation to</span>
               <span className="block">Creation.</span>
@@ -88,20 +90,22 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
           </Link>
         </div>
 
-        <ul className="mt-10 grid gap-px border-t border-pub-line bg-pub-line sm:grid-cols-2">
+        {/* One door per row, the arrow beside its own name: in landscape a two-column split left the
+            arrow stranded against the divider and the second name crowding it. */}
+        <ul className="mt-10 border-t border-pub-line">
           {SERVICE_LIST.map((service) => (
-            <li key={service.key} className="bg-pub-canvas pt-5">
-              <Link to={service.to} className="group flex items-start justify-between gap-4">
-                <span>
-                  <span className="block text-[13px] uppercase tracking-[0.16em]">{service.name}</span>
-                  <span className="mt-1.5 block max-w-[32ch] text-[13px] leading-relaxed text-pub-muted">
-                    {service.lead}
-                  </span>
+            <li key={service.key} className="border-b border-pub-line">
+              <Link to={service.to} className="group block py-4">
+                <span className="inline-flex items-center gap-2 text-[13px] uppercase tracking-[0.16em]">
+                  {service.name}
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-pub-oak transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  />
                 </span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-pub-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                />
+                <span className="mt-1.5 block max-w-[34ch] text-[13px] leading-relaxed text-pub-muted">
+                  {service.lead}
+                </span>
               </Link>
             </li>
           ))}
