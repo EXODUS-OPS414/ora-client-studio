@@ -52,7 +52,7 @@
   --ora-chapter-size: clamp(2.6rem, 5.2vw, 4.6rem); /* "Let's begin." — 74px desktop, 60px mobile */
   --ora-label-tracking: 0.11em; /* Inter 12px, 1.3px tracking — field labels */
   --ora-nav-tracking: 0.08em; /* Inter 12.5px, 1px tracking — navigation */
-  --ora-wide-tracking: 0.17em; /* Inter 12–13px, 2px tracking — kickers, step count */
+  --ora-wide-tracking: 0.14em; /* Inter 12–13px, 1.7px tracking — kickers, step count */
 
   /* Shape — square throughout, as the desktop hero: nothing rounded competes with the rules. */
   --ora-radius-field: 0px;

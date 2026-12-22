@@ -21,7 +21,7 @@ export function StartBand({ title, body, service }) {
         </div>
 
         <div className="lg:pb-2">
-          <p className="max-w-[38ch] text-[15px] leading-[1.62] text-pub-muted">{body}</p>
+          <p className="max-w-[38ch] text-[16px] leading-[1.62] text-pub-muted">{body}</p>
           <Link
             to="/"
             hash="begin"

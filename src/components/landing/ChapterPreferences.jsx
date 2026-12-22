@@ -52,7 +52,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
   const designNumber = showsDesignCount ? take() : "";
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       {asksStage(draft) ? (
         <Question
           id="q-process_stage"
@@ -96,7 +96,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
           error={errors.services}
         >
           {suggestedList.length ? (
-            <p className="mb-2.5 text-[11.5px] uppercase tracking-ora-label text-ora-champagne">
+            <p className="mb-3 text-[12px] uppercase tracking-ora-label text-ora-champagne">
               Recommended for your project
             </p>
           ) : null}

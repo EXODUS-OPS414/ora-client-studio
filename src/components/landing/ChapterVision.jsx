@@ -59,7 +59,7 @@ export function ChapterVision({
   const reorderStart = showsReorder ? step + 1 : 0;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       {/* The door: everything after this question is written for the avenue it opens. */}
       {linked ? (
         <div id="q-avenue" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-ora-line pb-5">

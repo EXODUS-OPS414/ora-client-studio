@@ -54,7 +54,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
             value={form.name}
             onChange={set("name")}
             autoComplete="name"
-            className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[15px] focus:border-foreground focus:outline-none"
+            className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[16px] focus:border-foreground focus:outline-none"
           />
         </div>
         <div>
@@ -67,7 +67,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
             value={form.email}
             onChange={set("email")}
             autoComplete="email"
-            className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[15px] focus:border-foreground focus:outline-none"
+            className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[16px] focus:border-foreground focus:outline-none"
           />
         </div>
       </div>
@@ -81,7 +81,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
           onChange={set("message")}
           rows={4}
           placeholder="What would you like to ask the studio?"
-          className="mt-1.5 w-full border border-border bg-card px-3 py-3 text-[15px] leading-relaxed focus:border-foreground focus:outline-none"
+          className="mt-1.5 w-full border border-border bg-card px-3 py-3 text-[16px] leading-relaxed focus:border-foreground focus:outline-none"
         />
       </div>
       <input

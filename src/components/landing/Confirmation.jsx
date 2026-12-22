@@ -27,11 +27,11 @@ export const Confirmation = forwardRef(function Confirmation(
       <h2
         ref={ref}
         tabIndex={-1}
-        className="mt-6 max-w-[24ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
+        className="mt-6 max-w-[24ch] font-ora-display text-ora-chapter font-medium text-ora-text [text-wrap:balance] focus:outline-none"
       >
         Your project has been received.
       </h2>
-      <p className="mt-4 max-w-[42ch] text-[15.5px] font-light leading-relaxed text-ora-text/90">
+      <p className="mt-4 max-w-[42ch] text-[16px] font-light leading-relaxed text-ora-text/90">
         Thank you for sharing your vision with ORA.
       </p>
 
@@ -63,7 +63,7 @@ export const Confirmation = forwardRef(function Confirmation(
           <li key={step.title} className="border-t border-ora-line pt-5">
             <span className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">0{i + 1}</span>
             <p className="mt-3 font-ora-display text-[24px] font-medium leading-tight">{step.title}</p>
-            <p className="mt-2 text-[13.5px] font-light leading-relaxed text-ora-muted">{step.body}</p>
+            <p className="mt-2 text-[14px] font-light leading-relaxed text-ora-muted">{step.body}</p>
           </li>
         ))}
       </ol>

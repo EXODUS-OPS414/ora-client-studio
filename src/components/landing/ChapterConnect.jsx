@@ -1,4 +1,4 @@
-import { Phone } from "lucide-react";
+import { Check, Phone } from "lucide-react";
 import { TextField } from "@/components/landing/primitives";
 import { cn } from "@/lib/utils";
 import { CONNECT_COPY } from "@/features/intake/content";
@@ -6,11 +6,26 @@ import { effectiveAudience, orgNameChapter } from "@/features/intake/schema";
 
 const choice = (active) =>
   cn(
-    "inline-flex min-h-[46px] items-center rounded-ora-field border px-4 text-[13.5px] transition-colors",
+    "inline-flex min-h-[46px] items-center gap-2 rounded-ora-field border px-4 text-[14px] transition-colors duration-ora-fast",
     active
       ? "border-ora-champagne bg-ora-raised text-ora-text"
-      : "border-ora-line-strong/70 bg-ora-field text-ora-muted hover:border-ora-champagne/60",
+      : "border-ora-line-strong/70 bg-ora-field text-ora-muted hover:border-ora-champagne/60 hover:bg-ora-raised/40",
   );
+
+/** The same check mark the tiles use, holding its box so the pill never changes width. */
+function ChoiceMark({ active }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex h-3.5 w-3.5 shrink-0 items-center justify-center transition-opacity duration-ora-fast",
+        active ? "opacity-100" : "opacity-0",
+      )}
+    >
+      <Check className="h-3.5 w-3.5 text-ora-champagne" strokeWidth={2.25} />
+    </span>
+  );
+}
 
 /** Chapter III: where we reply, how to reach you, and the read-back before sending. */
 export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onChange, onHoneypot, studioPhone }) {
@@ -67,15 +82,17 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
 
       <fieldset className="min-w-0">
         <legend className="text-[12px] uppercase tracking-ora-label text-ora-champagne">How should we reply?</legend>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={choice(draft.preferred_contact === "email")} onClick={() => onChange({ preferred_contact: "email" })} aria-pressed={draft.preferred_contact === "email"}>
+            <ChoiceMark active={draft.preferred_contact === "email"} />
             By email
           </button>
           <button type="button" className={choice(draft.preferred_contact === "phone")} onClick={() => onChange({ preferred_contact: "phone" })} aria-pressed={draft.preferred_contact === "phone"}>
+            <ChoiceMark active={draft.preferred_contact === "phone"} />
             Call me
           </button>
         </div>
-        <p className="mt-3 max-w-[62ch] text-[12.5px] font-light leading-relaxed text-ora-muted">
+        <p className="mt-3 max-w-[62ch] text-[14px] font-light leading-relaxed text-ora-muted">
           {copy.phoneAssist}
           {studioPhone ? (
             <a href={`tel:${studioPhone}`} className="ml-1 inline-flex items-center gap-1.5 text-ora-text underline decoration-ora-champagne decoration-2 underline-offset-4">
@@ -97,8 +114,8 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
       {review}
 
       <div className="max-w-[62ch] space-y-2">
-        <p className="text-[13px] font-light leading-relaxed text-ora-text/90">{copy.consent}</p>
-        <p className="text-[12.5px] font-light leading-relaxed text-ora-muted">{copy.submitNote}</p>
+        <p className="text-[14px] font-light leading-relaxed text-ora-text/90">{copy.consent}</p>
+        <p className="text-[13.5px] font-light leading-relaxed text-ora-muted">{copy.submitNote}</p>
       </div>
     </div>
   );

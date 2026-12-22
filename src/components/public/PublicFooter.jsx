@@ -5,7 +5,7 @@ import { SERVICE_LIST } from "./navigation";
 
 const linkClass =
   "inline-flex min-h-[40px] items-center text-[13px] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus";
-const heading = "text-[10.5px] uppercase tracking-[0.24em] text-pub-oak";
+const heading = "text-[12px] uppercase tracking-[0.14em] text-pub-oak";
 
 /** The shared public footer, kept in the same light as the page it closes. */
 export function PublicFooter() {
@@ -69,7 +69,7 @@ export function PublicFooter() {
         </nav>
       </div>
 
-      <div className="pub-frame flex flex-col gap-1 border-t border-pub-line py-6 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted sm:flex-row sm:justify-between">
+      <div className="pub-frame flex flex-col gap-1 border-t border-pub-line py-6 text-[12px] uppercase tracking-[0.14em] text-pub-muted sm:flex-row sm:justify-between">
         <p>© {new Date().getFullYear()} ORA Collective Studios</p>
         <p>Every inquiry is read by a person</p>
       </div>

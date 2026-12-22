@@ -22,7 +22,7 @@ export function ActionLink({ to, hash, href, children, className, quiet = false 
           {children}
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-pub-accent transition-transform duration-200 group-hover:scale-x-105"
+            className="absolute inset-x-0 bottom-0 h-[2px] bg-pub-accent transition-colors duration-200 group-hover:bg-pub-oak"
           />
         </span>
       )}

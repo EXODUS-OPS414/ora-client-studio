@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Field({ id, label, hint, error, required, optionalLabel = "optional", children }) {
@@ -13,10 +14,10 @@ export function Field({ id, label, hint, error, required, optionalLabel = "optio
           <span className="text-[11px] font-normal text-muted-foreground">{optionalLabel}</span>
         ) : null}
       </label>
-      {hint ? <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{hint}</p> : null}
-      <div className="mt-2">{children}</div>
+      {hint ? <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{hint}</p> : null}
+      <div className="mt-3">{children}</div>
       {error ? (
-        <p role="alert" className="mt-1.5 text-[11.5px] text-destructive">
+        <p role="alert" className="mt-2 text-[13px] text-destructive">
           {error}
         </p>
       ) : null}
@@ -24,8 +25,10 @@ export function Field({ id, label, hint, error, required, optionalLabel = "optio
   );
 }
 
+// 16px keeps iOS from zooming the viewport when a client taps a field; the 48px height is the
+// touch target. Both matter most on the portal forms a client fills in on a phone.
 const control =
-  "min-h-[48px] w-full border border-border bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground/70 focus:border-foreground focus:outline-none focus:ring-0";
+  "min-h-[48px] w-full border border-border bg-card px-3 text-[16px] text-foreground transition-colors duration-150 placeholder:text-muted-foreground/70 focus:border-foreground focus:outline-none focus:ring-0";
 
 export function TextInput({ className, ...props }) {
   return <input {...props} className={cn(control, className)} />;
@@ -68,12 +71,21 @@ export function ChipGroup({ options, value = [], onChange, multiple = true, labe
             aria-pressed={active}
             onClick={() => toggle(option)}
             className={cn(
-              "min-h-[40px] border px-3 text-[12.5px] transition-colors",
+              "inline-flex min-h-[44px] items-center gap-2 border px-3 text-[13.5px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               active
-                ? "border-foreground bg-foreground text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                ? "border-pub-oak bg-secondary text-foreground"
+                : "border-border bg-card text-muted-foreground hover:border-pub-oak/60 hover:text-foreground",
             )}
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex h-3.5 w-3.5 shrink-0 items-center justify-center transition-opacity duration-150",
+                active ? "opacity-100" : "opacity-0",
+              )}
+            >
+              <Check className="h-3.5 w-3.5 text-pub-oak" strokeWidth={2.25} />
+            </span>
             {option}
           </button>
         );

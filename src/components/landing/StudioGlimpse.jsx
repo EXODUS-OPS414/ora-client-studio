@@ -54,7 +54,7 @@ export function StudioGlimpse({ copy, onBegin }) {
       <div className="mx-auto w-full max-w-[1280px] px-6 py-24 sm:px-10 lg:px-16 lg:py-32">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-20">
           <div>
-            <p className="flex items-baseline gap-4 text-[11.5px] uppercase tracking-[0.26em] text-pub-muted">
+            <p className="flex items-baseline gap-4 text-[12px] uppercase tracking-[0.14em] text-pub-muted">
               <span aria-hidden="true" className="h-px w-10 self-center bg-pub-oak" />
               {copy.eyebrow}
             </p>
@@ -69,7 +69,7 @@ export function StudioGlimpse({ copy, onBegin }) {
           <ol className="grid gap-px bg-pub-line sm:grid-cols-2">
             {copy.pillars.map((pillar) => (
               <li key={pillar.title} className="bg-pub-canvas p-7 sm:p-8">
-                <span className="text-[12px] tabular-nums tracking-[0.2em] text-pub-oak">{pillar.numeral}</span>
+                <span className="text-[12px] tabular-nums tracking-[0.14em] text-pub-oak">{pillar.numeral}</span>
                 <p className="mt-6 font-display text-[clamp(1.6rem,2.2vw,2rem)] leading-none">{pillar.title}</p>
                 <p className="mt-3 max-w-[34ch] text-[13.5px] leading-relaxed text-pub-muted">{pillar.body}</p>
               </li>
@@ -88,7 +88,7 @@ export function StudioGlimpse({ copy, onBegin }) {
               className="group flex flex-col justify-between gap-8 bg-pub-canvas px-6 py-8 transition-colors hover:bg-pub-plane focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pub-focus"
             >
               <span className="flex items-baseline justify-between gap-4">
-                <span className="text-[11px] tabular-nums tracking-[0.2em] text-pub-oak">{door.numeral}</span>
+                <span className="text-[12px] tabular-nums tracking-[0.14em] text-pub-oak">{door.numeral}</span>
                 <ArrowUpRight
                   aria-hidden="true"
                   className="h-4 w-4 text-pub-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"

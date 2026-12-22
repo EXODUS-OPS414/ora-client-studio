@@ -75,11 +75,11 @@ export function MenuButton({ className, style, children = "Menu", onStart }) {
       <dialog ref={dialogRef} className="ora-menu" aria-label="Menu" onClose={handleClosed}>
         <div className="flex min-h-full flex-col px-[clamp(20px,6vw,64px)] py-7">
           <div className="flex items-center justify-between border-b border-pub-line pb-5">
-            <p className="text-[11px] uppercase tracking-[0.24em] text-pub-muted">Menu</p>
+            <p className="text-[12px] uppercase tracking-[0.14em] text-pub-muted">Menu</p>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex min-h-[44px] items-center border border-pub-ink px-4 text-[11px] uppercase tracking-[0.18em] transition-colors hover:bg-pub-ink hover:text-pub-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
+              className="inline-flex min-h-[44px] items-center border border-pub-ink px-4 text-[12px] uppercase tracking-[0.14em] transition-colors duration-200 hover:bg-pub-ink hover:text-pub-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
             >
               Close
             </button>
@@ -140,7 +140,7 @@ export function MenuButton({ className, style, children = "Menu", onStart }) {
             </ul>
           </nav>
 
-          <p className="mt-10 text-[10.5px] uppercase tracking-[0.24em] text-pub-muted">
+          <p className="mt-10 text-[12px] uppercase tracking-[0.14em] text-pub-muted">
             ORA Collective Studios · Ideation to Creation.
           </p>
         </div>

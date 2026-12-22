@@ -8,20 +8,20 @@
  */
 :root {
   --pub-canvas: #f6f4ed; /* warm ivory page */
-  --pub-plane: #ece7dc; /* secondary plane / limestone */
+  --pub-plane: #eae6dd; /* limestone: secondary plane */
   --pub-field: #fffefa; /* input surface */
   --pub-ink: #211a15; /* primary ink */
-  --pub-muted: #5b534a; /* supporting copy */
-  --pub-line: #cdc6ba; /* quiet separator */
+  --pub-muted: #625c54; /* supporting copy — 6.0:1 on ivory */
+  --pub-line: #d5cec1; /* subtle divider */
   --pub-line-strong: #766d62; /* essential control boundary */
   --pub-accent: #b39a6b; /* champagne: rules, arrows, underlines — decoration only */
-  --pub-oak: #7d6238; /* the same oak, darkened to read as text on ivory (5.8:1) */
+  --pub-oak: #80643d; /* aged bronze: progress, selected choices, important interactions — 5.0:1 on ivory */
   --pub-deep: #17110e; /* espresso band — the homepage's surface */
   --pub-on-deep: #f2ede7;
   --pub-on-deep-muted: #b8ac9f;
   --pub-focus: #704322; /* focus ring */
-  --pub-error: #902f26;
-  --pub-success: #315b40;
+  --pub-error: #8d3934; /* oxblood — genuine errors only (6.9:1) */
+  --pub-success: #466048; /* olive — confirmed completion (6.3:1) */
 }
 
 /*
@@ -32,20 +32,28 @@
  */
 #begin {
   border-top: 1px solid var(--pub-line); /* the seam between the hero and the first question */
-  --ora-surface: 47 34% 95%; /* ivory canvas */
-  --ora-panel: 41 30% 89%; /* limestone panel, the rail behind the questions */
+  --ora-surface: 47 33% 95%; /* warm ivory #F6F4ED */
+  --ora-panel: 42 24% 89%; /* limestone #EAE6DD, the rail behind the questions */
   --ora-field: 45 60% 99%; /* near-white field */
-  --ora-raised: 41 30% 89%; /* selected tile */
-  --ora-line: 38 16% 77%;
-  --ora-line-strong: 33 9% 42%;
-  --ora-champagne: 36 38% 36%; /* oak: numerals, rules, the one filled control */
+  --ora-raised: 42 24% 89%; /* selected tile: a warm limestone tint, never a shadow */
+  --ora-line: 39 19% 80%; /* subtle divider #D5CEC1 */
+  --ora-line-strong: 33 9% 42%; /* control boundary, ≥ 3:1 on every surface */
+  --ora-champagne: 35 35% 37%; /* aged bronze #80643D: progress, selected choices, the one filled control */
   --ora-cream: 25 22% 11%; /* placeholders and quiet text are ink on paper */
   --ora-parchment: 25 22% 11%;
-  --ora-text: 25 22% 11%;
-  --ora-muted: 31 10% 32%;
+  --ora-text: 25 22% 11%; /* espresso #211A15 */
+  --ora-muted: 34 8% 36%; /* supporting text #625C54 — 6.0:1 on ivory */
   --ora-on-champagne: 40 33% 96%;
-  --ora-error: 5 58% 36%;
+  --ora-error: 3 46% 38%; /* oxblood #8D3934 — 6.9:1 */
   --ora-focus: 25 54% 29%;
+}
+
+/*
+ * A question that failed validation marks its unanswered options too, so the error is not
+ * carried by the message text alone. A chosen option keeps its bronze border.
+ */
+[aria-invalid="true"] .ora-selectable {
+  border-color: hsl(var(--ora-error) / 0.6);
 }
 
 /* One measure, one gutter, one frame: every public page is built inside this. */
@@ -54,22 +62,22 @@
  * built from the shared tokens, so the surface is remapped once here instead of page by page.
  */
 .portal-shell {
-  --background: 47 34% 95%; /* ivory canvas */
-  --foreground: 25 22% 11%; /* espresso ink */
+  --background: 47 33% 95%; /* warm ivory #F6F4ED */
+  --foreground: 25 22% 11%; /* espresso ink #211A15 */
   --card: 45 60% 99%;
   --card-foreground: 25 22% 11%;
   --popover: 45 60% 99%;
   --popover-foreground: 25 22% 11%;
-  --muted: 41 30% 89%;
-  --muted-foreground: 31 10% 32%;
-  --secondary: 41 30% 89%;
+  --muted: 42 24% 89%; /* limestone #EAE6DD */
+  --muted-foreground: 34 8% 36%; /* supporting text #625C54 */
+  --secondary: 42 24% 89%;
   --secondary-foreground: 25 22% 11%;
-  --accent: 41 30% 89%;
+  --accent: 42 24% 89%;
   --accent-foreground: 25 22% 11%;
   --primary: 25 22% 11%;
   --primary-foreground: 40 33% 96%;
-  --border: 38 16% 77%;
-  --input: 38 16% 77%;
+  --border: 39 19% 80%; /* subtle divider #D5CEC1 */
+  --input: 39 19% 80%;
   --ring: 25 54% 29%;
 }
 

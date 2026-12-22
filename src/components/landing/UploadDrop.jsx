@@ -17,7 +17,7 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
         <p id={`${id}-label`} className="text-[12px] uppercase tracking-ora-label text-ora-champagne">
           {copy.label} <span className="ml-1">(optional)</span>
         </p>
-        <span className="text-[11.5px] tabular-nums text-ora-muted">
+        <span className="text-[12px] tabular-nums text-ora-muted">
           {files.length}/{maxFiles}
         </span>
       </div>
@@ -45,7 +45,7 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] text-ora-text">
+          <p className="text-[16px] text-ora-text">
             {busy ? `Uploading ${busy} file${busy > 1 ? "s" : ""} privately…` : "Drop files here, or browse."}
           </p>
           <p id={`${id}-hint`} className="mt-1 text-[12.5px] font-light leading-relaxed text-ora-muted">
@@ -86,7 +86,7 @@ export function UploadDrop({ id, copy, accept, files, busy, error, maxFiles, onA
               <span className="flex min-w-0 items-center gap-3">
                 <FileText className="h-4 w-4 shrink-0 text-ora-champagne" aria-hidden="true" strokeWidth={1.6} />
                 <span className="truncate text-[13px] text-ora-text">{file.file_name}</span>
-                <span className="shrink-0 text-[11.5px] text-ora-muted">{formatBytes(file.size)}</span>
+                <span className="shrink-0 text-[12px] text-ora-muted">{formatBytes(file.size)}</span>
               </span>
               <button
                 type="button"

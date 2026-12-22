@@ -55,7 +55,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
           {/* The type takes the open right side of the frame, as it does on the desktop hero, so a
               rotated phone no longer stacks it over the busiest part of the photograph. */}
           <div className="mt-auto ml-auto max-w-[26ch] text-right">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-ora-champagne">Apparel design studio</p>
+            <p className="text-[12px] uppercase tracking-[0.14em] text-ora-champagne">Apparel design studio</p>
             <h1
               id="ora-hook"
               className="hero-display mt-4 text-[clamp(2.6rem,12vw,5.2rem)] leading-[0.95] text-ora-cream"
@@ -68,7 +68,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
       </div>
 
       <div className="mx-auto w-full max-w-[1280px] px-6 pb-14 pt-9 sm:px-10 sm:pt-12">
-        <p className="max-w-[44ch] text-[15.5px] leading-[1.65] text-pub-muted">{copy.service}</p>
+        <p className="max-w-[44ch] text-[16px] leading-[1.65] text-pub-muted">{copy.service}</p>
 
         <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4">
           <button
@@ -114,10 +114,10 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
         {seasonal?.enabled && (seasonal.greeting || seasonal.verse) ? (
           <aside aria-label="Seasonal greeting" className="mt-10 border-t border-pub-line pt-6">
             {seasonal.greeting ? (
-              <p className="text-[10.5px] uppercase tracking-[0.22em] text-pub-oak">{seasonal.greeting}</p>
+              <p className="text-[12px] uppercase tracking-[0.14em] text-pub-oak">{seasonal.greeting}</p>
             ) : null}
             {seasonal.verse ? (
-              <p className="mt-2 max-w-[40ch] font-display text-[15px] italic leading-relaxed text-pub-muted">
+              <p className="mt-2 max-w-[40ch] font-display text-[16px] italic leading-relaxed text-pub-muted">
                 {seasonal.reference ? <span>{seasonal.reference}: </span> : null}
                 <q>{seasonal.verse}</q>
               </p>

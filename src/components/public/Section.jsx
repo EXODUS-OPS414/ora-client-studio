@@ -23,7 +23,7 @@ export function Section({ id, index, title, intro, children, className, tone = "
         ) : null}
 
         {intro ? (
-          <p className="mt-5 max-w-[56ch] text-[15.5px] leading-[1.62] text-pub-muted">{intro}</p>
+          <p className="mt-5 max-w-[56ch] text-[16px] leading-[1.62] text-pub-muted">{intro}</p>
         ) : null}
 
         <div className={title || intro ? "mt-10" : undefined}>{children}</div>

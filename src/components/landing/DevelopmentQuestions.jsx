@@ -20,8 +20,8 @@ export function DevelopmentQuestions({ draft, errors, onChange, onToggleEvaluati
   return (
     <div className="space-y-10 border-t border-ora-line pt-10">
       <div className="max-w-[62ch]">
-        <p className="text-[11.5px] uppercase tracking-ora-wide text-ora-champagne">{DEVELOPMENT_COPY.eyebrow}</p>
-        <p className="mt-3 text-[15px] font-light leading-relaxed text-ora-text/90">{DEVELOPMENT_COPY.body}</p>
+        <p className="text-[12px] uppercase tracking-ora-wide text-ora-champagne">{DEVELOPMENT_COPY.eyebrow}</p>
+        <p className="mt-3 text-[16px] font-light leading-relaxed text-ora-text/90">{DEVELOPMENT_COPY.body}</p>
       </div>
 
       <Question

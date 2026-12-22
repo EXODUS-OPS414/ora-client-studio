@@ -8,7 +8,7 @@ const NOT_SURE = "Not sure yet";
 const tile = cn(
   "flex min-h-[52px] items-center justify-center gap-2 rounded-ora-field border px-3 py-3 text-center text-[14px] leading-snug",
   "border-ora-line-strong/70 bg-ora-field text-ora-text transition-[border-color,background-color,color] duration-ora-fast ease-ora",
-  "group-hover:border-ora-champagne/70",
+  "group-hover:border-ora-champagne/70 group-hover:bg-ora-raised/40",
   "peer-checked:border-ora-champagne peer-checked:bg-ora-raised",
   "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ora-focus",
 );
@@ -18,9 +18,16 @@ function GarmentTile({ value, checked, onChange }) {
     <label className="group relative block cursor-pointer">
       <input type="checkbox" value={value} checked={checked} onChange={onChange} className="peer sr-only" />
       <span className={tile}>
-        {checked ? (
-          <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ora-champagne" strokeWidth={2.25} />
-        ) : null}
+        {/* The check keeps its box when unchecked, so the label never shifts as tiles are picked. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-3.5 w-3.5 shrink-0 items-center justify-center transition-opacity duration-ora-fast",
+            checked ? "opacity-100" : "opacity-0",
+          )}
+        >
+          <Check className="h-3.5 w-3.5 text-ora-champagne" strokeWidth={2.25} />
+        </span>
         {garmentLabel(value)}
       </span>
     </label>

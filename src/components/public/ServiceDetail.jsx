@@ -61,7 +61,7 @@ export function ServiceDetail({ serviceKey }) {
           <dl className="pub-frame grid gap-x-8 gap-y-6 py-8 sm:grid-cols-3">
             {detail.facts.map((fact) => (
               <div key={fact.label}>
-                <dt className="text-[10.5px] uppercase tracking-[0.22em] text-pub-oak">{fact.label}</dt>
+                <dt className="text-[12px] uppercase tracking-[0.14em] text-pub-oak">{fact.label}</dt>
                 <dd className="mt-2 font-ora-display text-[clamp(1.3rem,2vw,1.7rem)] leading-[1.15]">
                   {fact.value}
                 </dd>
@@ -82,8 +82,8 @@ export function ServiceDetail({ serviceKey }) {
               >
                 {pad2(i + 1)}
               </span>
-              <h2 className="mt-3 text-[11.5px] uppercase tracking-[0.22em]">{section.title}</h2>
-              <p className="mt-3 text-[15px] leading-[1.65] text-pub-muted">{section.body}</p>
+              <h2 className="mt-3 text-[12px] uppercase tracking-[0.14em]">{section.title}</h2>
+              <p className="mt-3 text-[16px] leading-[1.65] text-pub-muted">{section.body}</p>
             </section>
           ))}
         </div>
@@ -96,7 +96,7 @@ export function ServiceDetail({ serviceKey }) {
           <ol className="mt-6 grid gap-8 md:grid-cols-3">
             {detail.next.map((step, i) => (
               <li key={step.title} className="border-t border-pub-line pt-5">
-                <span aria-hidden="true" className="text-[11px] tabular-nums tracking-[0.2em] text-pub-oak">
+                <span aria-hidden="true" className="text-[12px] tabular-nums tracking-[0.14em] text-pub-oak">
                   {pad2(i + 1)}
                 </span>
                 <h3 className="mt-2 font-ora-display text-[clamp(1.4rem,2vw,1.85rem)] leading-tight">

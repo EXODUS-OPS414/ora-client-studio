@@ -61,13 +61,13 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer, summary
         </nav>
         {/* What has been answered so far, read from the draft itself as it is given. */}
         <div className="mt-8 border-t border-ora-line pt-5">
-          <p className="text-[10.5px] uppercase tracking-[0.22em] text-ora-champagne">Your project</p>
+          <p className="text-[12px] uppercase tracking-[0.14em] text-ora-champagne">Your project</p>
           {summary.length ? (
             <dl className="mt-3 space-y-2.5">
               {summary.map((row) => (
                 <div key={row.label}>
-                  <dt className="text-[10.5px] uppercase tracking-[0.16em] text-ora-muted">{row.label}</dt>
-                  <dd className="mt-0.5 text-[13.5px] leading-snug text-ora-text">{row.value}</dd>
+                  <dt className="text-[12px] uppercase tracking-[0.1em] text-ora-muted">{row.label}</dt>
+                  <dd className="mt-1 text-[14px] leading-snug text-ora-text">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -77,7 +77,7 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer, summary
             </p>
           )}
         </div>
-        <p className="mt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">{footer}</p>
+        <p className="mt-6 text-[12px] uppercase tracking-[0.14em] text-ora-cream">{footer}</p>
       </div>
     </div>
   );
@@ -105,7 +105,7 @@ export function ChapterProgress({ chapters, current }) {
           <span
             key={chapter.key}
             className={cn(
-              "h-[3px] transition-colors duration-ora",
+              "h-[3px] transition-colors duration-ora-fast",
               i <= current ? "bg-ora-champagne" : "bg-ora-line",
             )}
           />
@@ -123,7 +123,7 @@ export const ChapterHeading = forwardRef(function ChapterHeading({ chapter, intr
       <h2
         ref={ref}
         tabIndex={-1}
-        className="mt-1 font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
+        className="mt-1 font-ora-display text-ora-chapter font-medium text-ora-text [text-wrap:balance] focus:outline-none"
       >
         {chapter.title}
       </h2>
@@ -161,7 +161,7 @@ export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, sta
           </div>
           <div className="mt-10 max-w-[880px] sm:mt-12">{children}</div>
           {timing ? (
-            <p className="mt-10 text-[10.5px] uppercase tracking-[0.11em] text-ora-champagne lg:hidden">{timing}</p>
+            <p className="mt-10 text-[12px] uppercase tracking-[0.1em] text-ora-champagne lg:hidden">{timing}</p>
           ) : null}
         </div>
       </div>
@@ -184,7 +184,7 @@ export function BrandPanel({ kicker, footer }) {
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
         <Eyebrow>{kicker}</Eyebrow>
-        <p className="mt-8 border-t border-ora-line pt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">
+        <p className="mt-8 border-t border-ora-line pt-6 text-[12px] uppercase tracking-[0.14em] text-ora-cream">
           {footer}
         </p>
       </div>

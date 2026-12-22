@@ -148,7 +148,7 @@ export function IssuesCard({ view, cmd, draftPrefix }) {
             <form onSubmit={submit} className="space-y-3" noValidate>
               <label className="block text-[12.5px]">
                 What is it about?
-                <select value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))} className="mt-1 min-h-[48px] w-full border border-border bg-card px-3 text-[15px]">
+                <select value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))} className="mt-1 min-h-[48px] w-full border border-border bg-card px-3 text-[16px]">
                   <option value="">Choose…</option>
                   {ISSUE_CATEGORIES.map(([value, label]) => (
                     <option key={value} value={value}>

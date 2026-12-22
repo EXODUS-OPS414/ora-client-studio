@@ -39,7 +39,7 @@ export function ChampagneArrow({ className }) {
 /** Tracked champagne caps — Frame 03's "YOUR IDEA. OUR PROCESS." and field labels. */
 export function Eyebrow({ className, children, as: Tag = "p" }) {
   return (
-    <Tag className={cn("text-[11.5px] font-normal uppercase tracking-ora-wide text-ora-champagne", className)}>
+    <Tag className={cn("text-[12px] font-normal uppercase tracking-ora-wide text-ora-champagne", className)}>
       {children}
     </Tag>
   );
@@ -48,7 +48,7 @@ export function Eyebrow({ className, children, as: Tag = "p" }) {
 export function ErrorText({ id, children, className }) {
   if (!children) return null;
   return (
-    <p id={id} className={cn("mt-2.5 flex items-start gap-2 text-[13px] text-ora-error", className)}>
+    <p id={id} className={cn("mt-2 flex items-start gap-2 text-[13.5px] leading-snug text-ora-error", className)}>
       <span aria-hidden="true" className="mt-[7px] h-[5px] w-[5px] shrink-0 rotate-45 bg-ora-error" />
       {children}
     </p>
@@ -72,23 +72,30 @@ export const Question = forwardRef(function Question({ id, number, legend, hint,
         <span aria-hidden="true" className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">
           {number}
         </span>
-        <span className="text-[17px] font-normal leading-snug text-ora-text sm:text-[18px]">{legend}</span>
+        <span className="text-[17px] font-normal leading-snug text-ora-text [text-wrap:pretty] sm:text-[18px]">
+          {legend}
+        </span>
       </legend>
       {hint ? (
-        <p id={hintId} className="mt-1.5 pl-[38px] text-[13px] font-light text-ora-muted">
+        <p id={hintId} className="mt-3 pl-[38px] text-[14px] font-light leading-relaxed text-ora-muted">
           {hint}
         </p>
       ) : null}
-      <div className="mt-5">{children}</div>
+      <div className="mt-3.5">{children}</div>
       <ErrorText id={errorId}>{error}</ErrorText>
     </fieldset>
   );
 });
 
+// Every selectable control carries the same six states, in one place: default, hover,
+// keyboard focus, selected, disabled, validation error. Colour never carries the state alone —
+// the checkmark, the border weight and the fieldset's aria-invalid all say it too.
 const selectable = cn(
   "border border-ora-line-strong/70 bg-ora-field text-ora-text transition-[border-color,background-color,color] duration-ora-fast ease-ora",
-  "group-hover:border-ora-champagne/70",
+  "ora-selectable",
+  "group-hover:border-ora-champagne/70 group-hover:bg-ora-raised/40",
   "peer-checked:border-ora-champagne peer-checked:bg-ora-raised",
+  "peer-disabled:cursor-not-allowed peer-disabled:border-ora-line peer-disabled:bg-ora-panel/40 peer-disabled:text-ora-muted",
   focusRing,
 );
 
@@ -104,8 +111,8 @@ export function OptionTile({ type = "radio", name, value, checked, onChange, lab
         )}
       >
         <span className="min-w-0">
-          <span className="block text-[14.5px] font-normal leading-snug">{label}</span>
-          {note ? <span className="mt-1 block text-[12.5px] font-light leading-snug text-ora-muted">{note}</span> : null}
+          <span className="block text-[15px] font-normal leading-snug">{label}</span>
+          {note ? <span className="mt-1.5 block text-[13.5px] font-light leading-snug text-ora-muted">{note}</span> : null}
         </span>
         <span
           aria-hidden="true"
@@ -128,7 +135,16 @@ export function Chip({ type = "checkbox", name, value, checked, onChange, childr
     <label className="group relative inline-flex cursor-pointer">
       <input type={type} name={name} value={value} checked={checked} onChange={onChange} className="peer sr-only" />
       <span className={cn("inline-flex min-h-[46px] items-center gap-2 rounded-ora-field px-4 text-[14px]", selectable, className)}>
-        {checked ? <Check aria-hidden="true" className="h-3.5 w-3.5 text-ora-champagne" strokeWidth={2.25} /> : null}
+        {/* The check keeps its box when unchecked, so selecting a chip never shifts its neighbours. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-3.5 w-3.5 shrink-0 items-center justify-center transition-opacity duration-ora-fast",
+            checked ? "opacity-100" : "opacity-0",
+          )}
+        >
+          <Check className="h-3.5 w-3.5 text-ora-champagne" strokeWidth={2.25} />
+        </span>
         {children}
       </span>
     </label>
@@ -156,7 +172,7 @@ export const TextField = forwardRef(function TextField(
     <div className={className}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {hint ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-[12.5px] font-light text-ora-muted">
+        <p id={`${id}-hint`} className="mt-2 text-[13.5px] font-light leading-relaxed text-ora-muted">
           {hint}
         </p>
       ) : null}
@@ -165,7 +181,7 @@ export const TextField = forwardRef(function TextField(
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
-        className={cn(control, "mt-2.5 min-h-[58px]")}
+        className={cn(control, "mt-3 min-h-[58px]")}
         {...props}
       />
       {adornment}
@@ -184,7 +200,7 @@ export function TextArea({ id, label, optional, hint, error, counter, className,
         {counter ? <span className="text-[11.5px] tabular-nums text-ora-muted">{counter}</span> : null}
       </div>
       {hint ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-[12.5px] font-light leading-relaxed text-ora-muted">
+        <p id={`${id}-hint`} className="mt-2 text-[13.5px] font-light leading-relaxed text-ora-muted">
           {hint}
         </p>
       ) : null}
@@ -192,7 +208,7 @@ export function TextArea({ id, label, optional, hint, error, counter, className,
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
-        className={cn(control, "mt-2.5 min-h-[128px] py-4 leading-relaxed")}
+        className={cn(control, "mt-3 min-h-[128px] py-4 leading-relaxed")}
         {...props}
       />
       <ErrorText id={`${id}-error`}>{error}</ErrorText>
@@ -206,7 +222,7 @@ export function PrimaryButton({ className, children, ...props }) {
     <button
       type="button"
       className={cn(
-        "group inline-flex min-h-[60px] items-center justify-between gap-8 rounded-ora-button bg-ora-champagne px-7 text-[14px] font-medium uppercase tracking-[0.1em] text-ora-on-champagne transition-[background-color,transform] duration-ora-fast ease-ora hover:bg-[hsl(39_38%_63%)] active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus disabled:cursor-not-allowed disabled:opacity-60",
+        "group inline-flex min-h-[60px] items-center justify-between gap-8 rounded-ora-button bg-ora-champagne px-7 text-[14px] font-medium uppercase tracking-[0.1em] text-ora-on-champagne transition-[background-color] duration-ora-fast ease-ora hover:bg-[hsl(35_35%_31%)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
       {...props}
@@ -238,4 +254,4 @@ export const outlineAction =
 
 /** Solid champagne link, for actions that navigate. */
 export const solidAction =
-  "inline-flex min-h-[54px] items-center justify-between gap-6 rounded-ora-button bg-ora-champagne px-6 text-[13px] font-medium uppercase tracking-[0.1em] text-ora-on-champagne transition-colors hover:bg-[hsl(39_38%_63%)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus";
+  "inline-flex min-h-[54px] items-center justify-between gap-6 rounded-ora-button bg-ora-champagne px-6 text-[13px] font-medium uppercase tracking-[0.1em] text-ora-on-champagne transition-colors duration-ora-fast hover:bg-[hsl(35_35%_31%)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus";
