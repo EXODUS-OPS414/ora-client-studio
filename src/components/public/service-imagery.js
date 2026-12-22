@@ -1,35 +1,15 @@
-// The four editorial photographs that explain the two paths.
-//
-// One environment for all four — warm concrete, brushed steel, natural light from the left and the
-// same muted palette — so a visitor reads one studio rather than four separate pictures. The
-// homepage photograph is deliberately not among them, and none of them is a storefront or an
-// interior.
-//
-// `comparison` sits inside its column on /services; `band` runs full width on the service page,
-// in the same slot on both pages so only the subject changes.
+const polo = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/5952e44c3527ac6540ab7323b6e94be8_polo.webp";
+const toile = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/bf00aee048ea37041b65caf8fc38320f_toile.webp";
+const embroidery = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/b64340ce6f556dc516f7c1038d1789df_branded-detail.webp";
+const construction = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/07ea172c66d8cce916267db35f2e1f86_custom-detail.webp";
+
 export const SERVICE_IMAGERY = {
   branded: {
-    comparison: {
-      src: "https://media.base44.com/images/public/6b10371899fcac0713172fd2/4b24794fc627f9120bc2c53f97dd14fd_generated_image.png",
-      alt: "Tonal champagne embroidery being stitched on an existing ivory cotton garment, with a steel needle and the edge of an embroidery hoop on a concrete surface.",
-      caption: "An existing garment, decorated",
-    },
-    band: {
-      src: "https://media.base44.com/images/public/6b10371899fcac0713172fd2/1aba4b0ebbb359ec6335353ffa591f8f_generated_image.png",
-      alt: "A finished chest crest in tone-on-tone thread on an ivory heavyweight tee, with a steel embroidery hoop and two spools of muted thread beside it.",
-      caption: "Decoration on a garment you already know",
-    },
+    comparison: { src: polo, alt: "An espresso polo with ivory ORA embroidery at the chest." },
+    detail: { src: embroidery, alt: "An embroidery machine stitching a chest mark on a polo." },
   },
   custom: {
-    comparison: {
-      src: "https://media.base44.com/images/public/6b10371899fcac0713172fd2/7b831662447b68ae94a59c15bffcbe78_generated_image.png",
-      alt: "Kraft pattern paper with chalk-marked garment panels, a steel ruler and tailor's shears on a concrete worktable, with a muslin toile at the edge of the frame.",
-      caption: "An original garment, developed",
-    },
-    band: {
-      src: "https://media.base44.com/images/public/6b10371899fcac0713172fd2/0f19e2567c4c9004d63e948e07353638_generated_image.png",
-      alt: "An espresso-brown fabric panel running under the needle of an industrial sewing machine, with cut fabric pieces, steel shears and a seam gauge beside it.",
-      caption: "Construction of a garment developed with you",
-    },
+    comparison: { src: toile, alt: "A basted canvas jacket sample over its paper pattern." },
+    detail: { src: construction, alt: "An industrial sewing machine finishing a ribbed neckline." },
   },
 };

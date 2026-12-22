@@ -6,14 +6,14 @@ import { Eyebrow } from "@/components/landing/primitives";
 const pad2 = (n) => String(n).padStart(2, "0");
 
 /**
- * Desktop: Frame 03's left brand panel — kicker, the chapters (completed ones can be
- * revisited), a wash of the room the page opened on, and the closing line.
+ * Desktop intake rail with chapter navigation and a summary of the active draft.
  */
 export function ChapterRail({ chapters, current, onJump, kicker, footer, summary = [] }) {
   return (
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
-        <Eyebrow>{kicker}</Eyebrow>
+        <Eyebrow>Project inquiry</Eyebrow>
+        <p className="mt-5 font-ora-display text-[clamp(2.5rem,3.5vw,4rem)] leading-none tracking-[-0.04em]">{kicker}</p>
         <nav aria-label="Intake chapters" className="mt-8">
           <ol className="space-y-1">
             {chapters.map((chapter, i) => {
@@ -61,7 +61,7 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer, summary
         </nav>
         {/* What has been answered so far, read from the draft itself as it is given. */}
         <div className="mt-8 border-t border-ora-line pt-5">
-          <p className="text-[12px] uppercase tracking-[0.14em] text-ora-champagne">Your project</p>
+          <p className="text-[12px] uppercase tracking-[0.14em] text-ora-muted">Your project</p>
           {summary.length ? (
             <dl className="mt-3 space-y-2.5">
               {summary.map((row) => (
@@ -155,7 +155,7 @@ export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, sta
           hero onto the form's paper, and on desktop it reads as one L with the chapter rail. */}
       <div aria-hidden="true" className="pub-tex pub-tex-concrete h-[clamp(16px,2.4vw,32px)] bg-ora-panel" />
 
-      <div className="relative mx-auto grid max-w-ora lg:grid-cols-[minmax(300px,30%)_minmax(0,1fr)]">
+      <div className="relative mx-auto grid max-w-ora lg:grid-cols-[minmax(300px,35%)_minmax(0,1fr)]">
         {/* The rail is the one limestone plane inside the form; the questions stay on clean paper. */}
         <div className="pub-tex-alt pub-tex-concrete relative hidden bg-ora-panel px-[clamp(24px,2.6vw,42px)] py-16 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-ora-panel lg:block">
           {rail}
@@ -199,7 +199,8 @@ export function BrandPanel({ kicker, footer }) {
   return (
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
-        <Eyebrow>{kicker}</Eyebrow>
+        <Eyebrow>Project inquiry</Eyebrow>
+        <p className="mt-5 font-ora-display text-[clamp(2.5rem,3.5vw,4rem)] leading-none tracking-[-0.04em]">{kicker}</p>
         <p className="mt-8 border-t border-ora-line pt-6 text-[12px] uppercase tracking-[0.14em] text-ora-cream">
           {footer}
         </p>

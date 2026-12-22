@@ -7,15 +7,15 @@
  * the dark bands here reuse them so a page and the homepage are lit by the same light.
  */
 :root {
-  --pub-canvas: #f6f4ed; /* warm ivory page */
-  --pub-plane: #eae6dd; /* limestone: secondary plane */
+  --pub-canvas: #f7f5ef; /* warm ivory page */
+  --pub-plane: #eae7de; /* limestone: secondary plane */
   --pub-field: #fffefa; /* input surface */
-  --pub-ink: #211a15; /* primary ink */
-  --pub-muted: #625c54; /* supporting copy — 6.0:1 on ivory */
-  --pub-line: #d5cec1; /* subtle divider */
+  --pub-ink: #211e19; /* primary ink */
+  --pub-muted: #615f57; /* supporting copy — 6.0:1 on ivory */
+  --pub-line: #d5d0c5; /* subtle divider */
   --pub-line-strong: #766d62; /* essential control boundary */
   --pub-accent: #b39a6b; /* champagne: rules, arrows, underlines — decoration only */
-  --pub-oak: #80643d; /* aged bronze: progress, selected choices, important interactions — 5.0:1 on ivory */
+  --pub-oak: #77543b; /* aged bronze: progress, selected choices, important interactions — 5.0:1 on ivory */
   --pub-deep: #17110e; /* espresso band — the homepage's surface */
   --pub-on-deep: #f2ede7;
   --pub-on-deep-muted: #b8ac9f;
@@ -94,7 +94,7 @@
  * The client portal stands on the same ivory paper as the public site. Every portal screen is
  * built from the shared tokens, so the surface is remapped once here instead of page by page.
  */
-.portal-shell {
+.atelier-access, .atelier-booking, .atelier-workspace, .portal-shell {
   --background: 47 33% 95%; /* warm ivory #F6F4ED */
   --foreground: 25 22% 11%; /* espresso ink #211A15 */
   --card: 45 60% 99%;
@@ -124,9 +124,9 @@
 
 .pub-frame {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1640px;
   margin-inline: auto;
-  padding-inline: clamp(20px, 4vw, 60px);
+  padding-inline: clamp(20px, 5.2vw, 86px);
 }
 
 /* --------------------------------------------------------------- materials */
@@ -239,7 +239,7 @@
   font-family: var(--ora-font-text);
   font-size: 11px;
   line-height: 1.4;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.135em;
   text-transform: uppercase;
   color: var(--pub-muted);
 }
@@ -259,9 +259,9 @@
   margin: 0;
   font-family: var(--ora-font-display);
   font-weight: 400;
-  font-size: clamp(2.7rem, 7.4vw, 6.6rem);
+  font-size: clamp(2.75rem, 5.3vw, 5.5rem);
   line-height: 0.95;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
@@ -350,4 +350,101 @@
   .ora-menu[open] {
     animation: none;
   }
+}
+/* Service photography aligns with the full height of the introduction. */
+.atelier-feature {
+  display: grid;
+  grid-template-columns: 44% 56%;
+}
+.atelier-feature.atelier-reverse { grid-template-columns: 56% 44%; }
+.atelier-reverse .atelier-story { order: 2; }
+.atelier-story {
+  padding: clamp(44px, 5.2vw, 110px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(24px, 2.1vw, 44px);
+}
+.atelier-story .pub-title {
+  font-size: clamp(3.75rem, 7.6vw, 10rem);
+  line-height: .91;
+}
+.atelier-feature figure { position: relative; min-height: 41vw; }
+.atelier-feature figure img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.atelier-story .pub-eyebrow {
+  width: 100%;
+  border-top: 1px solid var(--pub-line);
+  padding-top: 16px;
+}
+.ora-menu.atelier-menu {
+  --pub-canvas: #23241f;
+  --pub-ink: #f7f5ef;
+  --pub-line: #54554b;
+  --pub-muted: #d3d0c4;
+  --pub-focus: #eed8b4;
+  background-color: var(--pub-canvas);
+  font-family: var(--ora-font-text);
+  color: var(--pub-ink);
+}
+.atelier-menu nav > ul > li { border-top: 1px solid var(--pub-line); padding-block: 6px; }
+.atelier-menu nav > ul > li:empty { display: none; }
+.atelier-menu nav > ul > li > :is(a,button) { font-size: clamp(1.85rem,3.5vw,3.8rem); letter-spacing: -.04em; }
+.atelier-menu nav > ul > li > :is(a,button):hover { font-style: italic; }
+
+/* Keep editing and proof surfaces neutral. Only navigation receives the deep ink. */
+.atelier-workspace, .atelier-access, .atelier-booking, .portal-shell {
+  font-family: var(--ora-font-text);
+  --radius: 0px;
+}
+.atelier-workspace .atelier-sidebar {
+  --card: 72 7% 13%;
+  --foreground: 45 33% 95%;
+  --background: 72 8% 22%;
+  --muted-foreground: 48 15% 82%;
+  --border: 60 5% 32%;
+  --ring: 41 53% 76%;
+  background: #23241f;
+  color: var(--pub-canvas);
+}
+.atelier-sidebar nav a { border-top: 1px solid #484940; font-size: 13px; }
+.atelier-sidebar nav a[aria-current="page"] { border-color: var(--pub-plane); }
+:is(.portal-shell, .atelier-workspace, .atelier-booking) h1 {
+  font-family: var(--ora-font-display);
+  font-size: clamp(2.5rem, 4.5vw, 4.8rem);
+  line-height: 1.02;
+  font-weight: 400;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+:is(.portal-shell, .atelier-workspace) .font-display { font-family: var(--ora-font-display); }
+:is(.portal-shell, .atelier-workspace) main section > header {
+  background-color: var(--pub-plane);
+}
+.atelier-access input:not([type="checkbox"]):not([type="radio"]) {
+  background: transparent;
+  border-width: 0 0 1px;
+  border-color: var(--pub-line-strong);
+  border-radius: 0;
+  min-height: 46px;
+  box-shadow: none;
+}
+.atelier-access input:focus-visible { outline: 2px solid var(--pub-focus); outline-offset: 3px; }
+.atelier-access button[type="submit"] { border-radius: 0; min-height: 48px; }
+#begin .ora-selectable { border-radius: 0; }
+#begin button[type="submit"] { border-radius: 0; }
+@media (max-width: 767px) {
+  .atelier-feature, .atelier-feature.atelier-reverse { grid-template-columns: 1fr; }
+  .atelier-story { padding: 32px 6vw; }
+  .atelier-reverse .atelier-story { order: 0; }
+  .atelier-feature figure { min-height: 68vw; }
+  .atelier-story .pub-title { font-size: clamp(3.45rem, 15vw, 6rem); }
+  .pub-title { font-size: clamp(2.8rem, 12.5vw, 4rem); }
+  .atelier-sidebar nav a { border-top: 0; padding-inline: 9px; }
 }

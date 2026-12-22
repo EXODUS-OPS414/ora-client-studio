@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+const rail = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/22fb020a258f127b079143c0a254cfba_rail.webp";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
 import { accountEntry, NAV, SERVICE_LIST } from "./navigation";
@@ -20,7 +21,7 @@ function AccountRow({ onNavigate }) {
 }
 
 /**
- * The Menu control and its light, full-height editorial navigation. It owns the dialog so every
+ * The Menu control and its full-height editorial navigation. It owns the dialog so every
  * page gets the same list; the trigger keeps whatever styling its own header needs.
  */
 export function MenuButton({ className, style, children = "Menu", onStart }) {
@@ -72,7 +73,7 @@ export function MenuButton({ className, style, children = "Menu", onStart }) {
         {children}
       </button>
 
-      <dialog ref={dialogRef} className="ora-menu" aria-label="Menu" onClose={handleClosed}>
+      <dialog ref={dialogRef} className="ora-menu atelier-menu" aria-label="Menu" onClose={handleClosed}>
         <div className="flex min-h-full flex-col px-[clamp(20px,6vw,64px)] py-7">
           <div className="flex items-center justify-between border-b border-pub-line pb-5">
             <p className="text-[12px] uppercase tracking-[0.14em] text-pub-muted">Menu</p>
@@ -85,7 +86,8 @@ export function MenuButton({ className, style, children = "Menu", onStart }) {
             </button>
           </div>
 
-          <nav aria-label="Site" className="flex-1 pt-8">
+          <nav aria-label="Site" className="grid flex-1 items-center gap-10 py-8 md:grid-cols-2">
+            {open && <img src={rail} alt="" width="500" height="500" className="order-last hidden max-h-[70vh] w-full object-cover md:block" />}
             <ul className="space-y-1">
               <li>
                 <Link to={NAV.home.to} onClick={closeForNavigation} className={item}>

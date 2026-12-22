@@ -126,7 +126,7 @@ export function RegisterPage() {
 
   if (step === "already_verified") {
     return (
-      <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
+      <AuthLayout showMaterial icon={UserPlus} title={<>Create your <em>account.</em></>} subtitle="Sign up to get started">
         <p className="mb-4 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{email}</span> is already verified. Sign in to continue.
         </p>
@@ -139,7 +139,7 @@ export function RegisterPage() {
 
   if (step === "otp") {
     return (
-      <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
+      <AuthLayout showMaterial icon={UserPlus} title={<>Create your <em>account.</em></>} subtitle="Sign up to get started">
         <form onSubmit={verify}>
           <p className="mb-4 text-sm text-muted-foreground">
             We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
@@ -169,7 +169,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
+    <AuthLayout showMaterial icon={UserPlus} title={<>Create your <em>account.</em></>} subtitle="Sign up to get started">
       <GoogleButton returnTo={returnTo} onError={setError} />
       <OrDivider />
       <AuthError>{error}</AuthError>

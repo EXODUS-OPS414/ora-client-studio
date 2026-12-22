@@ -6,16 +6,16 @@ import "./studio-desktop-hero.css";
 /*
  * The desktop homepage hero: the studio room photograph with the ORA lockup, the staggered
  * "Ideation to / Creation." headline, one action and the two service links — all placed from the
- * 1440 × 754 reference. Shown at 1200px and up only; the existing hero stays below that.
+ * 1440 × 754 reference. Shown at 1200px and up only; the stacked hero is shown below that.
  */
 
-export const DESKTOP_ROOM_URL =
-  "https://base44.app/api/apps/6b10371899fcac0713172fd2/files/mp/public/6b10371899fcac0713172fd2/b365a05c642f98ab820937bbd72b79bb_ora-studio-room.png";
+const DESKTOP_ROOM_URL = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/857991173fb14f7a8e05dcfd65f68234_room.webp";
+export { DESKTOP_ROOM_URL };
 
 const LOGO_URL =
   "https://base44.app/api/apps/6b10371899fcac0713172fd2/files/mp/public/6b10371899fcac0713172fd2/5e1ca23ee7a643bdfb16e0b5ebb8896d_ora-logo-transparent.png";
 
-// 1px transparent gif: what the photo slot loads below 1200px, so the room is never fetched there.
+// 1px transparent gif: what the photo slot loads below 1200px, where the stacked hero shows the same photograph.
 const BLANK_PX = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 const pin = (x, y, size = 16) => ({ "--x": x, "--y": y, "--s": size });

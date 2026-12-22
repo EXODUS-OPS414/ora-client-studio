@@ -40,7 +40,7 @@ export function ClientProject({ view, user, tab, reload }) {
       <StageTracker view={view} />
 
       {stage.actions.length ? (
-        <div className="mt-5 border border-foreground bg-card p-4" role="status">
+        <div className="mt-5 border-l-2 border-foreground bg-pub-plane p-6" role="status">
           <p className="text-[11px] uppercase tracking-[0.18em]">Waiting on you</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {stage.actions.map((action) => (
@@ -98,6 +98,10 @@ function StageTracker({ view }) {
 
 function Overview({ view, cmd, draftPrefix }) {
   const { project } = view;
+  // Only show a proof already shared in this client view. No catalog or marketing fallback.
+  const active = view.approvals.find((a) => a.status === "pending" && ["artwork", "revision"].includes(a.kind));
+  const proof = active?.file_ids?.map((id) => view.files.find((f) => f.id === id))
+    .find((file) => file?.url && /\.(png|jpe?g|webp)$/i.test(file.file_name));
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-5">
@@ -123,6 +127,13 @@ function Overview({ view, cmd, draftPrefix }) {
         </Panel>
       </div>
       <div className="space-y-5">
+        {proof && (
+          <Link to="/projects/$code" params={{ code: project.project_code }} search={{ tab: "approvals" }}
+            className="block bg-pub-plane p-4 text-[13px]">
+            <img src={proof.url} alt={proof.file_name} className="mb-3 max-h-[320px] w-full object-contain" />
+            Review artwork ↗
+          </Link>
+        )}
         <ReorderCard view={view} />
         <Panel title="Your request">
           <dl className="px-4 py-2">

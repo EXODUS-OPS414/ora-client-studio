@@ -102,18 +102,20 @@ export function BookingExperience({ token }) {
   const showSlots = page?.state === "ready" && page.available !== false && !booked && (!requested || mode === "reschedule");
 
   return (
-    <main className="min-h-screen bg-background px-5 py-10 sm:py-16">
-      <div className="mx-auto w-full max-w-[680px]">
-        <p className="label-eyebrow">ORA Collective Studios</p>
-        <h1 className="mt-3 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-tight tracking-[-0.01em]">
-          {booked ? "Your consultation." : requested ? "Your requested time." : "Choose a time to talk."}
-        </h1>
-        {page?.project_code ? (
-          <p className="mt-2 text-[12.5px] text-muted-foreground">
-            {page.project_title ? `${page.project_title} · ` : ""}Project {page.project_code} · {page.duration} minutes
-          </p>
-        ) : null}
-
+    <main className="atelier-booking min-h-screen bg-background px-5 py-10 sm:py-16">
+      <div className="mx-auto grid w-full max-w-[1240px] items-start gap-6 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+        <header>
+          <p className="label-eyebrow">ORA Collective Studios</p>
+          <h1 className="mt-3 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-tight tracking-[-0.01em]">
+            {booked ? "Your consultation." : requested ? "Your requested time." : "Choose a time to talk."}
+          </h1>
+          {page?.project_code ? (
+            <p className="mt-2 text-[12.5px] text-muted-foreground">
+              {page.project_title ? `${page.project_title} · ` : ""}Project {page.project_code} · {page.duration} minutes
+            </p>
+          ) : null}
+        </header>
+        <div className="min-w-0 bg-pub-plane px-4 pb-8 sm:px-8">
         {loading ? (
           <div className="mt-8 flex items-center gap-2 border border-border bg-card px-4 py-6 text-[13px] text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading available times…
@@ -286,6 +288,7 @@ export function BookingExperience({ token }) {
             {error}
           </p>
         ) : null}
+        </div>
       </div>
     </main>
   );

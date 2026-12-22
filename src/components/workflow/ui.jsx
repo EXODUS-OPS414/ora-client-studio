@@ -292,7 +292,7 @@ export function TabLinks({ tabs, current, linkProps, label, counts = {} }) {
   };
   return (
     <nav aria-label={label} className="-mx-5 overflow-x-auto border-b border-border px-5 lg:mx-0 lg:px-0">
-      <ul className="flex min-w-max gap-1">
+      <ul className="flex flex-wrap gap-x-1 gap-y-0">
         {tabs.map((tab, index) => {
           const active = tab.key === current;
           return (

@@ -30,28 +30,28 @@ function ServicesPage() {
     <PublicShell>
       <PageIntro
         eyebrow="Services"
-        index="01"
         title={
           <>
             How would you like <em>to start?</em>
           </>
         }
-        lead="Two paths, the same studio. One begins with a garment that already exists. The other begins with a garment we develop with you."
+        lead="Choose an existing piece to personalize, or develop a garment from the first pattern."
       />
 
       <div className="pub-frame">
-        <div className="mt-[clamp(40px,6vw,72px)] grid gap-12 border-t border-pub-line pt-10 md:grid-cols-2 md:gap-16">
-          {SERVICE_LIST.map((service, index) => (
+        <div className="grid gap-10 md:grid-cols-2 md:gap-[2vw]">
+          {SERVICE_LIST.map((service) => (
             <ServiceColumn
               key={service.key}
               service={service}
-              index={index}
               image={SERVICE_IMAGERY[service.key].comparison}
             />
           ))}
         </div>
 
-        <div className="mt-[clamp(40px,6vw,72px)] grid gap-6 border-t border-pub-line pt-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+      </div>
+      <div className="pub-tex pub-tex-concrete mt-12 bg-pub-plane">
+        <div className="pub-frame grid gap-6 py-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-16">
           <div>
             <p className="font-ora-display text-[clamp(1.7rem,3vw,2.6rem)] leading-[1.02] tracking-[-0.02em]">
               Not sure which is right for you?
@@ -76,12 +76,7 @@ function ServicesPage() {
         </div>
       </div>
 
-      <div className="mt-[clamp(48px,7vw,96px)]">
-        <StartBand
-          title="Three simple steps to get started."
-          body="Tell us what you envision, the quantity and the date you have in mind. No account, no apparel expertise required."
-        />
-      </div>
+      <StartBand title="What do you have in mind?" />
     </PublicShell>
   );
 }

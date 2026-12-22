@@ -1,75 +1,28 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
 import { Wordmark } from "@/components/site/Wordmark";
-import { SERVICE_LIST } from "@/components/public/navigation";
+const edge = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/0695851c68216d01bc514113febc38d6_edge.webp";
 
-const door =
-  "group flex items-center justify-between gap-4 border-t border-white/25 py-4 text-[12px] uppercase tracking-[0.16em] text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus";
-
-/**
- * One narrow form on the shared public canvas, beside the homepage's own ivory hero: the room
- * photograph, the signature line and the two service doors. The auth flows themselves live in each
- * page; this only frames them, and always leaves a way back to the public site.
- */
-export function AuthLayout({ title, subtitle, footer, children }) {
+export function AuthLayout({ title, subtitle, footer, children, showMaterial = false }) {
   return (
-    <div className="pub-tex pub-tex-paper flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink antialiased">
-      <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-4 px-[clamp(20px,4vw,60px)] py-6">
-        <Link to="/" aria-label="ORA Collective Studios — home">
-          <Wordmark />
-        </Link>
-        <Link
-          to="/"
-          className="inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
-        >
-          Back to the studio
-        </Link>
+    <div className="atelier-access flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink">
+      <header className="pub-frame flex min-h-[72px] items-center justify-between gap-4 border-b border-pub-line">
+        <Link to="/" aria-label="ORA Collective Studios — home"><Wordmark /></Link>
+        <Link to="/" className="pub-eyebrow inline-flex min-h-11 items-center hover:underline">Return home ↗</Link>
       </header>
-
-      <main className="flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex justify-center px-[clamp(20px,4vw,60px)] pb-16 pt-4 sm:pt-10 lg:items-center">
-          <div className="w-full max-w-[440px]">
-            <h1 className="font-ora-display text-[clamp(34px,5vw,46px)] font-normal leading-[1.05]">{title}</h1>
-            {subtitle ? <p className="mt-3 text-[15px] leading-[1.6] text-pub-muted">{subtitle}</p> : null}
-            <div className="mt-8 border-t border-pub-line pt-8">{children}</div>
-            {footer ? <p className="mt-6 text-[13px] leading-[1.6] text-pub-muted">{footer}</p> : null}
-
-            {/* Phones and tablets: the same two doors the homepage opens on. */}
-            <nav aria-label="Services" className="mt-10 lg:hidden">
-              {SERVICE_LIST.map((service) => (
-                <Link
-                  key={service.key}
-                  to={service.to}
-                  className="group flex items-center justify-between gap-4 border-t border-pub-line py-3 text-[11px] uppercase tracking-[0.16em] text-pub-muted transition-colors hover:text-pub-ink"
-                >
-                  {service.name}
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              ))}
-            </nav>
+      <main className={showMaterial ? "grid flex-1 md:grid-cols-[42%_58%]" : "grid flex-1 bg-pub-plane py-10"}>
+        {showMaterial && (
+          <div className="relative min-h-[30vw] overflow-hidden">
+            <img src={edge} alt="" width="500" height="500" className="absolute inset-0 h-full w-full object-cover" />
           </div>
+        )}
+        <div className="m-auto w-full max-w-[540px] bg-pub-canvas px-6 py-10 sm:p-14">
+          <p className="pub-eyebrow">Client access</p>
+          <h1 className="mt-5 font-ora-display text-[clamp(2.8rem,4.5vw,4.25rem)] leading-none tracking-[-0.045em]">{title}</h1>
+          {subtitle && <p className="mt-4 text-[15px] leading-relaxed text-pub-muted">{subtitle}</p>}
+          <div className="mt-7">{children}</div>
+          {footer && <p className="mt-6 text-[14px] leading-relaxed text-pub-muted">{footer}</p>}
+          <Link to="/services" className="mt-8 inline-flex min-h-11 items-center text-[13px] text-pub-muted underline underline-offset-4">Explore services</Link>
         </div>
-
-        {/* Type on the espresso surface: the studio photograph belongs to the homepage hero alone. */}
-        <aside className="relative hidden overflow-hidden bg-ora-base lg:block">
-          <div className="relative flex h-full flex-col justify-between gap-10 p-[clamp(32px,4vw,56px)]">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-ora-champagne">Apparel design studio</p>
-            <div>
-              <h2 className="hero-display text-[clamp(2.4rem,3.4vw,3.6rem)] leading-[0.98] text-ora-cream">
-                <span className="block italic">Ideation to</span>
-                <span className="block">Creation.</span>
-              </h2>
-              <div className="mt-10">
-                {SERVICE_LIST.map((service) => (
-                  <Link key={service.key} to={service.to} className={door}>
-                    {service.name}
-                    <ArrowUpRight className="h-4 w-4 text-ora-champagne" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </aside>
       </main>
     </div>
   );

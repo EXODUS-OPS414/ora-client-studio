@@ -1,3 +1,4 @@
+const studioPhoto = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/5376d397742c7ef70e698886986089c0_about.webp";
 import { createFileRoute } from "@tanstack/react-router";
 import { ActionLink } from "@/components/public/ActionLink";
 import { MessageStudio } from "@/components/public/MessageStudio";
@@ -34,44 +35,36 @@ function AboutPage() {
   return (
     <PublicShell>
       <PageIntro
-        eyebrow="About"
-        index="03"
+        eyebrow="ORA Collective Studios"
         title={
           <>
             About <em>the studio</em>
           </>
         }
-        lead="ORA Collective Studios is an apparel design and production studio. We work with businesses, organizations and brands on uniforms, merchandise, original garments and sample development."
+        lead="We design, source and produce apparel for businesses, organizations and independent brands."
       />
 
-      {/* Straight from the introduction into the disciplines, on one architectural rule. */}
-      <div className="pub-frame">
-        <div className="mt-[clamp(64px,6vw,88px)] border-t border-pub-line" />
-      </div>
-
-      <Section index="01" title="One studio, four disciplines." intro="One studio across the four things an apparel project needs.">
-        <ol className="grid gap-px overflow-hidden border border-pub-line bg-pub-line sm:grid-cols-2 lg:grid-cols-4">
+      <img src={studioPhoto} alt="Garment samples, folded fabric and pattern paper in a sunlit atelier."
+        width="1536" height="1024" className="h-[78vw] w-full object-cover object-[65%_55%] md:h-[40vw] md:object-[50%_61%]" />
+      <section className="pub-frame grid gap-7 py-[var(--pub-space-band)] md:grid-cols-2 md:gap-[7vw]">
+        <div>
+          <p className="pub-eyebrow">How we work</p>
+          <h2 className="pub-title mt-5">One point <em>of contact.</em></h2>
+        </div>
+        <div className="pub-lead space-y-4">
+          <p>The studio that reads your first inquiry follows your order through development, production and delivery.</p>
+          <p>Bring a logo, a reference or a sample. We’ll explain what’s possible, help you choose a starting point and agree on the details with you.</p>
+        </div>
+      </section>
+      <Section tone="ink">
+        <ol className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
           {STUDIO_GLIMPSE.pillars.map((pillar) => (
-            <li key={pillar.title} className="bg-pub-canvas p-7">
-              <span className="pub-numeral text-[12px]">{pillar.numeral}</span>
-              <h3 className="mt-6 font-ora-display text-[clamp(1.5rem,2vw,1.9rem)] leading-none">{pillar.title}</h3>
-              <p className="mt-3 text-[14px] leading-[1.6] text-pub-muted">{pillar.body}</p>
+            <li key={pillar.title} className="border-t border-pub-line pt-4">
+              <h3 className="font-ora-display text-[2.1rem] leading-none">{pillar.title}</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-pub-muted">{pillar.body}</p>
             </li>
           ))}
         </ol>
-      </Section>
-
-      <Section tone="ink" index="02" title="How we work">
-        <div className="grid gap-8 border-t border-pub-line pt-8 md:grid-cols-2 md:gap-16">
-          <p className="text-[15.5px] leading-[1.65] text-pub-ink">
-            You are not handed between a designer, a supplier and a printer. The studio that reads your inquiry is the
-            studio that follows the order through development, production and delivery.
-          </p>
-          <p className="text-[15.5px] leading-[1.65] text-pub-ink">
-            We work from what you already have — an idea, a logo, a reference or a sample — and tell you plainly what is
-            possible before anything is committed. An inquiry starts a conversation, not an order.
-          </p>
-        </div>
       </Section>
 
       <div className="pub-frame">

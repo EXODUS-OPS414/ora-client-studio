@@ -1,3 +1,4 @@
+const sample = "https://media.base44.com/images/public/6b10371899fcac0713172fd2/6cca840c58317868aa2dc2c66d3ca05e_zip.webp";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageIntro } from "@/components/public/PageIntro";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -27,7 +28,6 @@ function ProcessPage() {
     <PublicShell>
       <PageIntro
         eyebrow="Our Process"
-        index="02"
         title={
           <>
             From inquiry <em>to delivery</em>
@@ -36,28 +36,23 @@ function ProcessPage() {
         lead="Six steps, and the same studio accountable for all of them. An inquiry is not an order, and a quote is an estimate until you accept it."
       />
 
-      <div className="pub-frame">
-        <ol className="mt-[clamp(40px,6vw,72px)] border-t border-pub-line">
+      <div className="pub-frame grid items-start gap-8 md:grid-cols-[35%_minmax(0,1fr)] md:gap-[7vw]">
+        <figure className="md:sticky md:top-8">
+          <img src={sample} alt="Quarter-zip sample with thread and swatches for finish selection."
+            width="500" height="500" className="h-[52vw] w-full object-cover md:h-auto" />
+          <figcaption className="pub-eyebrow mt-3">Sample review · Fabric, trim and finish</figcaption>
+        </figure>
+        <ol className="border-t border-pub-line">
           {PROCESS_STEPS.map((step) => (
-            <li
-              key={step.num}
-              className="grid gap-4 border-b border-pub-line py-7 md:grid-cols-[auto_1fr_1.2fr] md:items-baseline md:gap-8"
-            >
-              <span className="font-ora-display text-[clamp(1.5rem,2.2vw,2.1rem)] leading-none tabular-nums text-pub-oak">
-                {step.num}
-              </span>
-              <div>
-                <h2 className="font-ora-display text-[clamp(1.5rem,2.6vw,2.1rem)] leading-[1.02] tracking-[-0.02em]">
-                  {step.label}
-                </h2>
-                <p className="mt-1.5 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted">{step.owner}</p>
+            <li key={step.num} className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 border-b border-pub-line py-6">
+              <span className="pub-eyebrow mt-2">{step.num}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-ora-display text-[clamp(1.7rem,2.45vw,2.6rem)] leading-none tracking-[-0.03em]">{step.label}</h2>
+                <span className="pub-eyebrow">{step.owner}</span>
               </div>
-              <div>
-                <p className="max-w-[52ch] text-[15.5px] leading-[1.6]">{step.body}</p>
-                <p className="mt-3 max-w-[52ch] text-[13.5px] leading-[1.55] text-pub-muted">
-                  <span className="uppercase tracking-[0.16em]">Next · </span>
-                  {step.next}
-                </p>
+              <div className="col-start-2 text-[15px] leading-relaxed text-pub-muted">
+                <p>{step.body}</p>
+                <p className="mt-2 text-[13px]"><span className="text-pub-ink">Next · </span>{step.next}</p>
               </div>
             </li>
           ))}
@@ -65,7 +60,7 @@ function ProcessPage() {
       </div>
 
       <div className="mt-[clamp(32px,4vw,56px)]">
-        <Section tone="ink" index="01" title={PROCESS_EXAMPLE.title} intro={PROCESS_EXAMPLE.intro}>
+        <Section tone="ink" title={PROCESS_EXAMPLE.title} intro={PROCESS_EXAMPLE.intro}>
           <div className="grid gap-10 border-t border-pub-line pt-8 md:grid-cols-2 md:gap-16">
             {[PROCESS_EXAMPLE.branded, PROCESS_EXAMPLE.custom].map((path) => (
               <div key={path.label}>
@@ -83,7 +78,7 @@ function ProcessPage() {
         </Section>
       </div>
 
-      <div className="mt-[clamp(48px,7vw,96px)]">
+      <div className="relative">
         <StartBand
           title="The first step is the only one you take alone."
           body="Send the idea and the date. The studio reads it, checks it against how we work, and tells you plainly what comes next."

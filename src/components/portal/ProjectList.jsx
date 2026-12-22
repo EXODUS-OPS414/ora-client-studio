@@ -10,9 +10,9 @@ export function ProjectList({ projects, email }) {
     <div className="mx-auto max-w-[1100px] px-5 py-10 sm:py-14 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="label-eyebrow">Your projects</p>
+          <p className="label-eyebrow">Client portal</p>
           <h1 className="mt-3 font-display text-[clamp(2rem,4vw,2.9rem)] leading-tight tracking-[-0.01em]">
-            {projects.length ? "Everything in one place." : "Your first project starts here."}
+            {projects.length ? <>My <em>projects.</em></> : "Your first project starts here."}
           </h1>
           {email ? <p className="mt-2 text-[12.5px] text-muted-foreground">Projects submitted with {email}</p> : null}
         </div>
@@ -49,26 +49,26 @@ export function ProjectList({ projects, email }) {
           </div>
         </div>
       ) : (
-        <ul className="mt-8 space-y-3">
+        <ul className="mt-8 divide-y divide-border border-y border-border">
           {projects.map((project) => {
             const milestoneIndex = Math.max(
               0,
               CLIENT_MILESTONES.findIndex((milestone) => milestone.statuses.includes(project.status)),
             );
             return (
-              <li key={project.id} className="border border-border bg-card transition-colors hover:border-foreground/40">
+              <li key={project.id} className="transition-colors hover:bg-pub-plane">
                 <Link
                   to="/projects/$code"
                   params={{ code: project.project_code }}
                   search={project.action ? { tab: project.action.tab } : {}}
-                  className="block p-5"
+                  className="block px-3 py-6"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-[10.5px] uppercase tracking-[0.2em] text-muted-foreground">
                         {project.project_code}
                       </p>
-                      <h2 className="mt-1.5 font-display text-[23px] leading-snug">{project.title}</h2>
+                      <h2 className="mt-1.5 font-ora-display text-[30px] leading-snug">{project.title}</h2>
                     </div>
                     <StatusBadge status={project.status} />
                   </div>
