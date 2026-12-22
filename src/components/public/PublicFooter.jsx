@@ -10,7 +10,9 @@ const heading = "text-[12px] uppercase tracking-[0.14em] text-pub-oak";
 /** The shared public footer, kept in the same light as the page it closes. */
 export function PublicFooter() {
   return (
-    <footer className="mt-[clamp(56px,8vw,112px)] border-t border-pub-line bg-pub-canvas">
+    <footer className="relative mt-[var(--pub-space-band)]">
+      {/* The closing steel seam, matching the header: the page sits inside one metal frame. */}
+      <span className="pub-steel-rule absolute inset-x-0 top-0" aria-hidden="true" />
       <div className="pub-frame grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr]">
         <div>
           <Link to="/" aria-label="ORA Collective Studios — home">

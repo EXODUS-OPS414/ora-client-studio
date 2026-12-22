@@ -17,8 +17,8 @@ export function PortalShell({ children, email }) {
   const signedInEmail = email || user?.email;
 
   return (
-    <div className="portal-shell flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink">
-      <header className="border-b border-pub-line bg-pub-canvas">
+    <div className="portal-shell pub-tex pub-tex-paper flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink">
+      <header className="relative">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-4 px-5 lg:px-8">
           <div className="flex items-center gap-4">
             <Link to="/" aria-label="ORA Collective Studios — home">
@@ -68,6 +68,7 @@ export function PortalShell({ children, email }) {
             </Link>
           ))}
         </nav>
+        <span className="pub-steel-rule absolute inset-x-0 bottom-0" aria-hidden="true" />
       </header>
 
       <main className="flex-1">{children}</main>

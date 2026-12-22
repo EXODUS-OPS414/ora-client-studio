@@ -126,7 +126,7 @@ export function StudioGlimpse({ copy, onBegin }) {
 
 export function LandingFooter({ links }) {
   return (
-    <footer className="border-t border-ora-line bg-ora-base text-ora-muted">
+    <footer className="pub-tex pub-tex-fabric border-t border-ora-line bg-ora-base text-ora-muted">
       <div className="mx-auto flex max-w-ora flex-col gap-6 px-ora-gutter py-10 text-[12.5px] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-4">
           <OraLockup compact />

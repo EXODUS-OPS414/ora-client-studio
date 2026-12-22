@@ -13,7 +13,7 @@ const door =
  */
 export function AuthLayout({ title, subtitle, footer, children }) {
   return (
-    <div className="flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink antialiased">
+    <div className="pub-tex pub-tex-paper flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink antialiased">
       <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-4 px-[clamp(20px,4vw,60px)] py-6">
         <Link to="/" aria-label="ORA Collective Studios — home">
           <Wordmark />

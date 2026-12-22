@@ -7,8 +7,9 @@ import { NAV } from "./navigation";
 /** The shared public header: the ORA lockup, one forward action and the editorial menu. */
 export function PublicHeader() {
   return (
-    <header className="border-b border-pub-line">
-      <div className="mx-auto flex h-[72px] w-full max-w-[1320px] items-center justify-between gap-5 px-[clamp(20px,4vw,60px)]">
+    <header className="relative">
+      {/* One frame for every public page: the same measure the page body is set to. */}
+      <div className="pub-frame flex h-[72px] items-center justify-between gap-5">
         <Link to="/" aria-label="ORA Collective Studios — home" className="shrink-0">
           <Wordmark />
         </Link>
@@ -31,6 +32,8 @@ export function PublicHeader() {
           </MenuButton>
         </div>
       </div>
+      {/* Brushed steel seams the page frame; dividers inside the content stay warm. */}
+      <span className="pub-steel-rule absolute inset-x-0 bottom-0" aria-hidden="true" />
     </header>
   );
 }

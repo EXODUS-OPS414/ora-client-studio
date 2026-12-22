@@ -149,10 +149,11 @@ export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, sta
       ref={ref}
       id="begin"
       aria-label="Begin a project"
-      className="relative scroll-mt-0 overflow-x-clip bg-ora-surface text-ora-text"
+      className="pub-tex pub-tex-paper relative scroll-mt-0 overflow-x-clip bg-ora-surface text-ora-text"
     >
       <div className="relative mx-auto grid max-w-ora lg:grid-cols-[minmax(300px,30%)_minmax(0,1fr)]">
-        <div className="relative hidden bg-ora-panel px-[clamp(24px,2.6vw,42px)] py-16 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-ora-panel lg:block">
+        {/* The rail is the one limestone plane inside the form; the questions stay on clean paper. */}
+        <div className="pub-tex-alt pub-tex-concrete relative hidden bg-ora-panel px-[clamp(24px,2.6vw,42px)] py-16 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-ora-panel lg:block">
           {rail}
         </div>
         <div className="min-w-0 px-ora-gutter pb-14 pt-12 sm:pt-16 lg:px-[clamp(40px,6.2vw,96px)] lg:pb-24 lg:pt-16">

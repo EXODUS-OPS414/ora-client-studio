@@ -68,6 +68,15 @@
   --ora-dur-fast: 160ms;
   --ora-dur: 420ms;
   --ora-dur-slow: 1400ms;
+
+  /* Materials — sculptural warm brutalism. Planes are separated by a hairline and a single
+     hard line of cast rather than a soft shadow, and the one metallic note is a neutral
+     brushed-steel rule. Additive only: nothing above changes value. */
+  --ora-steel-hi: 40 8% 74%; /* #C6C0B6 — brushed-steel highlight */
+  --ora-steel: 38 6% 52%; /* #8C867D — brushed-steel body */
+  --ora-steel-lo: 36 7% 34%; /* #5C564E — brushed-steel shadow */
+  --ora-hairline: 1px; /* every structural divider */
+  --ora-plate-shadow: 0 1px 0 0 hsl(20 23% 5% / 0.45); /* one hard line of cast, never a blur */
 }
 
 /*

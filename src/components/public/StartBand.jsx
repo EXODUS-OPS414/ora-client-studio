@@ -8,7 +8,7 @@ import { DiagArrow } from "./Arrow";
  */
 export function StartBand({ title, body, service }) {
   return (
-    <section className="border-y border-pub-line bg-pub-plane" aria-labelledby="start-band-title">
+    <section className="pub-tex pub-tex-concrete border-y border-pub-line bg-pub-plane" aria-labelledby="start-band-title">
       <div className="pub-frame grid gap-8 py-[clamp(44px,6vw,92px)] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
         <div>
           <p className="pub-eyebrow text-pub-oak">Start a project</p>

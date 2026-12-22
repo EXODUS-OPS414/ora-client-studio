@@ -57,7 +57,7 @@ export function ServiceDetail({ serviceKey }) {
         </div>
 
         {/* The three facts that decide the path, before any reading. */}
-        <div className="mt-[clamp(40px,5vw,64px)] border-y border-pub-line bg-pub-plane">
+        <div className="pub-tex pub-tex-concrete mt-[clamp(40px,5vw,64px)] border-y border-pub-line bg-pub-plane">
           <dl className="pub-frame grid gap-x-8 gap-y-6 py-8 sm:grid-cols-3">
             {detail.facts.map((fact) => (
               <div key={fact.label}>

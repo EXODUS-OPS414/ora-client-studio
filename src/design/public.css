@@ -22,6 +22,17 @@
   --pub-focus: #704322; /* focus ring */
   --pub-error: #8d3934; /* oxblood — genuine errors only (6.9:1) */
   --pub-success: #466048; /* olive — confirmed completion (6.3:1) */
+
+  /* Materials: brushed steel, and the three textures at their working strengths. Every
+     texture stays under 6% so it is felt at arm's length and never read as a pattern. */
+  --pub-steel-hi: #d9d4cb; /* brushed-steel highlight */
+  --pub-steel: #a8a29a; /* brushed-steel body */
+  --pub-steel-lo: #6f6a63; /* brushed-steel shadow */
+  --pub-texture-paper: 0.05; /* warm ivory page */
+  --pub-texture-concrete: 0.06; /* limestone plane */
+  --pub-texture-fabric: 0.06; /* espresso band */
+  --pub-space-band: clamp(48px, 6.6vw, 104px); /* the vertical rhythm every band shares */
+  --pub-plate-shadow: 0 1px 0 0 rgb(33 26 21 / 0.06); /* one hard line of cast */
 }
 
 /*
@@ -31,7 +42,18 @@
  * the surface is remapped here and the form's structure and behaviour stay untouched.
  */
 #begin {
-  border-top: 1px solid var(--pub-line); /* the seam between the hero and the first question */
+  /* The seam between the hero and the first question: a brushed-steel hairline, the same
+     metallic note that seams the header and the footer. */
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(
+      90deg,
+      var(--pub-steel-hi),
+      var(--pub-steel) 16%,
+      var(--pub-steel-lo) 50%,
+      var(--pub-steel) 84%,
+      var(--pub-steel-hi)
+    )
+    1;
   --ora-surface: 47 33% 95%; /* warm ivory #F6F4ED */
   --ora-panel: 42 24% 89%; /* limestone #EAE6DD, the rail behind the questions */
   --ora-field: 45 60% 99%; /* near-white field */
@@ -105,6 +127,106 @@
   max-width: 1320px;
   margin-inline: auto;
   padding-inline: clamp(20px, 4vw, 60px);
+}
+
+/* --------------------------------------------------------------- materials */
+/*
+ * Sculptural warm brutalism, as three shared treatments:
+ *
+ *   .pub-tex-*       A plane's texture. It paints over the plane's own colour and under
+ *                    everything inside it, so text, fields, tables and controls stay clean.
+ *                    Use it on page and section planes only — never on a control surface.
+ *                    `.pub-tex-alt` uses ::after for planes that already own a ::before.
+ *   .pub-steel-rule  The brushed-steel hairline that seams page-level structure: the foot of
+ *                    a header, the head of a footer, the rule under a page intro. Dividers
+ *                    inside content stay warm (--pub-line) so the metallic note stays rare.
+ *   .pub-plane       A foreground plane: one hairline and one hard line of cast, no blur.
+ *
+ * All three are pure CSS — no image request, no shadow stack, no rounded corner.
+ */
+
+.pub-tex,
+.pub-tex-alt {
+  position: relative;
+  isolation: isolate; /* keeps the texture inside this plane and behind its content */
+}
+
+.pub-tex::before,
+.pub-tex-alt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: repeat;
+  opacity: var(--tex-opacity, 0.05);
+}
+
+/* Warm ivory paper: a fine tooth, no visible grain direction. */
+.pub-tex-paper::before,
+.pub-tex-paper::after {
+  --tex-opacity: var(--pub-texture-paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+}
+
+/* Limestone concrete: a coarser mottle, plus two very soft pours of tone. */
+.pub-tex-concrete::before,
+.pub-tex-concrete::after {
+  --tex-opacity: var(--pub-texture-concrete);
+  background-image:
+    radial-gradient(120% 80% at 12% 6%, rgb(33 26 21 / 0.5), transparent 58%),
+    radial-gradient(90% 70% at 88% 94%, rgb(33 26 21 / 0.38), transparent 60%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.34' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+}
+
+/* Textile: a woven tooth, so the deep bands read as cloth rather than flat ink. */
+.pub-tex-fabric::before,
+.pub-tex-fabric::after {
+  --tex-opacity: var(--pub-texture-fabric);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(242 237 231 / 0.5) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgb(242 237 231 / 0.32) 0 1px, transparent 1px 3px);
+}
+
+/* The one metallic detail: a 1px rule that catches light in the middle and falls away at both
+   ends, the way a brushed edge does. Decoration only — never a control boundary. */
+.pub-steel-rule {
+  display: block;
+  height: var(--ora-hairline);
+  border: 0;
+  background-image: linear-gradient(
+    90deg,
+    var(--pub-steel-hi) 0%,
+    var(--pub-steel) 16%,
+    var(--pub-steel-lo) 50%,
+    var(--pub-steel) 84%,
+    var(--pub-steel-hi) 100%
+  );
+  opacity: 0.6;
+}
+
+/* A foreground plane that sits in front of the page: a hairline, and one hard line of cast. */
+.pub-plane {
+  background: var(--pub-field);
+  border: 1px solid var(--pub-line);
+  box-shadow: var(--pub-plate-shadow);
+}
+
+/* Measured asymmetry: the golden section, so a page's two columns are deliberately unequal
+   rather than a coin-flip 50/50. */
+.pub-asym {
+  display: grid;
+  gap: clamp(28px, 4.2vw, 64px);
+}
+
+@media (min-width: 1024px) {
+  .pub-asym {
+    grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .pub-asym--flip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr);
+  }
 }
 
 /* ---------------------------------------------------------------- masthead */

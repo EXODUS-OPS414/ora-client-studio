@@ -66,7 +66,10 @@ export default {
   				'muted': 'hsl(var(--ora-muted) / <alpha-value>)',
   				'on-champagne': 'hsl(var(--ora-on-champagne) / <alpha-value>)',
   				'error': 'hsl(var(--ora-error) / <alpha-value>)',
-  				'focus': 'hsl(var(--ora-focus) / <alpha-value>)'
+  				'focus': 'hsl(var(--ora-focus) / <alpha-value>)',
+  				'steel': 'hsl(var(--ora-steel) / <alpha-value>)',
+  				'steel-hi': 'hsl(var(--ora-steel-hi) / <alpha-value>)',
+  				'steel-lo': 'hsl(var(--ora-steel-lo) / <alpha-value>)'
   			},
   			// Public inner pages — light editorial canvas (src/design/public.css)
   			pub: {
@@ -82,6 +85,9 @@ export default {
   				deep: 'var(--pub-deep)',
   				'on-deep': 'var(--pub-on-deep)',
   				'on-deep-muted': 'var(--pub-on-deep-muted)',
+  				steel: 'var(--pub-steel)',
+  				'steel-hi': 'var(--pub-steel-hi)',
+  				'steel-lo': 'var(--pub-steel-lo)',
   				focus: 'var(--pub-focus)',
   				error: 'var(--pub-error)',
   				success: 'var(--pub-success)'
