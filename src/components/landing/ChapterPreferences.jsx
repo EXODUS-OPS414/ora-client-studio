@@ -9,12 +9,12 @@ import {
   avenueOf,
   servicesForAvenue,
 } from "@/features/intake/content";
-import { asksGarments, asksIdeaDescription, asksStage } from "@/features/intake/schema";
+import { asksDesignCount, asksIdeaDescription, asksServices, asksStage } from "@/features/intake/schema";
 import { suggestedServices } from "@/features/intake/services";
 
 /** Chapter II: where the project stands, what ORA should handle, files and timing. */
 export function ChapterPreferences({ draft, errors, options, uploads, onChange, onToggleService, onAddFiles, onRemoveFile }) {
-  const showsDesignCount = asksGarments(draft) && draft.garments.some((g) => g !== "Not sure yet");
+  const showsDesignCount = asksDesignCount(draft);
   // An idea with nothing attached to it is written out here, and references are asked for by name.
   const idea = asksIdeaDescription(draft);
 
@@ -47,7 +47,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
   let step = 0;
   const take = () => pad2((step += 1));
   const stageNumber = asksStage(draft) ? take() : "";
-  const servicesNumber = asksStage(draft) ? take() : "";
+  const servicesNumber = asksServices(draft) ? take() : "";
   const deadlineNumber = take();
   const designNumber = showsDesignCount ? take() : "";
 
@@ -88,7 +88,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         />
       ) : null}
 
-      {asksStage(draft) ? (
+      {asksServices(draft) ? (
         <Question
           id="q-services"
           number={servicesNumber}

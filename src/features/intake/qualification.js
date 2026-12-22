@@ -176,9 +176,14 @@ export const needsGarments = (answers = {}) =>
 export const needsFulfilment = (answers = {}) =>
   !isDevelopment(answers) && answers.project_type !== "reorder" && answers.project_type !== "guidance";
 
+// The custom path develops the garment before it is produced, and asks for the anticipated
+// production quantity inside its own development questions. It is never asked for a production
+// band up front, so a custom request can be sent without one.
+const CUSTOM_PATH_TYPES = ["brand_development", "custom_garment", "sample_development"];
+
 export const needsQuantity = (answers = {}) =>
+  !CUSTOM_PATH_TYPES.includes(answers.project_type) &&
   answers.project_type !== "guidance" &&
-  answers.project_type !== "sample_development" &&
   !isDesignOnly(answers);
 
 /** Printing asked for without choosing screen or DTF: the method is the studio's to confirm. */

@@ -18,7 +18,7 @@ const creamNav =
 export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account }) {
   return (
     <section aria-labelledby="ora-hook" className="bg-pub-canvas text-pub-ink">
-      <div className="relative isolate overflow-hidden">
+      <div className="relative isolate overflow-hidden bg-ora-base">
         <img
           src={DESKTOP_ROOM_URL}
           alt=""
@@ -35,7 +35,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
 
         {/* Tall enough to hold the lock-up and the headline on a phone, shorter on a tablet so the
             photograph is cropped less and the form below it stays in reach. */}
-        <div className="flex min-h-[78svh] flex-col px-6 pb-10 pt-6 sm:min-h-[58svh] sm:px-10 sm:pt-8">
+        <div className="flex min-h-[68svh] flex-col px-6 pb-10 pt-6 sm:min-h-[54svh] sm:px-10 sm:pt-8">
           <div className="flex items-center justify-between gap-4">
             <a
               href="/"

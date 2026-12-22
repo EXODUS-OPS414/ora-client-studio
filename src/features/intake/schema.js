@@ -142,13 +142,26 @@ export const asksGarments = (draft) => needsGarments(draft);
 
 export const asksQuantity = (draft) => needsQuantity(draft);
 
+/** The custom door: the garment is developed before it is produced. */
+export const isCustomPath = (draft) => avenueOf(draft.project_type) === "custom";
+
+// The custom path always asks the development brief; the branded path only when a sample or an
+// original garment is involved. Each avenue is asked its own questions and never the other's.
 export const asksDevelopment = (draft) =>
-  draft.project_type === "sample_development" ||
+  isCustomPath(draft) ||
   draft.sample_first === true ||
   ["sample_before_production", "original_garment"].includes(draft.low_volume_reason);
 
-export const asksServices = (draft) =>
+/** Services are recorded for every production project… */
+export const appliesServices = (draft) =>
   ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
+
+/** …but only the branded path asks the client to choose them: there the decoration is the choice. */
+export const asksServices = (draft) => appliesServices(draft) && !isCustomPath(draft);
+
+/** Separate designs or placements is a decoration question: branded work only. */
+export const asksDesignCount = (draft) =>
+  asksServices(draft) && asksGarments(draft) && (draft.garments ?? []).some((garment) => garment !== "Not sure yet");
 
 export const asksStage = (draft) =>
   ["uniforms", "merchandise", "brand_development", "custom_garment"].includes(draft.project_type);
@@ -259,7 +272,7 @@ export function applyChange(prev, patch, settings) {
     }
     // Services suggested for the previous project type are withdrawn with it; anything the client
     // chose themselves stays. The new type's suggestions take their place, pre-selected and editable.
-    if (!asksServices(next)) {
+    if (!appliesServices(next)) {
       next.services = [];
       next.services_auto = [];
     } else {
@@ -499,7 +512,7 @@ export function sanitizeDraft(input) {
     clean.quantity_exact = "";
     clean.quantity_undecided = false;
   }
-  if (!asksServices(clean)) {
+  if (!appliesServices(clean)) {
     clean.services = [];
     clean.services_auto = [];
   } else {
