@@ -39,6 +39,8 @@ const newKey = () =>
     : `ora-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 const blankDraft = () => ({
+  // Which door the client came through. Never submitted: it only decides what is asked next.
+  avenue: "",
   project_type: "",
   audience: "",
   organization_name: "",

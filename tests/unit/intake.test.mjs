@@ -155,8 +155,9 @@ describe("chapter validation", () => {
     preferred_contact: "email",
   };
 
-  test("chapter I asks only what the chosen project type needs", () => {
-    assert.deepEqual(Object.keys(validateChapter(0, blank)), ["project_type"]);
+  test("chapter I opens on the avenue, then asks only what the chosen project type needs", () => {
+    assert.deepEqual(Object.keys(validateChapter(0, blank)), ["avenue"]);
+    assert.deepEqual(Object.keys(validateChapter(0, { ...blank, avenue: "branded" })), ["project_type"]);
   });
 
   test("an organization's name is asked where it belongs; an individual never needs one", () => {

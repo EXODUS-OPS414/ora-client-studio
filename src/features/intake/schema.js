@@ -4,6 +4,7 @@
 import { z } from "zod";
 import {
   AUDIENCES,
+  AVENUES,
   DEADLINE_KINDS,
   DESIGN_COUNTS,
   DEVELOPMENT_GOALS,
@@ -22,6 +23,8 @@ import {
   QUANTITY_BANDS,
   REORDER_CHANGES,
   SERVICES,
+  avenueOf,
+  servicesForAvenue,
 } from "./content";
 import {
   needsGarments,
@@ -226,6 +229,23 @@ const PATHWAY_FIELDS = {
 export function applyChange(prev, patch, settings) {
   const next = { ...prev, ...patch };
 
+  // Changing the avenue changes every question after it, so the answers are cleared with it. A patch
+  // that sets both (the "still figuring it out" door) keeps the type it was given.
+  if ("avenue" in patch && patch.avenue !== prev.avenue && !("project_type" in patch)) {
+    Object.assign(next, PATHWAY_FIELDS);
+    Object.assign(next, {
+      project_type: "",
+      garments: [],
+      garment_note: "",
+      quantity_band: "",
+      quantity_exact: "",
+      quantity_undecided: false,
+      services: [],
+      services_auto: [],
+      sample_first: false,
+    });
+  }
+
   if ("project_type" in patch && patch.project_type !== prev.project_type) {
     Object.assign(next, PATHWAY_FIELDS);
     // Sample and development requests keep their garments and quantity: they still describe the
@@ -370,7 +390,8 @@ export function validateChapter(index, draft, settings) {
   const errors = {};
   if (index === 0) {
     if (!draft.project_type) {
-      errors.project_type = "Choose the closest fit.";
+      if (!draft.avenue) errors.avenue = "Choose where to start.";
+      else errors.project_type = "Choose the closest fit.";
     } else if (draft.project_type === "reorder") {
       if (!(draft.reorder_changes ?? []).length) errors.reorder_changes = "Tell us what, if anything, is changing.";
       if (!draft.quantity_band && !parseQuantity(draft.quantity_exact) && !draft.quantity_undecided)
@@ -441,6 +462,8 @@ const oneOf = (value, allowed, fallback = "") => (allowed.includes(value) ? valu
 export function sanitizeDraft(input) {
   const clean = { ...input };
   clean.project_type = oneOf(clean.project_type, projectTypeValues);
+  // The avenue follows the chosen project type, so a restored draft never asks it a second time.
+  clean.avenue = avenueOf(clean.project_type) || oneOf(clean.avenue, values(AVENUES));
   clean.audience = oneOf(clean.audience, [...values(AUDIENCES), ""]);
   clean.quantity_band = oneOf(clean.quantity_band, [...bandValues, ""]);
   clean.low_volume_reason = oneOf(clean.low_volume_reason, [...values(LOW_VOLUME_REASONS), ""]);
@@ -479,6 +502,11 @@ export function sanitizeDraft(input) {
   if (!asksServices(clean)) {
     clean.services = [];
     clean.services_auto = [];
+  } else {
+    // A service this avenue doesn't offer is dropped, never submitted from a hidden tile.
+    const offerable = servicesForAvenue(clean.avenue).map((service) => service.value);
+    clean.services = clean.services.filter((value) => offerable.includes(value));
+    clean.services_auto = clean.services_auto.filter((value) => offerable.includes(value));
   }
   if (!asksDevelopment(clean)) {
     clean.development_goal = "";

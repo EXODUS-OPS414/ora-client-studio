@@ -11,7 +11,7 @@ export const SERVICE_SUGGESTIONS = {
   uniforms: ["garment_sourcing", "embroidery"],
   merchandise: ["graphic_design", "dtf_printing"],
   brand_development: ["creative_direction", "graphic_design"],
-  custom_garment: ["custom_development", "garment_sourcing"],
+  custom_garment: ["custom_development"],
 };
 
 export const suggestedServices = (answers = {}) => SERVICE_SUGGESTIONS[answers?.project_type] ?? [];

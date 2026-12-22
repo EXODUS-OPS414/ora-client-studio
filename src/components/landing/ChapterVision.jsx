@@ -1,5 +1,5 @@
 import { Chip, OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
-import { AUDIENCES, PROJECT_TYPES, PROJECT_TYPE_UNSURE } from "@/features/intake/content";
+import { AUDIENCES, AVENUES, PROJECT_TYPE_UNSURE, avenueProjectTypes } from "@/features/intake/content";
 import {
   asksDevelopment,
   asksGarments,
@@ -28,8 +28,11 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
   const showsLowVolume = showsQuantity && isBelowGuideline(draft, settings);
   const orgHere = orgNameChapter(draft) === 0;
 
+  // The avenue is always asked; the project type only once a door has been chosen.
+  const showsTypes = !!draft.avenue;
   let step = 1;
-  const projectTypeNumber = pad2(step);
+  const avenueNumber = pad2(step);
+  const projectTypeNumber = showsTypes ? pad2((step += 1)) : "";
   const audienceNumber = showsAudience ? pad2((step += 1)) : "";
   const garmentsNumber = showsGarments ? pad2((step += 1)) : "";
   const quantityStart = showsQuantity ? step + 1 : 0;
@@ -39,17 +42,18 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
 
   return (
     <div className="space-y-12">
-      <Question id="q-project_type" number={projectTypeNumber} legend="What are you looking to create?" error={errors.project_type}>
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {PROJECT_TYPES.map((type) => (
+      {/* The door: everything after this question is written for the avenue it opens. */}
+      <Question id="q-avenue" number={avenueNumber} legend="Which way are you starting?" error={errors.avenue}>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {AVENUES.map((avenue) => (
             <OptionTile
-              key={type.value}
-              name="project_type"
-              value={type.value}
-              label={type.label}
-              note={type.note}
-              checked={draft.project_type === type.value}
-              onChange={() => onChange({ project_type: type.value })}
+              key={avenue.value}
+              name="avenue"
+              value={avenue.value}
+              label={avenue.label}
+              note={avenue.note}
+              checked={draft.avenue === avenue.value}
+              onChange={() => onChange({ avenue: avenue.value })}
             />
           ))}
         </div>
@@ -60,10 +64,33 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
             label={PROJECT_TYPE_UNSURE.label}
             note={PROJECT_TYPE_UNSURE.note}
             checked={draft.project_type === PROJECT_TYPE_UNSURE.value}
-            onChange={() => onChange({ project_type: PROJECT_TYPE_UNSURE.value })}
+            onChange={() => onChange({ avenue: "", project_type: PROJECT_TYPE_UNSURE.value })}
           />
         </div>
       </Question>
+
+      {showsTypes ? (
+        <Question
+          id="q-project_type"
+          number={projectTypeNumber}
+          legend={draft.avenue === "custom" ? "What are we developing?" : "What are we making?"}
+          error={errors.project_type}
+        >
+          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {avenueProjectTypes(draft.avenue).map((type) => (
+              <OptionTile
+                key={type.value}
+                name="project_type"
+                value={type.value}
+                label={type.label}
+                note={type.note}
+                checked={draft.project_type === type.value}
+                onChange={() => onChange({ project_type: type.value })}
+              />
+            ))}
+          </div>
+        </Question>
+      ) : null}
 
       {showsReorder ? (
         <ReorderQuestions

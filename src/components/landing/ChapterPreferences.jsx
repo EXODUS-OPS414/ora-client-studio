@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Chip, OptionTile, Question, TextArea, TextField, TextButton, pad2 } from "@/components/landing/primitives";
 import { UploadDrop } from "@/components/landing/UploadDrop";
-import { DEADLINE_KINDS, DESIGN_COUNTS, IDEA_DESCRIPTION, PROCESS_STAGES, SERVICES } from "@/features/intake/content";
+import {
+  DEADLINE_KINDS,
+  DESIGN_COUNTS,
+  IDEA_DESCRIPTION,
+  PROCESS_STAGES,
+  avenueOf,
+  servicesForAvenue,
+} from "@/features/intake/content";
 import { asksGarments, asksIdeaDescription, asksStage } from "@/features/intake/schema";
 import { suggestedServices } from "@/features/intake/services";
 
@@ -18,8 +25,11 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
   const suggested = suggestedServices(draft);
   const chosenOther = (draft.services ?? []).filter((value) => !suggested.includes(value));
   const servicesExpanded = showAllServices || chosenOther.length > 0;
-  const suggestedList = SERVICES.filter((service) => suggested.includes(service.value));
-  const otherList = SERVICES.filter((service) => !suggested.includes(service.value));
+  // Only the services this avenue can actually deliver are offered — never a longer list to look
+  // thorough. A branded project is never sold garment development, a custom one never sold sourcing.
+  const offerable = servicesForAvenue(avenueOf(draft.project_type));
+  const suggestedList = offerable.filter((service) => suggested.includes(service.value));
+  const otherList = offerable.filter((service) => !suggested.includes(service.value));
   const serviceTile = (service) => (
     <OptionTile
       key={service.value}
@@ -142,7 +152,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
               label="The date you need it by"
               hint="We confirm the date with you before production — a request isn't a promise."
               min={options.today}
-              style={{ colorScheme: "dark" }}
+              style={{ colorScheme: "light" }}
               value={draft.requested_date}
               error={errors.requested_date}
               onChange={(event) => onChange({ requested_date: event.target.value })}

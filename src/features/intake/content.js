@@ -98,6 +98,32 @@ export const PROJECT_TYPE_LABEL = Object.fromEntries(
   ),
 );
 
+/* ------------------------------------------------------------------ */
+/* Two doors: the avenue decides which questions come next             */
+/* ------------------------------------------------------------------ */
+
+// The first question is the avenue, not the project type. Branded work starts from a garment we
+// source and decorate; custom work starts from a garment we develop. Everything after it follows.
+export const AVENUES = [
+  { value: "branded", label: "Branded Apparel", note: "An existing garment, decorated with your branding." },
+  { value: "custom", label: "Custom Apparel", note: "An original garment developed to your specifications." },
+];
+
+// Which project types each avenue offers, in the order they are shown.
+export const AVENUE_PROJECT_TYPES = {
+  branded: ["uniforms", "merchandise", "reorder"],
+  custom: ["brand_development", "custom_garment", "sample_development"],
+};
+
+export const avenueProjectTypes = (avenue) =>
+  (AVENUE_PROJECT_TYPES[avenue] ?? [])
+    .map((value) => PROJECT_TYPES.find((type) => type.value === value))
+    .filter(Boolean);
+
+/** The avenue a stored project type belongs to, so a restored draft never asks it again. */
+export const avenueOf = (projectType) =>
+  Object.keys(AVENUE_PROJECT_TYPES).find((avenue) => AVENUE_PROJECT_TYPES[avenue].includes(projectType)) ?? "";
+
 export const AUDIENCES = [
   { value: "organization", label: "Business or organization", note: "Company, school, church, non-profit" },
   { value: "brand", label: "Apparel brand", note: "Your own label or collection" },
@@ -252,6 +278,41 @@ export const SERVICES = [
   { value: "help_decide", label: "Help me decide", note: "We'll recommend what the project needs" },
 ];
 export const SERVICE_LABEL = Object.fromEntries(SERVICES.map((s) => [s.value, s.label]));
+
+// What each avenue can actually buy. Branded work is never offered garment development, and custom
+// work is never offered sourcing an existing garment: both would be a promise we can't keep.
+// Everything else is shared, so neither list is a longer version of the other.
+export const AVENUE_SERVICES = {
+  branded: [
+    "creative_direction",
+    "graphic_design",
+    "garment_sourcing",
+    "screen_printing",
+    "dtf_printing",
+    "printing",
+    "embroidery",
+    "production_management",
+    "full_process",
+    "help_decide",
+  ],
+  custom: [
+    "creative_direction",
+    "graphic_design",
+    "custom_development",
+    "sample_development",
+    "printing",
+    "embroidery",
+    "production_management",
+    "full_process",
+    "help_decide",
+  ],
+};
+
+/** The services to offer for an avenue; every service while no avenue is chosen yet. */
+export const servicesForAvenue = (avenue) =>
+  avenue && AVENUE_SERVICES[avenue]
+    ? SERVICES.filter((service) => AVENUE_SERVICES[avenue].includes(service.value))
+    : SERVICES;
 
 // The decoration vocabulary projects already store. Screen and DTF both record as "printing";
 // which method was chosen stays readable in the services list.
