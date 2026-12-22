@@ -159,6 +159,29 @@ export const GARMENTS = [
   "Not sure yet",
 ];
 
+// The garment question opens on six categories and reveals the rest on request. Stored values never
+// change — only the words shown for them, so every existing record and mapping still reads.
+export const GARMENT_PRIMARY = [
+  "T-shirts",
+  "Polos",
+  "Hoodies",
+  "Sweatshirts",
+  "Quarter-zips",
+  "Hats & headwear",
+];
+
+const GARMENT_LABELS = {
+  "T-shirts": "T-Shirts",
+  "Quarter-zips": "Quarter-Zips",
+  "Hats & headwear": "Hats",
+};
+
+export const garmentLabel = (value) => GARMENT_LABELS[value] ?? value;
+
+export const GARMENT_MORE = GARMENTS.filter(
+  (garment) => garment !== "Not sure yet" && !GARMENT_PRIMARY.includes(garment),
+);
+
 // Garment labels the previous intake used. Still accepted from a page loaded before an update,
 // so nobody's half-finished request is refused; never offered as options.
 export const LEGACY_GARMENTS = [

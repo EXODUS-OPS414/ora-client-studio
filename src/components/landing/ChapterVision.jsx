@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Chip, OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
+import { OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
+import { GarmentPicker } from "@/components/landing/GarmentPicker";
 import { AUDIENCES, AVENUES, PROJECT_TYPE_UNSURE, avenueProjectTypes } from "@/features/intake/content";
 import {
   asksDevelopment,
@@ -23,7 +24,6 @@ export function ChapterVision({
   draft,
   errors,
   settings,
-  options,
   onChange,
   onToggleGarment,
   onToggleReorderChange,
@@ -177,33 +177,26 @@ export function ChapterVision({
           id="q-garments"
           number={garmentsNumber}
           legend={showsDevelopment ? "Which garment are we developing?" : "Which garments are you considering?"}
-          hint="Select all that apply — “Not sure yet” is a fine answer."
+          hint="Select all that apply."
           error={errors.garments}
         >
-          <div className="flex flex-wrap gap-2">
-            {options.garments.map((garment) => (
-              <Chip
-                key={garment}
-                name="garments"
-                value={garment}
-                checked={draft.garments.includes(garment)}
-                onChange={() => onToggleGarment(garment)}
-              >
-                {garment}
-              </Chip>
-            ))}
-          </div>
-          {draft.garments.includes("Other") ? (
-            <TextField
-              id="q-garment_note"
-              className="mt-5 max-w-[460px]"
-              label="What else?"
-              optional
-              placeholder="e.g. aprons, tote bags, scarves"
-              value={draft.garment_note}
-              onChange={(event) => onChange({ garment_note: event.target.value })}
-            />
-          ) : null}
+          <GarmentPicker
+            garments={draft.garments}
+            onToggle={onToggleGarment}
+            note={
+              draft.garments.includes("Other") ? (
+                <TextField
+                  id="q-garment_note"
+                  className="mt-1 max-w-[460px]"
+                  label="What else?"
+                  optional
+                  placeholder="e.g. aprons, tote bags, scarves"
+                  value={draft.garment_note}
+                  onChange={(event) => onChange({ garment_note: event.target.value })}
+                />
+              ) : null
+            }
+          />
         </Question>
       ) : null}
 
