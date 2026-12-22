@@ -7,7 +7,6 @@ import { Section } from "@/components/public/Section";
 import { StartBand } from "@/components/public/StartBand";
 import { getPublicSettings } from "@/lib/public-settings-fns";
 import { STUDIO_GLIMPSE } from "@/features/intake/content";
-import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 
 export const Route = createFileRoute("/about")({
   // Only the studio's published phone number is read here; everything else stays private.
@@ -45,18 +44,10 @@ function AboutPage() {
         lead="ORA Collective Studios is an apparel design and production studio. We work with businesses, organizations and brands on uniforms, merchandise, original garments and sample development."
       />
 
-      <figure className="pub-frame mt-[clamp(32px,4vw,56px)]">
-        <img
-          src={DESKTOP_ROOM_URL}
-          alt="Inside the ORA studio."
-          loading="lazy"
-          className="aspect-[16/7] w-full bg-pub-plane object-cover opacity-[0.45]"
-        />
-        <figcaption className="mt-3 flex items-baseline justify-between gap-4 border-t border-pub-line pt-3 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted">
-          <span>The studio</span>
-          <span>Design, sourcing, development, production</span>
-        </figcaption>
-      </figure>
+      {/* Straight from the introduction into the disciplines, on one architectural rule. */}
+      <div className="pub-frame">
+        <div className="mt-[clamp(64px,6vw,88px)] border-t border-pub-line" />
+      </div>
 
       <Section index="01" title="One studio, four disciplines." intro="One studio across the four things an apparel project needs.">
         <ol className="grid gap-px overflow-hidden border border-pub-line bg-pub-line sm:grid-cols-2 lg:grid-cols-4">

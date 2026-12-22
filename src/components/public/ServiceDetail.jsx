@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { PublicShell } from "./PublicShell";
 import { StartBand } from "./StartBand";
 import { SERVICES } from "./navigation";
@@ -22,17 +21,22 @@ export function ServiceDetail({ serviceKey }) {
   return (
     <PublicShell>
       <section className="pub-masthead">
-        <div className="pub-frame grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
-          <div>
+        {/* Type-led: the heading holds columns 1–7, the description and the action sit on its
+            baseline across columns 8–12. */}
+        <div className="pub-frame grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-x-8">
+          <div className="lg:col-span-7">
             <p className="pub-eyebrow">Services — {serviceKey === "custom" ? "01 B" : "01 A"}</p>
             <h1 className="pub-title mt-6">
               {firstWord} <em>{rest.join(" ")}</em>
             </h1>
-            <p className="mt-6 max-w-[42ch] text-[clamp(1rem,1.4vw,1.15rem)] leading-[1.6] text-pub-muted">
+          </div>
+
+          <div className="lg:col-span-5">
+            <p className="max-w-[42ch] text-[clamp(1rem,1.4vw,1.15rem)] leading-[1.6] text-pub-muted">
               {detail.promise}
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center gap-x-10 gap-y-3">
+            <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-3">
               <Link
                 to="/"
                 hash="begin"
@@ -50,14 +54,6 @@ export function ServiceDetail({ serviceKey }) {
             </div>
           </div>
 
-          <figure>
-            <img
-              src={DESKTOP_ROOM_URL}
-              alt=""
-              aria-hidden="true"
-              className="aspect-[4/3] w-full border border-pub-line object-cover lg:aspect-[5/6]"
-            />
-          </figure>
         </div>
 
         {/* The three facts that decide the path, before any reading. */}

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { Wordmark } from "@/components/site/Wordmark";
 import { SERVICE_LIST } from "@/components/public/navigation";
 
@@ -51,16 +50,8 @@ export function AuthLayout({ title, subtitle, footer, children }) {
           </div>
         </div>
 
-        <aside className="relative hidden overflow-hidden lg:block">
-          <img
-            src={DESKTOP_ROOM_URL}
-            alt=""
-            width={2048}
-            height={1072}
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/80" />
+        {/* Type on the espresso surface: the studio photograph belongs to the homepage hero alone. */}
+        <aside className="relative hidden overflow-hidden bg-ora-base lg:block">
           <div className="relative flex h-full flex-col justify-between gap-10 p-[clamp(32px,4vw,56px)]">
             <p className="text-[11px] uppercase tracking-[0.26em] text-ora-champagne">Apparel design studio</p>
             <div>
