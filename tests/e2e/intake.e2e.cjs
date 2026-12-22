@@ -72,6 +72,11 @@ async function run(label, contextOptions) {
   };
   const t = (name) => `[${label}] ${name}`;
 
+  // At 1200px and up the desktop hero replaces the opening frame; below it the original hero shows.
+  const desktop = label === "desktop";
+  const heroCta = page.getByRole("button", { name: desktop ? /Start a Project/i : /Begin your project/i }).first();
+  const heroExplore = page.getByRole("link", { name: desktop ? /Explore our services/i : /Explore our studio/i }).first();
+
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await page.evaluate(() => window.localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
@@ -79,14 +84,52 @@ async function run(label, contextOptions) {
   await shot("01-hero");
   await page.screenshot({ path: path.join(OUT, `${label}-00-full-page.png`), fullPage: true });
 
-  check(t("hook headline renders"), await page.getByRole("heading", { level: 1 }).textContent().then((s) => /The vision is yours\.\s*The process is ours\./.test(s.replace(/\s+/g, " "))));
-  check(t("logo artwork loads"), await page.evaluate(() => [...document.images].some((img) => img.src.includes("ora-logo-cream") && img.naturalWidth > 0)));
+  check(
+    t("hook headline renders"),
+    await page
+      .getByRole("heading", { level: 1 })
+      .textContent()
+      .then((s) => (desktop ? /Ideation to\s*Creation\./ : /The vision is yours\.\s*The process is ours\./).test(s.replace(/\s+/g, " "))),
+  );
+  check(
+    t("logo artwork loads"),
+    desktop
+      ? await page.locator(".ora9-logo").evaluate((el) => (getComputedStyle(el).maskImage || "").includes("ora-logo-transparent"))
+      : await page.evaluate(() => [...document.images].some((img) => img.src.includes("ora-logo-cream") && img.naturalWidth > 0)),
+  );
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(t("no horizontal overflow"), overflow <= 0, `overflow ${overflow}px`);
-  check(t("explore our studio link present"), await page.getByRole("link", { name: /Explore our studio/i }).first().isVisible());
 
-  // Explore our studio → studio section
-  await page.getByRole("link", { name: /Explore our studio/i }).first().click();
+  if (desktop) {
+    // The new hero: the room photo actually decoded, and the old opening frame is out of the way.
+    check(
+      t("desktop hero shows the studio room"),
+      await page.locator(".ora9-stage .room").evaluate((img) => img.naturalWidth >= 2000),
+      "2048px source",
+    );
+    check(t("desktop hero shows both service links"), (await page.locator(".ora9-service").count()) === 2);
+    check(t("legacy hero is not shown at desktop"), !(await page.locator(".ora9-legacy").isVisible()));
+    check(t("start a project and explore our services are visible"), (await heroCta.isVisible()) && (await heroExplore.isVisible()));
+
+    // Menu: a native dialog; Escape closes it and hands focus back to the trigger.
+    const menuButton = page.getByRole("button", { name: /^Menu$/i });
+    await menuButton.click();
+    await page.waitForTimeout(200);
+    check(t("menu dialog opens"), await page.locator("dialog.ora9-menu-dialog").isVisible());
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(
+      t("menu closes on Escape and returns focus"),
+      !(await page.locator("dialog.ora9-menu-dialog").isVisible()) && (await menuButton.evaluate((el) => el === document.activeElement)),
+    );
+  } else {
+    check(t("desktop hero stays hidden below 1200px"), !(await page.locator(".ora9-shell").isVisible()));
+  }
+
+  check(t("explore link present"), await heroExplore.isVisible());
+
+  // Explore → studio section
+  await heroExplore.click();
   await page.waitForTimeout(800);
   check(t("explore link reaches studio section"), await page.locator("#studio").isVisible() && (await page.evaluate(() => location.hash)) === "#studio");
   await shot("02-studio-section");
@@ -109,7 +152,7 @@ async function run(label, contextOptions) {
   }
 
   // Begin
-  await page.getByRole("button", { name: /Begin your project/i }).first().click();
+  await heroCta.click();
   await page.waitForTimeout(900);
   check(t("begin focuses Chapter I heading"), await page.evaluate(() => document.activeElement?.textContent === "Your Vision"));
   await shot("03-chapter-1-empty");
@@ -218,7 +261,7 @@ async function run(label, contextOptions) {
       });
     const landing = await scan();
     check(t("axe WCAG 2.1 AA — landing + Chapter I"), landing.length === 0, landing.join("; "));
-    await page.getByRole("button", { name: /Begin your project/i }).first().click();
+    await heroCta.click();
     await page.getByRole("button", { name: /Continue to Your Preferences/i }).click();
     await page.waitForTimeout(500);
     const withErrors = await scan();

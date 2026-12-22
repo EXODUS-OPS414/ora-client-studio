@@ -10,6 +10,22 @@ import { ChampagneArrow, PrimaryButton } from "@/components/landing/primitives";
 // Assets the route preloads so the opening frame paints at once.
 export const HERO_PRELOAD = [atelierUrl, rickUrl, rickMatteUrl, logoUrl];
 
+// 1px transparent gif.
+const BLANK_PX = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/*
+ * From 1200px up the desktop hero replaces this scene, so these photographs are only fetched
+ * below that width: the media condition sits on the source and the fallback stays a 1px gif.
+ */
+function ScopedImage({ src, ...props }) {
+  return (
+    <picture className="contents">
+      <source media="(max-width: 1199px)" srcSet={src} />
+      <img src={BLANK_PX} {...props} />
+    </picture>
+  );
+}
+
 /*
  * Frame 06's set, layer by layer, positioned in percentages of its 1440 × 907 frame
  * (see .ora-scene in src/design/tokens.css). Nothing here is decorative filler:
@@ -27,9 +43,9 @@ export function HeroScene({ credit }) {
     <div aria-hidden="true" className="ora-scene-viewport bg-ora-base">
       <div className="ora-scene ora-settle">
         {/* 74:7 · Espresso Fashion Atelier with Sunlit Moodboard */}
-        <img src={atelierUrl} alt="" className="absolute max-w-none object-cover" style={pct(-71, -78, 1580, 995)} />
+        <ScopedImage src={atelierUrl} alt="" className="absolute max-w-none object-cover" style={pct(-71, -78, 1580, 995)} />
         {/* 46:23 · ORA Light-Bearers mark, soft-light at 7% */}
-        <img
+        <ScopedImage
           src={lightBearersUrl}
           alt=""
           className="ora-lightbearers absolute max-w-none"
@@ -58,7 +74,7 @@ export function HeroScene({ credit }) {
             maskSize: "100% 100%",
           }}
         >
-          <img
+          <ScopedImage
             src={rickUrl}
             alt=""
             width={1024}

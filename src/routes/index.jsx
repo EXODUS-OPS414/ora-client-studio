@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/AuthContext";
 import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/LandingHero";
+import { DESKTOP_ROOM_URL, StudioDesktopHero } from "@/components/landing/StudioDesktopHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
 import { getPublicSettings } from "@/lib/public-settings-fns";
@@ -32,7 +33,9 @@ export const Route = createFileRoute("/")({
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap",
       },
-      ...HERO_PRELOAD.map((href) => ({ rel: "preload", as: "image", href })),
+      // Each hero preloads only the photo its own layout shows.
+      ...HERO_PRELOAD.map((href) => ({ rel: "preload", as: "image", href, media: "(max-width: 1199px)" })),
+      { rel: "preload", as: "image", href: DESKTOP_ROOM_URL, media: "(min-width: 1200px)" },
     ],
   }),
   component: LandingPage,
@@ -73,21 +76,30 @@ function LandingPage() {
         Skip to the project intake
       </a>
       <main>
-        <LandingHero
-          copy={HERO}
-          seasonal={seasonal}
-          stages={CHAPTERS}
+        {/* Below 1200px the existing hero; at 1200px and up the desktop composition. */}
+        <div className="ora9-legacy">
+          <LandingHero
+            copy={HERO}
+            seasonal={seasonal}
+            stages={CHAPTERS}
+            exploreHref={EXPLORE_STUDIO_HREF}
+            onBegin={begin}
+            header={
+              <LandingHeader
+                exploreHref={ABOUT_HREF}
+                exploreLabel={HERO.aboutLabel}
+                startLabel={HERO.startCta}
+                onStart={begin}
+                account={<AccountLink />}
+              />
+            }
+          />
+        </div>
+        <StudioDesktopHero
           exploreHref={EXPLORE_STUDIO_HREF}
+          serviceHref={EXPLORE_STUDIO_HREF}
           onBegin={begin}
-          header={
-            <LandingHeader
-              exploreHref={ABOUT_HREF}
-              exploreLabel={HERO.aboutLabel}
-              startLabel={HERO.startCta}
-              onStart={begin}
-              account={<AccountLink />}
-            />
-          }
+          account={<AccountLink />}
         />
         <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} />
         <StudioGlimpse copy={STUDIO_GLIMPSE} onBegin={begin} />
