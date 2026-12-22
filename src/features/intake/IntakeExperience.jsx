@@ -83,7 +83,7 @@ const dayLabel = (day) =>
 
 /** Only the answers that were actually given, grouped by chapter. */
 function reviewGroups(draft) {
-  const forWhom = [AUDIENCE_LABEL[draft.audience], draft.organization_name.trim()].filter(Boolean).join(" — ");
+  const forWhom = AUDIENCE_LABEL[draft.audience] ?? "";
   const quantity = quantityLabel({
     quantity_exact: parseQuantity(draft.quantity_exact),
     quantity_undecided: draft.quantity_undecided,
@@ -98,7 +98,7 @@ function reviewGroups(draft) {
     draft.development_future_quantity ? `Later quantity: ${quantityLabel({ quantity_band: draft.development_future_quantity })}` : "",
   ].filter(Boolean);
 
-  const vision = [
+  const project = [
     // The service the visitor came through, named before the purpose it was chosen for.
     draft.avenue ? { label: "Service", value: avenueName(draft.avenue) } : null,
     { label: "Purpose", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
@@ -108,7 +108,6 @@ function reviewGroups(draft) {
     quantity
       ? { label: "Quantity", value: draft.sample_first ? `${quantity} · sample or prototype first` : quantity }
       : null,
-    development.length ? { label: "Development", value: development.join(" · ") } : null,
     draft.reorder_reference.trim() ? { label: "Previous project", value: draft.reorder_reference.trim() } : null,
     draft.reorder_changes.length
       ? { label: "Changing", value: draft.reorder_changes.map((c) => REORDER_CHANGE_LABEL[c]).filter(Boolean).join(" ") }
@@ -127,14 +126,30 @@ function reviewGroups(draft) {
               : DEADLINE_KINDS.find((k) => k.value === draft.deadline_kind)?.label ?? "",
         }
       : null,
+    development.length ? { label: "Development", value: development.join(" · ") } : null,
     draft.design_count ? { label: "Designs", value: DESIGN_COUNT_LABEL[draft.design_count] } : null,
-    { label: "Files", value: draft.files.length ? `${draft.files.length} attached` : "None" },
+    // Only what was actually attached: an empty row tells the visitor nothing.
+    draft.files.length ? { label: "Uploaded files", value: draft.files.map((file) => file.file_name).join(", ") } : null,
     draft.details.trim() ? { label: asksIdeaDescription(draft) ? "Your idea" : "Notes", value: draft.details.trim() } : null,
   ].filter(Boolean);
 
+  const contact = [
+    draft.name.trim() ? { label: "Name", value: draft.name.trim() } : null,
+    draft.organization_name.trim() ? { label: "Organization", value: draft.organization_name.trim() } : null,
+    { label: "Preferred contact", value: draft.preferred_contact === "phone" ? "Phone" : "Email" },
+    draft.preferred_contact === "phone"
+      ? draft.phone.trim()
+        ? { label: "Phone", value: draft.phone.trim() }
+        : null
+      : draft.email.trim()
+        ? { label: "Email", value: draft.email.trim() }
+        : null,
+  ].filter(Boolean);
+
   return [
-    { title: "Your Vision", index: 0, rows: vision },
-    { title: "Your Preferences", index: 1, rows: preferences },
+    { title: "Project", index: 0, rows: project },
+    { title: "Preferences", index: 1, rows: preferences },
+    { title: "Contact", rows: contact },
   ];
 }
 
@@ -154,6 +169,8 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   const navigate = useNavigate();
   const [linkedAvenue, setLinkedAvenue] = useState("");
   const [decision, setDecision] = useState(null);
+  // Set when the visitor came back from the review, so the way back is one visible action.
+  const [editing, setEditing] = useState(false);
   const intentResolved = useRef(false);
 
   // One handoff from URL to draft, resolved once per navigation and only after the saved draft has
@@ -193,6 +210,17 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     intake.startService(decision.requested);
     setLinkedAvenue(decision.requested);
     setDecision(null);
+  };
+
+  /** Back to the review, which revalidates every chapter on the way in. */
+  const backToReview = () => {
+    intake.jump(CHAPTER_COUNT - 1);
+    setEditing(false);
+  };
+
+  const editGroup = (index) => {
+    setEditing(true);
+    intake.jump(index);
   };
 
   const chapter = CHAPTERS[draft.chapter];
@@ -266,7 +294,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   }
 
   if (status.result) {
-    const firstName = draft.name.trim().split(" ")[0];
     const accountAction =
       status.result.contact_kind !== "email" ? null : user ? (
         <Link to="/projects/$code" params={{ code: status.result.project_code }} className={solidAction}>
@@ -283,7 +310,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
       <IntakeStage ref={stageRef} status={statusLine} rail={<BrandPanel {...INTAKE_PANEL} />}>
         <Confirmation
           ref={confirmationRef}
-          firstName={firstName}
           result={status.result}
           accountAction={accountAction}
           exploreHref={exploreHref}
@@ -368,7 +394,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   studioPhone={settings.studio_phone}
                   onChange={intake.update}
                   onHoneypot={intake.setHoneypot}
-                  review={<ReviewPanel groups={reviewGroups(draft)} onEdit={withInteraction(intake.jump)} />}
+                  review={<ReviewPanel groups={reviewGroups(draft)} onEdit={withInteraction(editGroup)} />}
                 />
               ) : null}
             </div>
@@ -379,6 +405,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
           <p role="alert" className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error">
             {status.error}
           </p>
+        ) : null}
+
+        {editing && draft.chapter < CHAPTER_COUNT - 1 ? (
+          <div className="mt-8 flex justify-end">
+            <TextButton onClick={withInteraction(backToReview)}>Back to review</TextButton>
+          </div>
         ) : null}
 
         <ActionBar>

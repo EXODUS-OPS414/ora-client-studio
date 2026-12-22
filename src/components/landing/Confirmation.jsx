@@ -5,7 +5,7 @@ import { NEXT_STEP_COPY } from "@/features/intake/qualification";
 
 /** Shown in place of the chapters once the studio has the project. */
 export const Confirmation = forwardRef(function Confirmation(
-  { firstName, result, accountAction, exploreHref, onStartAnother },
+  { result, accountAction, exploreHref, onStartAnother },
   ref,
 ) {
   const byEmail = result.contact_kind === "email";
@@ -27,11 +27,13 @@ export const Confirmation = forwardRef(function Confirmation(
       <h2
         ref={ref}
         tabIndex={-1}
-        className="mt-6 max-w-[18ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
+        className="mt-6 max-w-[24ch] font-ora-display text-ora-chapter font-medium text-ora-text focus:outline-none"
       >
-        Thank you{firstName ? `, ${firstName}` : ""}.{" "}
-        <span className="font-normal italic text-ora-parchment">Your vision is with the studio.</span>
+        Your project has been received.
       </h2>
+      <p className="mt-4 max-w-[42ch] text-[15.5px] font-light leading-relaxed text-ora-text/90">
+        Thank you for sharing your vision with ORA.
+      </p>
 
       <div className="mt-10 grid gap-6 rounded-ora-field border border-ora-line bg-ora-panel p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10 sm:p-8">
         <div>

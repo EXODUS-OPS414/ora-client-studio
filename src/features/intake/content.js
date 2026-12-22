@@ -475,7 +475,7 @@ export const CONNECT_COPY = {
   consent:
     "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
   submit: "Send Project Request",
-  submitNote: "We'll review your project and follow up with the appropriate next steps.",
+  submitNote: "We'll review your request and follow up about next steps. No payment or commitment is required.",
 };
 
 export const STUDIO_GLIMPSE = {
