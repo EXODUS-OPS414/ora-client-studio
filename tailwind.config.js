@@ -68,6 +68,19 @@ export default {
   				'error': 'hsl(var(--ora-error) / <alpha-value>)',
   				'focus': 'hsl(var(--ora-focus) / <alpha-value>)'
   			},
+  			// Public inner pages — light editorial canvas (src/design/public.css)
+  			pub: {
+  				canvas: 'var(--pub-canvas)',
+  				plane: 'var(--pub-plane)',
+  				field: 'var(--pub-field)',
+  				ink: 'var(--pub-ink)',
+  				muted: 'var(--pub-muted)',
+  				line: 'var(--pub-line)',
+  				'line-strong': 'var(--pub-line-strong)',
+  				focus: 'var(--pub-focus)',
+  				error: 'var(--pub-error)',
+  				success: 'var(--pub-success)'
+  			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',

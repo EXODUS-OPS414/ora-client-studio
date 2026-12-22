@@ -129,7 +129,7 @@ export function OraLockup({ className = "", compact = false }) {
 const navLink =
   "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 
-export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, account }) {
+export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, account, menu }) {
   return (
     <header className="relative z-10">
       <div className="flex w-full items-center justify-between gap-6 px-[clamp(16px,1.5vw,22px)] pt-4 sm:pt-5">
@@ -144,8 +144,9 @@ export function LandingHeader({ exploreHref, exploreLabel, startLabel, onStart, 
           <a href={exploreHref} className={`${navLink} hidden md:inline-flex`}>
             {exploreLabel}
           </a>
-          {account}
-          <button type="button" onClick={onStart} className={`${navLink} hidden sm:inline-flex`}>
+          {menu}
+          <span className="hidden sm:inline-flex">{account}</span>
+          <button type="button" onClick={onStart} className={`${navLink} inline-flex`}>
             {startLabel}
           </button>
         </nav>
@@ -241,7 +242,7 @@ export function StageBar({ stages }) {
  * what ORA does, one action and a quiet secondary link. Props only — copy comes from content.js,
  * actions from the page.
  */
-export function LandingHero({ copy, seasonal, stages, exploreHref, onBegin, header, ctaStyle = "editorial" }) {
+export function LandingHero({ copy, seasonal, stages, exploreHref, onBegin, header, services, ctaStyle = "editorial" }) {
   return (
     <section
       aria-labelledby="ora-hook"
@@ -307,6 +308,27 @@ export function LandingHero({ copy, seasonal, stages, exploreHref, onBegin, head
                   {copy.secondaryCta}
                 </a>
               </div>
+              {services?.length ? (
+                <ul
+                  className="ora-fade mt-10 grid gap-6 border-t border-ora-line pt-6 sm:grid-cols-2"
+                  style={{ "--ora-i": 6 }}
+                >
+                  {services.map((service) => (
+                    <li key={service.name}>
+                      <a
+                        href={service.to}
+                        className="group inline-flex min-h-[44px] items-center gap-3 text-[12.5px] uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
+                      >
+                        {service.name}
+                        <ChampagneArrow className="h-3 w-3 transition-transform duration-ora ease-ora group-hover:translate-x-1" />
+                      </a>
+                      <p className="mt-1 max-w-[34ch] text-[13px] font-light leading-relaxed text-ora-cream/70">
+                        {service.lead}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
 
             <SeasonalNote

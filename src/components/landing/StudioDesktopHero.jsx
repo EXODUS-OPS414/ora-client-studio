@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
+import { MenuButton } from "@/components/public/MenuButton";
+import { SERVICES } from "@/components/public/navigation";
 import "./studio-desktop-hero.css";
 
 /*
@@ -38,9 +39,9 @@ function DiagArrow({ size, className, style }) {
 }
 
 /** One lower service link: a title, its arrow, and two lines of description. */
-function ServiceLink({ x, arrowX, href, title, lines }) {
+function ServiceLink({ x, arrowX, to, title, lines }) {
   return (
-    <a href={href} className="pin ora9-service" style={pin(x, 641)}>
+    <Link to={to} className="pin ora9-service" style={pin(x, 641)}>
       <span className="ora9-service-title">{title}</span>
       <DiagArrow size={14} className="ora9-service-arrow" style={{ left: scaled(arrowX - x) }} />
       <span className="ora9-service-desc">
@@ -50,31 +51,11 @@ function ServiceLink({ x, arrowX, href, title, lines }) {
           </span>
         ))}
       </span>
-    </a>
+    </Link>
   );
 }
 
-export function StudioDesktopHero({ exploreHref, serviceHref, onBegin, account }) {
-  const dialogRef = useRef(null);
-  const menuRef = useRef(null);
-
-  const closeMenu = () => dialogRef.current?.close();
-
-  // Leaving the desktop layout puts the menu trigger away, so the open dialog closes with it.
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1200px)");
-    const onChange = () => {
-      if (!desktop.matches) dialogRef.current?.close();
-    };
-    desktop.addEventListener("change", onChange);
-    return () => desktop.removeEventListener("change", onChange);
-  }, []);
-
-  const startFromMenu = () => {
-    closeMenu();
-    onBegin();
-  };
-
+export function StudioDesktopHero({ exploreHref, onBegin }) {
   return (
     <div className="ora9-shell">
       <section className="ora9-stage" aria-label="ORA Collective Studios">
@@ -103,20 +84,13 @@ export function StudioDesktopHero({ exploreHref, serviceHref, onBegin, account }
           <DiagArrow size={12} className="ora9-nav-arrow" />
         </button>
 
-        <button
-          type="button"
-          ref={menuRef}
-          className="ora9-nav"
-          style={pin(1301, 36)}
-          aria-haspopup="dialog"
-          onClick={() => dialogRef.current?.showModal()}
-        >
+        <MenuButton className="ora9-nav" style={pin(1301, 36)} onStart={onBegin}>
           Menu
           <span className="ora9-burger" aria-hidden="true">
             <span />
             <span />
           </span>
-        </button>
+        </MenuButton>
 
         {/* -------------------------------------------------------------- hero */}
         <p className="pin ora9-eyebrow" style={pin(943, 208, 11)}>
@@ -132,60 +106,27 @@ export function StudioDesktopHero({ exploreHref, serviceHref, onBegin, account }
           </span>
         </h1>
 
-        <a href={exploreHref} className="pin ora9-explore" style={pin(1200, 461)}>
+        <Link to={exploreHref} className="pin ora9-explore" style={pin(1200, 461)}>
           Explore our services
           <DiagArrow size={12} className="ora9-explore-arrow" />
-        </a>
+        </Link>
 
         {/* ----------------------------------------------------- service links */}
         <ServiceLink
           x={52}
           arrowX={240}
-          href={serviceHref}
-          title="Branded Apparel"
+          to={SERVICES.branded.to}
+          title={SERVICES.branded.name}
           lines={["Start with an existing garment.", "Personalize it with your branding."]}
         />
         <ServiceLink
           x={1140}
           arrowX={1320}
-          href={serviceHref}
-          title="Custom Apparel"
+          to={SERVICES.custom.to}
+          title={SERVICES.custom.name}
           lines={["Start with an original concept.", "Develop it to your specifications."]}
         />
       </section>
-
-      {/* ------------------------------------------------------------- menu */}
-      <dialog
-        ref={dialogRef}
-        className="ora9-menu-dialog"
-        aria-label="Menu"
-        onClose={() => menuRef.current?.focus()}
-      >
-        <div className="ora9-menu-inner">
-          <p className="ora9-menu-title">Menu</p>
-          <ul className="ora9-menu-list">
-            <li>
-              <Link to="/" className="ora9-menu-item" onClick={closeMenu}>
-                Home
-              </Link>
-            </li>
-            <li>
-              <a href={exploreHref} className="ora9-menu-item" onClick={closeMenu}>
-                Studio
-              </a>
-            </li>
-            <li>
-              <button type="button" className="ora9-menu-item" onClick={startFromMenu}>
-                Start a Project
-              </button>
-            </li>
-            <li onClick={closeMenu}>{account}</li>
-          </ul>
-          <button type="button" className="ora9-menu-close" onClick={closeMenu}>
-            Close
-          </button>
-        </div>
-      </dialog>
     </div>
   );
 }

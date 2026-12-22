@@ -9,7 +9,7 @@ export function PortalShell({ children, email }) {
   const signedInEmail = email || user?.email;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-background font-ora-text">
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-4 px-5 lg:px-8">
           <div className="flex items-center gap-4">

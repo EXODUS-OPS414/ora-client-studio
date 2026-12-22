@@ -1,0 +1,59 @@
+/*
+ * Public site tokens — the light editorial canvas that carries the approved desktop homepage
+ * character onto the inner public pages (services, process, about, sign-in).
+ *
+ * Values are plain hex (not HSL channels) so they can be used directly with Tailwind's
+ * `pub-*` colours in tailwind.config.js. The homepage keeps its own espresso `--ora-*` tokens.
+ */
+:root {
+  --pub-canvas: #f6f4ed; /* warm ivory page */
+  --pub-plane: #eae6dd; /* secondary plane / limestone */
+  --pub-field: #fffefa; /* input surface */
+  --pub-ink: #211a15; /* primary ink */
+  --pub-muted: #5b534a; /* supporting copy */
+  --pub-line: #cdc6ba; /* quiet separator */
+  --pub-line-strong: #766d62; /* essential control boundary */
+  --pub-focus: #704322; /* focus ring */
+  --pub-error: #902f26;
+  --pub-success: #315b40;
+}
+
+/* The menu is a full-height editorial surface, not a floating card. */
+.ora-menu {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--pub-canvas);
+  color: var(--pub-ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ora-menu::backdrop {
+  background: rgba(33, 26, 21, 0.5);
+}
+
+.ora-menu[open] {
+  animation: ora-menu-in 220ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@keyframes ora-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ora-menu[open] {
+    animation: none;
+  }
+}
