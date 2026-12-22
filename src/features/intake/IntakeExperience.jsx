@@ -25,7 +25,6 @@ import {
   INTAKE_PANEL,
   PROCESS_STAGE_LABEL,
   PROJECT_TYPE_LABEL,
-  PROJECT_TYPE_UNSURE,
   REORDER_CHANGE_LABEL,
   SERVICE_LABEL,
   UPLOAD_COPY,
@@ -153,8 +152,9 @@ function reviewGroups(draft) {
   ];
 }
 
-export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHref }, ref) {
-  const settings = useStudioSettings();
+export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHref, publicSettings }, ref) {
+  // The landing page's loader already fetched these, so the intake never repeats the request.
+  const settings = useStudioSettings(publicSettings);
   const intake = useIntake({ settings });
   const { draft, errors, status } = intake;
   const { user } = useAuth();
@@ -185,7 +185,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     navigate({ to: "/", hash: "begin", search: (prev) => ({ ...prev, service: undefined }), replace: true });
 
     if (value === "guide") {
-      if (!hasProgress(draft)) intake.update({ project_type: PROJECT_TYPE_UNSURE.value });
+      if (!hasProgress(draft)) intake.startGuidance();
       return;
     }
     if (value !== "branded" && value !== "custom") return; // unknown intent: general entry
@@ -274,11 +274,14 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         exit: { opacity: 0, y: -12, transition: { duration: 0.22 } },
       };
 
+  // Says what actually happened: a draft is only described as saved once it has been written.
   const statusLine = status.result
     ? "Sent to the studio"
     : intake.restored
       ? "Welcome back — your draft was restored"
-      : "Three simple steps · Saved as you go";
+      : intake.saved
+        ? "Saved on this device"
+        : "Three simple steps · Saved as you go";
 
   if (settings.intake_open === false && !status.result) {
     return (
@@ -372,6 +375,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   onToggleEvaluation={intake.toggleEvaluation}
                   linkedAvenue={linkedAvenue}
                   onChangeAvenue={setLinkedAvenue}
+                  onStartGuidance={withInteraction(() => {
+                    setLinkedAvenue("");
+                    intake.startGuidance();
+                  })}
                 />
               ) : null}
               {draft.chapter === 1 ? (

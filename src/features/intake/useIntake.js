@@ -16,7 +16,7 @@ import {
   toggleService,
   validateChapter,
 } from "./schema";
-import { DECORATION_FOR_SERVICE } from "./content";
+import { DECORATION_FOR_SERVICE, PROJECT_TYPE_UNSURE } from "./content";
 
 // v3: adaptive pathways (audience, quantity bands, development, reorder, services). A v2 draft
 // keeps every answer that still means the same thing; a v1 draft keeps what survived into v2.
@@ -119,11 +119,18 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   const [draft, setDraft] = useState(blankDraft);
   const [hydrated, setHydrated] = useState(false);
   const [restored, setRestored] = useState(false);
+  // True once this visit has actually written the draft to the device, so the page can say so
+  // instead of claiming a save that hasn't happened yet.
+  const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState({});
   const [errorSignal, setErrorSignal] = useState(0); // bumps on each failed validation attempt
   const [uploads, setUploads] = useState({ busy: 0, error: "" });
   const [status, setStatus] = useState({ submitting: false, error: "", result: null });
   const honeypot = useRef("");
+  // The guidelines as they were when the draft was restored: the restore effect runs once, so it
+  // reads them through a ref rather than re-running when the studio's settings arrive.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   // A second send (a double click, Enter on the button) must never reach the server twice.
   const inFlight = useRef(false);
 
@@ -143,7 +150,16 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       OLD_DRAFT_KEYS.forEach((key) => window.localStorage.removeItem(key));
       const carried = carryDraft(stored);
       if (carried) {
-        setDraft(carried);
+        // Back to the chapter they were on after a refresh, but never past an answer that is
+        // still missing — the earliest incomplete chapter wins.
+        let chapter = Math.min(Number(carried.chapter) || 0, CHAPTER_COUNT - 1);
+        for (let i = 0; i < chapter; i += 1) {
+          if (Object.keys(validateChapter(i, carried, settingsRef.current)).length) {
+            chapter = i;
+            break;
+          }
+        }
+        setDraft({ ...carried, chapter });
         setRestored(true);
       }
     } catch {
@@ -156,6 +172,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     if (!hydrated || !draft.started_at || status.result) return;
     try {
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      setSaved(true);
     } catch {
       /* ignore */
     }
@@ -378,6 +395,19 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     setStatus({ submitting: false, error: "", result: null });
   };
 
+  /**
+   * "I'm still figuring it out": the door is the whole of Chapter I, so choosing it opens Chapter II
+   * directly instead of leaving the visitor on a page with nothing left to answer.
+   */
+  const startGuidance = () => {
+    setDraft((prev) => ({
+      ...applyChange(prev, { avenue: "", project_type: PROJECT_TYPE_UNSURE.value }, settings),
+      started_at: prev.started_at || Date.now(),
+      chapter: 1,
+    }));
+    setErrors({});
+  };
+
   /** Continue the saved draft, but only from the earliest chapter whose answers are still valid. */
   const resume = () => {
     let target = CHAPTER_COUNT - 1;
@@ -396,6 +426,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     draft,
     hydrated,
     restored,
+    saved,
     errors,
     errorSignal,
     uploads,
@@ -414,6 +445,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     send,
     reset,
     startService,
+    startGuidance,
     resume,
     setHoneypot: (value) => {
       honeypot.current = value;

@@ -26,11 +26,16 @@ const fromPublicSettings = (result) => ({
   ...Object.fromEntries(Object.entries(GUIDELINE_FIELDS).map(([field, key]) => [field, result.guidelines?.[key]])),
 });
 
-/** The studio's public intake settings, read through the server; falls back to defaults. */
-export function useStudioSettings() {
-  const [settings, setSettings] = useState(DEFAULTS);
+/**
+ * The studio's public intake settings, read through the server; falls back to defaults.
+ * A page whose loader already fetched them passes the result in, so the same request is never
+ * made twice and the first paint already holds the real settings.
+ */
+export function useStudioSettings(initial) {
+  const [settings, setSettings] = useState(() => (initial ? fromPublicSettings(initial) : DEFAULTS));
 
   useEffect(() => {
+    if (initial) return;
     let active = true;
     getPublicSettings()
       .then((result) => {
@@ -40,7 +45,7 @@ export function useStudioSettings() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initial]);
 
   return settings;
 }
