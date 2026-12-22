@@ -12,6 +12,7 @@ import { CHAPTER_COUNT, useIntake } from "./useIntake";
 import { ACCEPT_ATTRIBUTE, MAX_DETAILS, MAX_FILES, asksIdeaDescription, localToday, parseQuantity } from "./schema";
 import {
   AUDIENCE_LABEL,
+  AVENUES,
   CHAPTERS,
   CONNECT_COPY,
   DEADLINE_KINDS,
@@ -37,6 +38,7 @@ import { ChapterConnect } from "@/components/landing/ChapterConnect";
 import { ReviewPanel } from "@/components/landing/ReviewPanel";
 import { Confirmation } from "@/components/landing/Confirmation";
 import { PrimaryButton, TextButton, solidAction } from "@/components/landing/primitives";
+import { DraftDecision } from "@/components/landing/DraftDecision";
 import { projectSummary } from "./summary";
 
 const OPTIONS = {
@@ -53,6 +55,26 @@ const INTROS = [
   "Let's refine the details.",
   "Where should we reply? Check your answers, then send.",
 ];
+
+const avenueName = (avenue) => AVENUES.find((item) => item.value === avenue)?.label ?? "";
+
+/** A draft counts as progress only once it holds an answer — a timestamp alone never does. */
+const hasProgress = (draft) =>
+  !!(
+    draft.project_type ||
+    draft.garments.length ||
+    draft.quantity_band ||
+    draft.quantity_exact ||
+    draft.quantity_undecided ||
+    draft.services.length ||
+    draft.process_stage ||
+    draft.deadline_kind ||
+    draft.details.trim() ||
+    draft.files.length ||
+    draft.name ||
+    draft.email ||
+    draft.phone
+  );
 
 const dayLabel = (day) =>
   day
@@ -77,7 +99,9 @@ function reviewGroups(draft) {
   ].filter(Boolean);
 
   const vision = [
-    { label: "Project", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
+    // The service the visitor came through, named before the purpose it was chosen for.
+    draft.avenue ? { label: "Service", value: avenueName(draft.avenue) } : null,
+    { label: "Purpose", value: PROJECT_TYPE_LABEL[draft.project_type] ?? "—" },
     forWhom ? { label: "For", value: forWhom } : null,
     draft.garments.length ? { label: "Garments", value: draft.garments.join(", ") } : null,
     // A sample request never hides the quantity the client gave.
@@ -129,24 +153,47 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const [linkedAvenue, setLinkedAvenue] = useState("");
+  const [decision, setDecision] = useState(null);
   const intentResolved = useRef(false);
 
-  // One handoff from URL to draft: a service deep link opens the door it names, once per navigation.
-  // Nothing is guessed beyond the service, and a draft that already chose a door is never overwritten.
+  // One handoff from URL to draft, resolved once per navigation and only after the saved draft has
+  // been hydrated. A blank intake opens the door the link names; a real draft is never overwritten —
+  // the visitor is asked whether to continue it or start the requested project.
   useEffect(() => {
     const intent = search?.service;
-    if (!intent || intentResolved.current || status.result) return;
+    if (!intent || intentResolved.current || !intake.hydrated || status.result) return;
     intentResolved.current = true;
     const value = String(intent).toLowerCase();
-    if ((value === "branded" || value === "custom") && !draft.avenue) {
-      setLinkedAvenue(value);
-      intake.update({ avenue: value });
-    } else if (value === "guide" && !draft.avenue && draft.project_type !== PROJECT_TYPE_UNSURE.value) {
-      intake.update({ project_type: PROJECT_TYPE_UNSURE.value });
-    }
     // Consume it, keeping other parameters and the hash, so a reload or Back never re-applies it.
     navigate({ to: "/", hash: "begin", search: (prev) => ({ ...prev, service: undefined }), replace: true });
-  }, [search?.service]);
+
+    if (value === "guide") {
+      if (!hasProgress(draft)) intake.update({ project_type: PROJECT_TYPE_UNSURE.value });
+      return;
+    }
+    if (value !== "branded" && value !== "custom") return; // unknown intent: general entry
+
+    if (!hasProgress(draft)) {
+      intake.startService(value);
+      setLinkedAvenue(value);
+      return;
+    }
+    setDecision({ previous: draft.avenue, requested: value });
+  }, [search?.service, intake.hydrated]);
+
+  /** Keep the saved project, from the earliest chapter whose answers still hold. */
+  const keepDraft = () => {
+    intake.resume();
+    setLinkedAvenue("");
+    setDecision(null);
+  };
+
+  /** Replace it: a clean draft on the requested door, its own submission key, chapter one. */
+  const startNewProject = () => {
+    intake.startService(decision.requested);
+    setLinkedAvenue(decision.requested);
+    setDecision(null);
+  };
 
   const chapter = CHAPTERS[draft.chapter];
 
@@ -265,6 +312,15 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         />
       }
     >
+      {decision ? (
+        <DraftDecision
+          previousLabel={avenueName(decision.previous) || "your current"}
+          requestedLabel={avenueName(decision.requested)}
+          onContinue={withInteraction(keepDraft)}
+          onStartNew={withInteraction(startNewProject)}
+        />
+      ) : null}
+
       <form
         noValidate
         aria-label={`Chapter ${chapter.numeral}: ${chapter.title}`}

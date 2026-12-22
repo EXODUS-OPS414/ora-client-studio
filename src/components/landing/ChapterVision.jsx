@@ -47,8 +47,9 @@ export function ChapterVision({
 
   // The avenue is always asked; the project type only once a door has been chosen.
   const showsTypes = !!draft.avenue;
-  let step = 1;
-  const avenueNumber = pad2(step);
+  // A bypassed chooser is not a question, so the first question shown is numbered 01.
+  let step = linked ? 0 : 1;
+  const avenueNumber = linked ? "" : pad2(step);
   const projectTypeNumber = showsTypes ? pad2((step += 1)) : "";
   const audienceNumber = showsAudience ? pad2((step += 1)) : "";
   const garmentsNumber = showsGarments ? pad2((step += 1)) : "";

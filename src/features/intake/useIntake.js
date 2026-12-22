@@ -362,7 +362,34 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     setDraft(blankDraft());
     setErrors({});
     setRestored(false);
+    setUploads({ busy: 0, error: "" });
     setStatus({ submitting: false, error: "", result: null });
+  };
+
+  /**
+   * A new project opened from a service link: every answer, file and the previous idempotency key
+   * are replaced by the blank draft, the door is set, and the first question is the one shown.
+   */
+  const startService = (avenue) => {
+    setDraft({ ...blankDraft(), avenue, started_at: Date.now() });
+    setErrors({});
+    setRestored(false);
+    setUploads({ busy: 0, error: "" });
+    setStatus({ submitting: false, error: "", result: null });
+  };
+
+  /** Continue the saved draft, but only from the earliest chapter whose answers are still valid. */
+  const resume = () => {
+    let target = CHAPTER_COUNT - 1;
+    for (let i = 0; i < CHAPTER_COUNT; i += 1) {
+      if (Object.keys(validateChapter(i, draft, settings)).length) {
+        target = i;
+        break;
+      }
+    }
+    setErrors({});
+    goTo(target);
+    return target;
   };
 
   return {
@@ -386,6 +413,8 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
     removeFile,
     send,
     reset,
+    startService,
+    resume,
     setHoneypot: (value) => {
       honeypot.current = value;
     },
