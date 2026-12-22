@@ -56,6 +56,17 @@
   border-color: hsl(var(--ora-error) / 0.6);
 }
 
+/*
+ * The intake's action bar sticks to the bottom of a phone screen. `overflow-x: clip` on that section
+ * keeps the brand panel's full-bleed wash trimmed without making a scroll container (which would
+ * stop the bar from sticking); a browser without `clip` falls back to ordinary clipping.
+ */
+@supports not (overflow: clip) {
+  #begin {
+    overflow: hidden;
+  }
+}
+
 /* One measure, one gutter, one frame: every public page is built inside this. */
 /*
  * The client portal stands on the same ivory paper as the public site. Every portal screen is

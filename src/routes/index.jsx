@@ -9,12 +9,10 @@ import { getPublicSettings } from "@/lib/public-settings-fns";
 import { EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
-  // The seasonal greeting is read on the server, so the hero paints with it already decided.
-  // If the request itself fails (e.g. offline during client navigation), keep the default greeting.
-  loader: () =>
-    getPublicSettings()
-      .then((settings) => settings.seasonal)
-      .catch(() => SEASONAL_NOTE),
+  // One request serves the whole page: the greeting and the intake's own settings, read on the
+  // server so the hero paints with the greeting already decided. If it fails (e.g. offline during
+  // client navigation) the greeting falls back and the intake reads the settings itself.
+  loader: () => getPublicSettings().catch(() => null),
   head: () => ({
     meta: [
       { title: "ORA Collective Studios — Ideation to Creation" },
@@ -28,11 +26,8 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Apparel design, sourcing and production, guided by one studio." },
     ],
     links: [
-      // Frame 06 type: Cormorant Garamond (display) and Inter (text). Loaded here only, so other pages don't pay for it.
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap",
-      },
+      // Cormorant Garamond and Inter are already loaded by the document head for every page; asking
+      // for them again here would only repeat the request.
       // One photograph opens the page at every width: the room, in the stacked hero and the desktop one.
       { rel: "preload", as: "image", href: DESKTOP_ROOM_URL },
     ],
@@ -62,7 +57,8 @@ function AccountLink() {
 
 function LandingPage() {
   const intakeRef = useRef(null);
-  const seasonal = Route.useLoaderData();
+  const publicSettings = Route.useLoaderData();
+  const seasonal = publicSettings?.seasonal ?? SEASONAL_NOTE;
   const begin = () => intakeRef.current?.begin();
 
   return (
@@ -85,7 +81,7 @@ function LandingPage() {
           />
         </div>
         <StudioDesktopHero exploreHref="/services" onBegin={begin} />
-        <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} />
+        <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} publicSettings={publicSettings} />
         <StudioGlimpse copy={STUDIO_GLIMPSE} onBegin={begin} />
       </main>
       <LandingFooter

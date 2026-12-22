@@ -30,6 +30,7 @@ export function ChapterVision({
   onToggleEvaluation,
   linkedAvenue = "",
   onChangeAvenue,
+  onStartGuidance,
 }) {
   // A deep link that already chose the door shows it as one line; Change reopens the chooser in place.
   const [choosing, setChoosing] = useState(false);
@@ -99,10 +100,8 @@ export function ChapterVision({
               label={PROJECT_TYPE_UNSURE.label}
               note={PROJECT_TYPE_UNSURE.note}
               checked={draft.project_type === PROJECT_TYPE_UNSURE.value}
-              onChange={() => {
-                onChange({ avenue: "", project_type: PROJECT_TYPE_UNSURE.value });
-                onChangeAvenue?.("");
-              }}
+              // The door is all Chapter I asks, so choosing this one opens Chapter II directly.
+              onChange={onStartGuidance}
             />
           </div>
         </Question>

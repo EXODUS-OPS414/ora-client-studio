@@ -17,6 +17,9 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
   const showsDesignCount = asksDesignCount(draft);
   // An idea with nothing attached to it is written out here, and references are asked for by name.
   const idea = asksIdeaDescription(draft);
+  // Someone who is still figuring the project out has told us nothing else yet, so the same box is
+  // offered to them — as an invitation, never a requirement.
+  const ideaCopy = idea || draft.project_type === "guidance";
 
   // Services: what fits this project type comes first, already ticked and freely editable. The rest
   // stay behind "See all services" — and stay open whenever the client has picked one of them, so a
@@ -75,11 +78,12 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         </Question>
       ) : null}
 
-      {idea ? (
+      {ideaCopy ? (
         <TextArea
           id="q-details"
           label={IDEA_DESCRIPTION.label}
           hint={IDEA_DESCRIPTION.hint}
+          optional={!idea}
           value={draft.details}
           maxLength={options.maxDetails}
           placeholder={IDEA_DESCRIPTION.placeholder}
@@ -121,7 +125,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
 
       <UploadDisclosure
         id="q-files"
-        copy={idea ? IDEA_DESCRIPTION.uploadCopy : options.uploadCopy}
+        copy={ideaCopy ? IDEA_DESCRIPTION.uploadCopy : options.uploadCopy}
         accept={options.accept}
         files={draft.files}
         busy={uploads.busy}
@@ -200,7 +204,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
       ) : null}
 
       {/* When the idea is being described above, this is the same field: one notes box, never two. */}
-      {idea ? null : (
+      {ideaCopy ? null : (
         <TextArea
           id="q-details"
           label="Additional details"

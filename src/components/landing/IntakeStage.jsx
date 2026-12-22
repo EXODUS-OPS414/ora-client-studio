@@ -87,7 +87,8 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer, summary
 export function ChapterProgress({ chapters, current }) {
   return (
     <div className="max-w-[640px]">
-      <p className="text-[13px] tabular-nums tracking-ora-wide text-ora-champagne" aria-hidden="true">
+      {/* The chapter rail already names the steps on desktop, so the counter is for phones only. */}
+      <p className="text-[13px] tabular-nums tracking-ora-wide text-ora-champagne lg:hidden" aria-hidden="true">
         {pad2(current + 1)}
         <span className="mx-3">/</span>
         {pad2(chapters.length)}
@@ -141,12 +142,14 @@ export const ChapterHeading = forwardRef(function ChapterHeading({ chapter, intr
  * screen on desktop; phones get Frame 04's single espresso column.
  */
 export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, status, children, timing }, ref) {
+  // overflow-x-clip trims the brand panel's full-bleed wash without creating a scroll container,
+  // which would trap the sticky action bar on a phone.
   return (
     <section
       ref={ref}
       id="begin"
       aria-label="Begin a project"
-      className="relative scroll-mt-0 overflow-hidden bg-ora-surface text-ora-text"
+      className="relative scroll-mt-0 overflow-x-clip bg-ora-surface text-ora-text"
     >
       <div className="relative mx-auto grid max-w-ora lg:grid-cols-[minmax(300px,30%)_minmax(0,1fr)]">
         <div className="relative hidden bg-ora-panel px-[clamp(24px,2.6vw,42px)] py-16 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-ora-panel lg:block">

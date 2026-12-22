@@ -281,7 +281,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
       ? "Welcome back — your draft was restored"
       : intake.saved
         ? "Saved on this device"
-        : "Three simple steps · Saved as you go";
+        : "Saved as you go";
 
   if (settings.intake_open === false && !status.result) {
     return (
