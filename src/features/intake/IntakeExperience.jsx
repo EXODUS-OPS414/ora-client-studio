@@ -49,7 +49,7 @@ const OPTIONS = {
 };
 
 const INTROS = [
-  "A few quick taps. Approximate is perfect — we refine everything together.",
+  "Start with what you know.",
   "How it's made. The date, files and notes are optional.",
   "Where should we reply? Check your answers, then send.",
 ];
