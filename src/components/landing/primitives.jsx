@@ -123,11 +123,11 @@ export function OptionTile({ type = "radio", name, value, checked, onChange, lab
 }
 
 /** A compact toggle for multi-select and short single-select lists. */
-export function Chip({ type = "checkbox", name, value, checked, onChange, children }) {
+export function Chip({ type = "checkbox", name, value, checked, onChange, children, className }) {
   return (
     <label className="group relative inline-flex cursor-pointer">
       <input type={type} name={name} value={value} checked={checked} onChange={onChange} className="peer sr-only" />
-      <span className={cn("inline-flex min-h-[46px] items-center gap-2 rounded-ora-field px-4 text-[14px]", selectable)}>
+      <span className={cn("inline-flex min-h-[46px] items-center gap-2 rounded-ora-field px-4 text-[14px]", selectable, className)}>
         {checked ? <Check aria-hidden="true" className="h-3.5 w-3.5 text-ora-champagne" strokeWidth={2.25} /> : null}
         {children}
       </span>
