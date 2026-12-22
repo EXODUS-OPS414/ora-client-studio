@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { OraLockup } from "@/components/landing/OraLockup";
 
 /**
- * "Inside ORA" — the closing chapter of the homepage, on the same ivory paper as the hero:
- * the four pillars, then the four doors a visitor needs next (services, process, the studio,
- * their projects). The room the page opened on is held back to a wash behind the type.
+ * "Inside ORA" — the closing chapter of the homepage: the four pillars, then the four doors a
+ * visitor needs next (services, process, the studio, their projects).
+ *
+ * It stands on its own limestone plane rather than repeating the hero's room behind the type, so
+ * the page steps down through three surfaces — hero, ivory form, limestone close — and the hero
+ * photograph is never shown twice. The cards stay on clean ivory paper above that plane.
  */
 
 const DOORS = [
@@ -41,17 +43,12 @@ export function StudioGlimpse({ copy, onBegin }) {
     <section
       id="studio"
       aria-labelledby="studio-heading"
-      className="relative isolate scroll-mt-0 overflow-hidden border-t border-pub-line bg-pub-canvas text-pub-ink"
+      className="pub-tex pub-tex-concrete relative isolate scroll-mt-0 overflow-hidden bg-pub-plane text-pub-ink"
     >
-      <img
-        src={DESKTOP_ROOM_URL}
-        alt=""
-        aria-hidden="true"
-        loading="lazy"
-        className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.16]"
-      />
+      {/* Limestone, not the hero photograph: the closing chapter is its own plane, seamed in steel. */}
+      <span className="pub-steel-rule absolute inset-x-0 top-0" aria-hidden="true" />
 
-      <div className="mx-auto w-full max-w-[1280px] px-6 py-24 sm:px-10 lg:px-16 lg:py-32">
+      <div className="pub-frame py-[calc(var(--pub-space-band)*1.5)]">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-20">
           <div>
             <p className="flex items-baseline gap-4 text-[12px] uppercase tracking-[0.14em] text-pub-muted">
@@ -60,7 +57,7 @@ export function StudioGlimpse({ copy, onBegin }) {
             </p>
             <h2
               id="studio-heading"
-              className="mt-6 font-display text-[clamp(2.4rem,4.2vw,3.8rem)] font-normal italic leading-[1.02]"
+              className="mt-6 font-ora-display text-[clamp(2.4rem,4.2vw,3.8rem)] font-normal italic leading-[1.02]"
             >
               {copy.title}
             </h2>
@@ -70,7 +67,7 @@ export function StudioGlimpse({ copy, onBegin }) {
             {copy.pillars.map((pillar) => (
               <li key={pillar.title} className="bg-pub-canvas p-7 sm:p-8">
                 <span className="text-[12px] tabular-nums tracking-[0.14em] text-pub-oak">{pillar.numeral}</span>
-                <p className="mt-6 font-display text-[clamp(1.6rem,2.2vw,2rem)] leading-none">{pillar.title}</p>
+                <p className="mt-6 font-ora-display text-[clamp(1.6rem,2.2vw,2rem)] leading-none">{pillar.title}</p>
                 <p className="mt-3 max-w-[34ch] text-[13.5px] leading-relaxed text-pub-muted">{pillar.body}</p>
               </li>
             ))}
@@ -85,7 +82,7 @@ export function StudioGlimpse({ copy, onBegin }) {
             <Link
               key={door.to}
               to={door.to}
-              className="group flex flex-col justify-between gap-8 bg-pub-canvas px-6 py-8 transition-colors hover:bg-pub-plane focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pub-focus"
+              className="group flex flex-col justify-between gap-8 bg-pub-canvas px-6 py-8 transition-colors hover:bg-pub-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pub-focus"
             >
               <span className="flex items-baseline justify-between gap-4">
                 <span className="text-[12px] tabular-nums tracking-[0.14em] text-pub-oak">{door.numeral}</span>
@@ -103,7 +100,7 @@ export function StudioGlimpse({ copy, onBegin }) {
         </nav>
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-6">
-          <p className="font-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-pub-muted">Ideation to Creation.</p>
+          <p className="font-ora-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-pub-muted">Ideation to Creation.</p>
           <button
             type="button"
             onClick={onBegin}

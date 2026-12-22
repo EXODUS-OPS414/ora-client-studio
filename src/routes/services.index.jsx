@@ -6,6 +6,7 @@ import { PublicShell } from "@/components/public/PublicShell";
 import { ServiceColumn } from "@/components/public/ServiceColumn";
 import { StartBand } from "@/components/public/StartBand";
 import { SERVICE_LIST } from "@/components/public/navigation";
+import { SERVICE_IMAGERY } from "@/components/public/service-imagery";
 
 export const Route = createFileRoute("/services/")({
   head: () => ({
@@ -41,7 +42,12 @@ function ServicesPage() {
       <div className="pub-frame">
         <div className="mt-[clamp(40px,6vw,72px)] grid gap-12 border-t border-pub-line pt-10 md:grid-cols-2 md:gap-16">
           {SERVICE_LIST.map((service, index) => (
-            <ServiceColumn key={service.key} service={service} index={index} />
+            <ServiceColumn
+              key={service.key}
+              service={service}
+              index={index}
+              image={SERVICE_IMAGERY[service.key].comparison}
+            />
           ))}
         </div>
 

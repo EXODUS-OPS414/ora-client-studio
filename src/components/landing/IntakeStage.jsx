@@ -151,6 +151,10 @@ export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, sta
       aria-label="Begin a project"
       className="pub-tex pub-tex-paper relative scroll-mt-0 overflow-x-clip bg-ora-surface text-ora-text"
     >
+      {/* The threshold: a limestone plinth under the steel seam. It steps the page down off the
+          hero onto the form's paper, and on desktop it reads as one L with the chapter rail. */}
+      <div aria-hidden="true" className="pub-tex pub-tex-concrete h-[clamp(16px,2.4vw,32px)] bg-ora-panel" />
+
       <div className="relative mx-auto grid max-w-ora lg:grid-cols-[minmax(300px,30%)_minmax(0,1fr)]">
         {/* The rail is the one limestone plane inside the form; the questions stay on clean paper. */}
         <div className="pub-tex-alt pub-tex-concrete relative hidden bg-ora-panel px-[clamp(24px,2.6vw,42px)] py-16 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-ora-panel lg:block">

@@ -3,6 +3,8 @@ import { PublicShell } from "./PublicShell";
 import { StartBand } from "./StartBand";
 import { SERVICES } from "./navigation";
 import { SERVICE_DETAIL } from "./services-content";
+import { SERVICE_IMAGERY } from "./service-imagery";
+import { Image } from "@/components/ui/image";
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -16,6 +18,7 @@ const pad2 = (n) => String(n).padStart(2, "0");
 export function ServiceDetail({ serviceKey }) {
   const service = SERVICES[serviceKey];
   const detail = SERVICE_DETAIL[serviceKey];
+  const imagery = SERVICE_IMAGERY[serviceKey];
   const [firstWord, ...rest] = service.name.split(" ");
 
   return (
@@ -70,6 +73,22 @@ export function ServiceDetail({ serviceKey }) {
           </dl>
         </div>
       </section>
+
+      {/* One photograph, full width, in the same slot on both pages: only the subject changes.
+          Cut by the page's own hairlines rather than framed, so it belongs to the composition. */}
+      <figure className="mt-[clamp(40px,5vw,64px)]">
+        <div className="border-y border-pub-line">
+          <Image
+            src={imagery.band.src}
+            alt={imagery.band.alt}
+            loading="lazy"
+            className="h-[clamp(220px,44vw,560px)] w-full"
+          />
+        </div>
+        <figcaption className="pub-frame pt-3 text-[11px] uppercase tracking-[0.16em] text-pub-muted">
+          {imagery.band.caption}
+        </figcaption>
+      </figure>
 
       {/* The reading sections: large numerals so the eye has somewhere to land. */}
       <div className="pub-frame">
