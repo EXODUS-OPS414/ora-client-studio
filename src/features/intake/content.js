@@ -50,7 +50,6 @@ export function resolveSeasonalNote(settings) {
 export const INTAKE_PANEL = {
   kicker: "Your idea. Our process.",
   footer: "Ideation to creation",
-  timing: "Designed for a 60–90 second intake",
 };
 
 // Where "Explore our studio" leads. /studio is currently the signed-in studio

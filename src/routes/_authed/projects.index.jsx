@@ -4,7 +4,7 @@ import { PortalShell } from "@/components/portal/PortalShell";
 import { ProjectList } from "@/components/portal/ProjectList";
 
 export const Route = createFileRoute("/_authed/projects/")({
-  head: () => ({ meta: [{ title: "My projects — ORA Collective Studios" }] }),
+  head: () => ({ meta: [{ title: "My Projects — ORA Collective Studios" }] }),
   loader: () => getClientProjects(),
   staleTime: 0,
   component: ProjectsPage,

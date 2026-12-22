@@ -55,7 +55,7 @@ function AccountLink() {
     );
   return (
     <Link to={user?.role === "admin" ? "/studio" : "/projects"} className={headerLink}>
-      {user?.role === "admin" ? "Studio" : "My projects"}
+      {user?.role === "admin" ? "Studio" : "My Projects"}
     </Link>
   );
 }
@@ -101,7 +101,7 @@ function LandingPage() {
               About the Studio
             </Link>
             <Link to="/projects" className={footerLink}>
-              My projects
+              My Projects
             </Link>
           </>
         }

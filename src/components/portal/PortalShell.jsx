@@ -30,7 +30,7 @@ export function PortalShell({ children, email }) {
           </div>
           <div className="flex items-center gap-3">
             <Link to="/projects" activeOptions={{ exact: true }} className={`hidden sm:inline-flex ${navLink}`}>
-              My projects
+              My Projects
             </Link>
             <Link to="/" hash="begin" className={`hidden sm:inline-flex ${navLink}`}>
               New project
@@ -54,7 +54,7 @@ export function PortalShell({ children, email }) {
         {/* Phones: the same three destinations, in a row of their own. */}
         <nav aria-label="Portal" className="flex border-t border-pub-line sm:hidden">
           {[
-            { to: "/projects", label: "My projects" },
+            { to: "/projects", label: "My Projects" },
             { to: "/", hash: "begin", label: "New project" },
           ].map((item) => (
             <Link

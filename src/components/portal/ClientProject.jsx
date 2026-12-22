@@ -30,7 +30,7 @@ export function ClientProject({ view, user, tab, reload }) {
 
   return (
     <div className="mx-auto max-w-[1100px] px-5 py-8 sm:py-10 lg:px-8">
-      <Breadcrumbs items={[{ label: "My projects", to: "/projects" }, { label: project.project_code }]} />
+      <Breadcrumbs items={[{ label: "My Projects", to: "/projects" }, { label: project.project_code }]} />
       <div className="mt-4 border-b border-border pb-6">
         <p className="text-[10.5px] uppercase tracking-[0.2em] text-muted-foreground">{project.project_code}</p>
         <h1 className="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] leading-tight tracking-[-0.01em]">{project.title}</h1>

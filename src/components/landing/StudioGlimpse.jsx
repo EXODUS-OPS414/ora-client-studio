@@ -30,7 +30,7 @@ const DOORS = [
   },
   {
     numeral: "04",
-    label: "My projects",
+    label: "My Projects",
     to: "/projects",
     lead: "Follow your project, files and updates in the portal.",
   },
@@ -110,7 +110,7 @@ export function StudioGlimpse({ copy, onBegin }) {
             className="group inline-flex min-h-[48px] items-center gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
           >
             <span className="relative pb-2 text-[13px] uppercase tracking-[0.16em]">
-              Begin your project
+              Start a project
               <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-pub-accent" />
             </span>
             <ArrowUpRight

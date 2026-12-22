@@ -72,7 +72,7 @@ function ServicesPage() {
 
       <div className="mt-[clamp(48px,7vw,96px)]">
         <StartBand
-          title="Two minutes now, one studio after."
+          title="Three simple steps to get started."
           body="Tell us what you envision, the quantity and the date you have in mind. No account, no apparel expertise required."
         />
       </div>

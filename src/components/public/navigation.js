@@ -32,7 +32,7 @@ export const NAV = {
   about: { label: "About the Studio", to: "/about" },
   start: { label: "Start a Project", to: "/", hash: "begin" },
   studio: { label: "The Studio", to: "/", hash: "studio" },
-  projects: { label: "My projects", to: "/projects" },
+  projects: { label: "My Projects", to: "/projects" },
   login: { label: "Sign in", to: "/login" },
   workspace: { label: "Studio", to: "/studio" },
 };

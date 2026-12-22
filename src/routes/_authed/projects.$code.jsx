@@ -28,7 +28,7 @@ function ProjectError({ error }) {
             Try again
           </Button>
           <Link to="/projects" className="inline-flex min-h-[44px] items-center border border-border px-4 text-[12.5px]">
-            My projects
+            My Projects
           </Link>
         </div>
       </div>

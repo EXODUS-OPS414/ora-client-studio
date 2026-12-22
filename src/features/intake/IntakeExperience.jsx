@@ -250,7 +250,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     ? "Sent to the studio"
     : intake.restored
       ? "Welcome back — your draft was restored"
-      : "About 60–90 seconds · Saved as you go";
+      : "Three simple steps · Saved as you go";
 
   if (settings.intake_open === false && !status.result) {
     return (
@@ -299,7 +299,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     <IntakeStage
       ref={stageRef}
       status={statusLine}
-      timing={INTAKE_PANEL.timing}
       progress={<ChapterProgress chapters={CHAPTERS} current={draft.chapter} />}
       rail={
         <ChapterRail

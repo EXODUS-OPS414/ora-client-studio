@@ -59,7 +59,7 @@ export function PublicFooter() {
             </li>
             <li>
               <Link to="/projects" className={linkClass}>
-                My projects
+                My Projects
               </Link>
             </li>
             <li>

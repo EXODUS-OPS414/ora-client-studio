@@ -28,7 +28,7 @@ export function StartBand({ title, body, service }) {
             search={service ? { service } : undefined}
             className="mt-7 inline-flex min-h-[52px] items-center gap-3 bg-pub-ink px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-pub-canvas transition-colors hover:bg-[#3a2f26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
           >
-            Begin your project
+            Start a project
             <DiagArrow className="h-3.5 w-3.5" />
           </Link>
         </div>
