@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Chip, OptionTile, Question, TextArea, TextField, TextButton, pad2 } from "@/components/landing/primitives";
-import { UploadDrop } from "@/components/landing/UploadDrop";
+import { UploadDisclosure } from "@/components/landing/UploadDisclosure";
 import {
   DEADLINE_KINDS,
   DESIGN_COUNTS,
@@ -57,7 +57,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         <Question
           id="q-process_stage"
           number={stageNumber}
-          legend="Where are you in the process?"
+          legend="What do you have so far?"
           error={errors.process_stage}
         >
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -92,10 +92,14 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         <Question
           id="q-services"
           number={servicesNumber}
-          legend="What would you like ORA to handle?"
-          hint="Suggested for this kind of project and already ticked — change any of them, and the rest are one click away."
+          legend="How can we help?"
           error={errors.services}
         >
+          {suggestedList.length ? (
+            <p className="mb-2.5 text-[11.5px] uppercase tracking-ora-label text-ora-champagne">
+              Recommended for your project
+            </p>
+          ) : null}
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{suggestedList.map(serviceTile)}</div>
           {otherList.length && !servicesExpanded ? (
             <TextButton onClick={() => setShowAllServices(true)} aria-expanded="false" className="mt-3">
@@ -115,13 +119,15 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         </Question>
       ) : null}
 
-      <UploadDrop
+      <UploadDisclosure
         id="q-files"
         copy={idea ? IDEA_DESCRIPTION.uploadCopy : options.uploadCopy}
         accept={options.accept}
         files={draft.files}
         busy={uploads.busy}
         error={uploads.error}
+        invalid={idea && !!errors.details}
+        optional={!idea}
         maxFiles={options.maxFiles}
         onAdd={onAddFiles}
         onRemove={onRemoveFile}
@@ -175,7 +181,6 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
           id="q-design_count"
           number={designNumber}
           legend="How many separate designs or placements?"
-          hint="This helps us judge production setup, not how creative you can be."
         >
           <div className="flex flex-wrap gap-2">
             {DESIGN_COUNTS.map((count) => (
@@ -198,7 +203,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
       {idea ? null : (
         <TextArea
           id="q-details"
-          label="Anything else you'd like us to know?"
+          label="Additional details"
           optional
           value={draft.details}
           maxLength={options.maxDetails}

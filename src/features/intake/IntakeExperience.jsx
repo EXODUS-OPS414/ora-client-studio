@@ -50,7 +50,7 @@ const OPTIONS = {
 
 const INTROS = [
   "Start with what you know.",
-  "How it's made. The date, files and notes are optional.",
+  "Let's refine the details.",
   "Where should we reply? Check your answers, then send.",
 ];
 
