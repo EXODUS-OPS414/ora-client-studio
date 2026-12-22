@@ -1,18 +1,31 @@
-// Full-screen card shared by the auth pages; it sets its own color tokens so it stays readable under any theme.
-export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
+import { Link } from "@tanstack/react-router";
+import { Wordmark } from "@/components/site/Wordmark";
+
+// One narrow form on the shared public canvas. The auth flows themselves live in each page;
+// this only frames them, and always leaves a way back to the public site.
+export function AuthLayout({ title, subtitle, footer, children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-foreground">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary">
-            <Icon className="h-7 w-7 text-primary-foreground" aria-hidden="true" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
+    <div className="flex min-h-screen flex-col bg-pub-canvas font-ora-text text-pub-ink antialiased">
+      <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-4 px-[clamp(20px,4vw,60px)] py-6">
+        <Link to="/" aria-label="ORA Collective Studios — home">
+          <Wordmark />
+        </Link>
+        <Link
+          to="/"
+          className="inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
+        >
+          Back to the studio
+        </Link>
+      </header>
+
+      <main className="flex flex-1 justify-center px-[clamp(20px,4vw,60px)] pb-16 pt-4 sm:pt-10">
+        <div className="w-full max-w-[440px]">
+          <h1 className="font-ora-display text-[clamp(34px,5vw,46px)] font-normal leading-[1.05]">{title}</h1>
+          {subtitle ? <p className="mt-3 text-[15px] leading-[1.6] text-pub-muted">{subtitle}</p> : null}
+          <div className="mt-8 border-t border-pub-line pt-8">{children}</div>
+          {footer ? <p className="mt-6 text-[13px] leading-[1.6] text-pub-muted">{footer}</p> : null}
         </div>
-        <div className="rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-sm">{children}</div>
-        {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
-      </div>
+      </main>
     </div>
   );
 }

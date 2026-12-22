@@ -5,8 +5,10 @@ import { HERO_PRELOAD, LandingHeader, LandingHero } from "@/components/landing/L
 import { DESKTOP_ROOM_URL, StudioDesktopHero } from "@/components/landing/StudioDesktopHero";
 import { LandingFooter, StudioGlimpse } from "@/components/landing/StudioGlimpse";
 import { IntakeExperience } from "@/features/intake/IntakeExperience";
+import { MenuButton } from "@/components/public/MenuButton";
+import { SERVICE_LIST } from "@/components/public/navigation";
 import { getPublicSettings } from "@/lib/public-settings-fns";
-import { ABOUT_HREF, CHAPTERS, EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
+import { CHAPTERS, EXPLORE_STUDIO_HREF, HERO, SEASONAL_NOTE, STUDIO_GLIMPSE } from "@/features/intake/content";
 
 export const Route = createFileRoute("/")({
   // The seasonal greeting is read on the server, so the hero paints with it already decided.
@@ -17,7 +19,7 @@ export const Route = createFileRoute("/")({
       .catch(() => SEASONAL_NOTE),
   head: () => ({
     meta: [
-      { title: "Begin your project — ORA Collective Studios" },
+      { title: "ORA Collective Studios — Ideation to Creation" },
       {
         name: "description",
         content:
@@ -44,6 +46,9 @@ export const Route = createFileRoute("/")({
 const footerLink =
   "inline-flex min-h-[44px] items-center font-light underline decoration-ora-line-strong underline-offset-[6px] transition-colors hover:text-ora-text hover:decoration-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 const headerLink =
+  "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
+// The menu trigger, styled to sit in the hero header like its neighbours.
+const heroMenuLink =
   "inline-flex min-h-[44px] items-center text-[12.5px] font-medium uppercase tracking-ora-nav text-ora-cream transition-colors hover:text-ora-champagne focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus";
 
 function AccountLink() {
@@ -84,29 +89,39 @@ function LandingPage() {
             stages={CHAPTERS}
             exploreHref={EXPLORE_STUDIO_HREF}
             onBegin={begin}
+            services={SERVICE_LIST}
             header={
               <LandingHeader
-                exploreHref={ABOUT_HREF}
-                exploreLabel={HERO.aboutLabel}
+                exploreHref="/services"
+                exploreLabel="Services"
                 startLabel={HERO.startCta}
                 onStart={begin}
                 account={<AccountLink />}
+                menu={
+                  <MenuButton className={heroMenuLink} onStart={begin}>
+                    Menu
+                  </MenuButton>
+                }
               />
             }
           />
         </div>
-        <StudioDesktopHero
-          exploreHref={EXPLORE_STUDIO_HREF}
-          serviceHref={EXPLORE_STUDIO_HREF}
-          onBegin={begin}
-          account={<AccountLink />}
-        />
+        <StudioDesktopHero exploreHref="/services" onBegin={begin} />
         <IntakeExperience ref={intakeRef} exploreHref={EXPLORE_STUDIO_HREF} />
         <StudioGlimpse copy={STUDIO_GLIMPSE} onBegin={begin} />
       </main>
       <LandingFooter
         links={
           <>
+            <Link to="/services" className={footerLink}>
+              Services
+            </Link>
+            <Link to="/process" className={footerLink}>
+              Our Process
+            </Link>
+            <Link to="/about" className={footerLink}>
+              About the Studio
+            </Link>
             <Link to="/projects" className={footerLink}>
               My projects
             </Link>

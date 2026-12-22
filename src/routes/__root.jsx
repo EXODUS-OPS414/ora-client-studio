@@ -24,6 +24,12 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap",
       },
+      // Display and interface faces for the public site, loaded here so a direct route entry
+      // (a shared /services or /about link) never renders in a fallback font.
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap",
+      },
       { rel: "stylesheet", href: appCss },
     ],
   }),
