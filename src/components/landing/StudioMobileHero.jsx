@@ -33,7 +33,9 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
           className="absolute inset-0 -z-10 bg-gradient-to-b from-black/80 via-black/20 to-black/75"
         />
 
-        <div className="flex min-h-[82svh] flex-col px-6 pb-10 pt-6 sm:min-h-[70svh] sm:px-10 sm:pt-8">
+        {/* Tall enough to hold the lock-up and the headline on a phone, shorter on a tablet so the
+            photograph is cropped less and the form below it stays in reach. */}
+        <div className="flex min-h-[78svh] flex-col px-6 pb-10 pt-6 sm:min-h-[58svh] sm:px-10 sm:pt-8">
           <div className="flex items-center justify-between gap-4">
             <a
               href="/"
@@ -63,7 +65,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
         </div>
       </div>
 
-      <div className="px-6 pb-14 pt-9 sm:px-10 sm:pt-12">
+      <div className="mx-auto w-full max-w-[1280px] px-6 pb-14 pt-9 sm:px-10 sm:pt-12">
         <p className="max-w-[44ch] text-[15.5px] leading-[1.65] text-pub-muted">{copy.service}</p>
 
         <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4">

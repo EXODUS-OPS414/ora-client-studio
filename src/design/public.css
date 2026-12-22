@@ -49,6 +49,30 @@
 }
 
 /* One measure, one gutter, one frame: every public page is built inside this. */
+/*
+ * The client portal stands on the same ivory paper as the public site. Every portal screen is
+ * built from the shared tokens, so the surface is remapped once here instead of page by page.
+ */
+.portal-shell {
+  --background: 47 34% 95%; /* ivory canvas */
+  --foreground: 25 22% 11%; /* espresso ink */
+  --card: 45 60% 99%;
+  --card-foreground: 25 22% 11%;
+  --popover: 45 60% 99%;
+  --popover-foreground: 25 22% 11%;
+  --muted: 41 30% 89%;
+  --muted-foreground: 31 10% 32%;
+  --secondary: 41 30% 89%;
+  --secondary-foreground: 25 22% 11%;
+  --accent: 41 30% 89%;
+  --accent-foreground: 25 22% 11%;
+  --primary: 25 22% 11%;
+  --primary-foreground: 40 33% 96%;
+  --border: 38 16% 77%;
+  --input: 38 16% 77%;
+  --ring: 25 54% 29%;
+}
+
 /* The hero's own display face: Cormorant, the face the desktop hero is set in. */
 .hero-display {
   font-family: "Cormorant Garamond", Georgia, serif;
