@@ -6,7 +6,7 @@ import { DiagArrow } from "./Arrow";
  * rather than a dark surface, so the page keeps its light and the single filled action is the only
  * dark mark at the end of it.
  */
-export function StartBand({ title, body }) {
+export function StartBand({ title, body, service }) {
   return (
     <section className="border-y border-pub-line bg-pub-plane" aria-labelledby="start-band-title">
       <div className="pub-frame grid gap-8 py-[clamp(44px,6vw,92px)] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -25,6 +25,7 @@ export function StartBand({ title, body }) {
           <Link
             to="/"
             hash="begin"
+            search={service ? { service } : undefined}
             className="mt-7 inline-flex min-h-[52px] items-center gap-3 bg-pub-ink px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-pub-canvas transition-colors hover:bg-[#3a2f26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
           >
             Begin your project

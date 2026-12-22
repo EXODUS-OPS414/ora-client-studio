@@ -1,6 +1,5 @@
 import { forwardRef } from "react";
 import { Check } from "lucide-react";
-import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { cn } from "@/lib/utils";
 import { Eyebrow } from "@/components/landing/primitives";
 
@@ -10,7 +9,7 @@ const pad2 = (n) => String(n).padStart(2, "0");
  * Desktop: Frame 03's left brand panel — kicker, the chapters (completed ones can be
  * revisited), a wash of the room the page opened on, and the closing line.
  */
-export function ChapterRail({ chapters, current, onJump, kicker, footer }) {
+export function ChapterRail({ chapters, current, onJump, kicker, footer, summary = [] }) {
   return (
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
@@ -60,17 +59,24 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer }) {
             })}
           </ol>
         </nav>
-        {/* The room the hero opened on, held back to a wash so the chapters stay the subject. */}
-        <figure className="relative mt-8 overflow-hidden bg-ora-panel">
-          <img
-            src={DESKTOP_ROOM_URL}
-            alt=""
-            width={460}
-            height={575}
-            loading="lazy"
-            className="aspect-[4/5] w-full object-cover opacity-[0.32]"
-          />
-        </figure>
+        {/* What has been answered so far, read from the draft itself as it is given. */}
+        <div className="mt-8 border-t border-ora-line pt-5">
+          <p className="text-[10.5px] uppercase tracking-[0.22em] text-ora-champagne">Your project</p>
+          {summary.length ? (
+            <dl className="mt-3 space-y-2.5">
+              {summary.map((row) => (
+                <div key={row.label}>
+                  <dt className="text-[10.5px] uppercase tracking-[0.16em] text-ora-muted">{row.label}</dt>
+                  <dd className="mt-0.5 text-[13.5px] leading-snug text-ora-text">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-3 text-[13px] font-light leading-snug text-ora-muted">
+              Your selections will appear here.
+            </p>
+          )}
+        </div>
         <p className="mt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">{footer}</p>
       </div>
     </div>
@@ -178,17 +184,9 @@ export function BrandPanel({ kicker, footer }) {
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
         <Eyebrow>{kicker}</Eyebrow>
-        <figure className="relative mt-8 overflow-hidden bg-ora-panel">
-          <img
-            src={DESKTOP_ROOM_URL}
-            alt=""
-            width={460}
-            height={613}
-            loading="lazy"
-            className="aspect-[3/4] w-full object-cover opacity-[0.32]"
-          />
-        </figure>
-        <p className="mt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">{footer}</p>
+        <p className="mt-8 border-t border-ora-line pt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">
+          {footer}
+        </p>
       </div>
     </div>
   );

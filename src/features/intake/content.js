@@ -9,8 +9,8 @@ export const HERO = {
   headlineLead: "The vision is yours.",
   headlineKey: "The process is ours.",
   service: "Apparel design, sourcing and production, guided by one studio from first idea to final delivery.",
-  primaryCta: "Begin your project",
-  secondaryCta: "Explore our studio",
+  primaryCta: "Start a project",
+  secondaryCta: "Explore our services",
   aboutLabel: "About us",
   startCta: "Start a project",
   credit: "Featuring Renrick Palmer",
@@ -452,7 +452,7 @@ export const CONNECT_COPY = {
   phoneAssist: "Prefer to talk it through? Add your number and we'll call you.",
   consent:
     "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
-  submit: "Submit Project Request",
+  submit: "Send Project Request",
   submitNote: "We'll review your project and follow up with the appropriate next steps.",
 };
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Chip, OptionTile, Question, TextField, pad2 } from "@/components/landing/primitives";
 import { AUDIENCES, AVENUES, PROJECT_TYPE_UNSURE, avenueProjectTypes } from "@/features/intake/content";
 import {
@@ -18,7 +19,23 @@ import { ReorderQuestions } from "@/components/landing/ReorderQuestions";
  * Questions appear only where they mean something, and are numbered in the order shown, so a
  * design-only request never sees a garment question and a reorder never sees a production one.
  */
-export function ChapterVision({ draft, errors, settings, options, onChange, onToggleGarment, onToggleReorderChange, onToggleEvaluation }) {
+export function ChapterVision({
+  draft,
+  errors,
+  settings,
+  options,
+  onChange,
+  onToggleGarment,
+  onToggleReorderChange,
+  onToggleEvaluation,
+  linkedAvenue = "",
+  onChangeAvenue,
+}) {
+  // A deep link that already chose the door shows it as one line; Change reopens the chooser in place.
+  const [choosing, setChoosing] = useState(false);
+  const linked = linkedAvenue && draft.avenue === linkedAvenue && !choosing;
+  const linkedLabel = AVENUES.find((avenue) => avenue.value === linkedAvenue)?.label ?? "";
+
   const showsAudience = audienceIsAsked(draft.project_type);
   const showsReorder = draft.project_type === "reorder";
   const showsGarments = asksGarments(draft);
@@ -43,31 +60,52 @@ export function ChapterVision({ draft, errors, settings, options, onChange, onTo
   return (
     <div className="space-y-12">
       {/* The door: everything after this question is written for the avenue it opens. */}
-      <Question id="q-avenue" number={avenueNumber} legend="Which way are you starting?" error={errors.avenue}>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {AVENUES.map((avenue) => (
+      {linked ? (
+        <div id="q-avenue" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-ora-line pb-5">
+          <p className="font-ora-display text-[clamp(1.5rem,2.4vw,2rem)] italic leading-none text-ora-champagne">
+            {linkedLabel}
+          </p>
+          <button
+            type="button"
+            onClick={() => setChoosing(true)}
+            className="inline-flex min-h-[44px] items-center text-[12.5px] uppercase tracking-ora-label text-ora-muted underline decoration-ora-line-strong underline-offset-[6px] transition-colors hover:text-ora-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ora-focus"
+          >
+            Change
+          </button>
+        </div>
+      ) : (
+        <Question id="q-avenue" number={avenueNumber} legend="Which way are you starting?" error={errors.avenue}>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {AVENUES.map((avenue) => (
+              <OptionTile
+                key={avenue.value}
+                name="avenue"
+                value={avenue.value}
+                label={avenue.label}
+                note={avenue.note}
+                checked={draft.avenue === avenue.value}
+                onChange={() => {
+                  onChange({ avenue: avenue.value });
+                  onChangeAvenue?.("");
+                }}
+              />
+            ))}
+          </div>
+          <div className="mt-3">
             <OptionTile
-              key={avenue.value}
-              name="avenue"
-              value={avenue.value}
-              label={avenue.label}
-              note={avenue.note}
-              checked={draft.avenue === avenue.value}
-              onChange={() => onChange({ avenue: avenue.value })}
+              name="project_type"
+              value={PROJECT_TYPE_UNSURE.value}
+              label={PROJECT_TYPE_UNSURE.label}
+              note={PROJECT_TYPE_UNSURE.note}
+              checked={draft.project_type === PROJECT_TYPE_UNSURE.value}
+              onChange={() => {
+                onChange({ avenue: "", project_type: PROJECT_TYPE_UNSURE.value });
+                onChangeAvenue?.("");
+              }}
             />
-          ))}
-        </div>
-        <div className="mt-3">
-          <OptionTile
-            name="project_type"
-            value={PROJECT_TYPE_UNSURE.value}
-            label={PROJECT_TYPE_UNSURE.label}
-            note={PROJECT_TYPE_UNSURE.note}
-            checked={draft.project_type === PROJECT_TYPE_UNSURE.value}
-            onChange={() => onChange({ avenue: "", project_type: PROJECT_TYPE_UNSURE.value })}
-          />
-        </div>
-      </Question>
+          </div>
+        </Question>
+      )}
 
       {showsTypes ? (
         <Question

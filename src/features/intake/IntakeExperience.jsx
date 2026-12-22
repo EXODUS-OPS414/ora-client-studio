@@ -2,8 +2,8 @@
 // presentational components in src/components/landing/. Swap those components
 // for a redesign; this wiring and the logic behind it stay as they are.
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { Link } from "@tanstack/react-router";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
@@ -24,6 +24,7 @@ import {
   INTAKE_PANEL,
   PROCESS_STAGE_LABEL,
   PROJECT_TYPE_LABEL,
+  PROJECT_TYPE_UNSURE,
   REORDER_CHANGE_LABEL,
   SERVICE_LABEL,
   UPLOAD_COPY,
@@ -36,6 +37,7 @@ import { ChapterConnect } from "@/components/landing/ChapterConnect";
 import { ReviewPanel } from "@/components/landing/ReviewPanel";
 import { Confirmation } from "@/components/landing/Confirmation";
 import { PrimaryButton, TextButton, solidAction } from "@/components/landing/primitives";
+import { projectSummary } from "./summary";
 
 const OPTIONS = {
   garments: GARMENTS,
@@ -122,6 +124,29 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   const headingRef = useRef(null);
   const confirmationRef = useRef(null);
   const interacted = useRef(false);
+
+  const summary = projectSummary(draft);
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const [linkedAvenue, setLinkedAvenue] = useState("");
+  const intentResolved = useRef(false);
+
+  // One handoff from URL to draft: a service deep link opens the door it names, once per navigation.
+  // Nothing is guessed beyond the service, and a draft that already chose a door is never overwritten.
+  useEffect(() => {
+    const intent = search?.service;
+    if (!intent || intentResolved.current || status.result) return;
+    intentResolved.current = true;
+    const value = String(intent).toLowerCase();
+    if ((value === "branded" || value === "custom") && !draft.avenue) {
+      setLinkedAvenue(value);
+      intake.update({ avenue: value });
+    } else if (value === "guide" && !draft.avenue && draft.project_type !== PROJECT_TYPE_UNSURE.value) {
+      intake.update({ project_type: PROJECT_TYPE_UNSURE.value });
+    }
+    // Consume it, keeping other parameters and the hash, so a reload or Back never re-applies it.
+    navigate({ to: "/", hash: "begin", search: (prev) => ({ ...prev, service: undefined }), replace: true });
+  }, [search?.service]);
 
   const chapter = CHAPTERS[draft.chapter];
 
@@ -236,6 +261,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
           onJump={withInteraction(intake.jump)}
           kicker={INTAKE_PANEL.kicker}
           footer={INTAKE_PANEL.footer}
+          summary={summary}
         />
       }
     >
@@ -263,6 +289,8 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   onToggleGarment={intake.toggleGarment}
                   onToggleReorderChange={intake.toggleReorderChange}
                   onToggleEvaluation={intake.toggleEvaluation}
+                  linkedAvenue={linkedAvenue}
+                  onChangeAvenue={setLinkedAvenue}
                 />
               ) : null}
               {draft.chapter === 1 ? (

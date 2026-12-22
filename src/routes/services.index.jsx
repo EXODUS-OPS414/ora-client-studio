@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { ActionLink } from "@/components/public/ActionLink";
+import { DiagArrow } from "@/components/public/Arrow";
 import { PageIntro } from "@/components/public/PageIntro";
 import { PublicShell } from "@/components/public/PublicShell";
 import { ServiceColumn } from "@/components/public/ServiceColumn";
@@ -54,7 +55,18 @@ function ServicesPage() {
               developing one.
             </p>
           </div>
-          <ActionLink to="/process">See how the process differs</ActionLink>
+          <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
+            <Link
+              to="/"
+              hash="begin"
+              search={{ service: "guide" }}
+              className="inline-flex min-h-[48px] items-center gap-3 bg-pub-ink px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-pub-canvas transition-colors hover:bg-[#3a2f26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
+            >
+              Help me choose
+              <DiagArrow className="h-3.5 w-3.5" />
+            </Link>
+            <ActionLink to="/process">See how the process differs</ActionLink>
+          </div>
         </div>
       </div>
 

@@ -36,6 +36,7 @@ export function ServiceDetail({ serviceKey }) {
               <Link
                 to="/"
                 hash="begin"
+                search={{ service: serviceKey }}
                 className="inline-flex min-h-[52px] items-center bg-pub-ink px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-pub-canvas transition-colors hover:bg-[#3a2f26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
               >
                 {service.cta}
@@ -128,6 +129,7 @@ export function ServiceDetail({ serviceKey }) {
         <StartBand
           title={serviceKey === "custom" ? "Bring the piece that doesn't exist yet." : "Bring the garment. We'll make it yours."}
           body="Tell us what you envision, the quantity and the date you have in mind. An inquiry starts a conversation, not an order."
+          service={serviceKey}
         />
       </div>
     </PublicShell>

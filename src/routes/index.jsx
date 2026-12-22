@@ -79,7 +79,7 @@ function LandingPage() {
           <StudioMobileHero
             copy={HERO}
             seasonal={seasonal}
-            exploreHref={EXPLORE_STUDIO_HREF}
+            exploreHref="/services"
             onBegin={begin}
             account={<AccountLink />}
           />
