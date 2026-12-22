@@ -10,9 +10,9 @@ const pad2 = (n) => String(n).padStart(2, "0");
 /**
  * Both service detail pages share this layout; only the service and its copy change.
  *
- * The order is deliberate: the promise and the three facts that decide whether this is the
- * visitor's path sit on the dark band they land on, so nothing has to be hunted for. The reading
- * sections follow, then what actually happens after they send the brief.
+ * The page stays on the light canvas it lands on. Priority comes from scale, a framed photograph
+ * and one limestone strip holding the three facts that decide whether this is the visitor's path —
+ * the only dark marks are the numeral ink and the single filled action.
  */
 export function ServiceDetail({ serviceKey }) {
   const service = SERVICES[serviceKey];
@@ -21,49 +21,51 @@ export function ServiceDetail({ serviceKey }) {
 
   return (
     <PublicShell>
-      <section className="pub-band">
-        <img
-          src={DESKTOP_ROOM_URL}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.22]"
-        />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-ora-base/75 via-ora-base/90 to-ora-base" />
+      <section className="pub-masthead">
+        <div className="pub-frame grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+          <div>
+            <p className="pub-eyebrow">Services — {serviceKey === "custom" ? "01 B" : "01 A"}</p>
+            <h1 className="pub-title mt-6">
+              {firstWord} <em>{rest.join(" ")}</em>
+            </h1>
+            <p className="mt-6 max-w-[42ch] text-[clamp(1rem,1.4vw,1.15rem)] leading-[1.6] text-pub-muted">
+              {detail.promise}
+            </p>
 
-        <div className="pub-frame pb-[clamp(40px,6vw,72px)] pt-[clamp(52px,7vw,96px)]">
-          <p className="pub-eyebrow text-ora-champagne">
-            Services — {serviceKey === "custom" ? "01 B" : "01 A"}
-          </p>
-          <h1 className="mt-6 font-ora-display text-[clamp(2.8rem,7vw,5.2rem)] leading-[0.95] text-ora-parchment">
-            {firstWord} <em className="italic">{rest.join(" ")}</em>
-          </h1>
-          <p className="mt-6 max-w-[46ch] text-[clamp(1rem,1.5vw,1.2rem)] font-light leading-[1.6] text-ora-cream/85">
-            {detail.promise}
-          </p>
-
-          <div className="mt-9 flex flex-wrap items-center gap-x-10 gap-y-3">
-            <Link
-              to="/"
-              hash="begin"
-              className="inline-flex min-h-[52px] items-center gap-3 bg-ora-champagne px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-ora-on-champagne transition-colors hover:bg-[hsl(39_38%_63%)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus"
-            >
-              {service.cta}
-            </Link>
-            <Link
-              to="/services"
-              className="inline-flex min-h-[44px] items-center text-[12px] uppercase tracking-[0.16em] text-ora-muted transition-colors hover:text-ora-parchment"
-            >
-              Compare both
-            </Link>
+            <div className="mt-9 flex flex-wrap items-center gap-x-10 gap-y-3">
+              <Link
+                to="/"
+                hash="begin"
+                className="inline-flex min-h-[52px] items-center bg-pub-ink px-6 text-[12px] font-medium uppercase tracking-[0.16em] text-pub-canvas transition-colors hover:bg-[#3a2f26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
+              >
+                {service.cta}
+              </Link>
+              <Link
+                to="/services"
+                className="inline-flex min-h-[44px] items-center text-[12px] uppercase tracking-[0.16em] text-pub-muted transition-colors hover:text-pub-ink"
+              >
+                Compare both
+              </Link>
+            </div>
           </div>
 
-          {/* The three facts that decide the path, before any reading. */}
-          <dl className="mt-[clamp(40px,5vw,64px)] grid gap-x-8 gap-y-6 border-t border-white/20 pt-7 sm:grid-cols-3">
+          <figure>
+            <img
+              src={DESKTOP_ROOM_URL}
+              alt=""
+              aria-hidden="true"
+              className="aspect-[4/3] w-full border border-pub-line object-cover lg:aspect-[5/6]"
+            />
+          </figure>
+        </div>
+
+        {/* The three facts that decide the path, before any reading. */}
+        <div className="mt-[clamp(40px,5vw,64px)] border-y border-pub-line bg-pub-plane">
+          <dl className="pub-frame grid gap-x-8 gap-y-6 py-8 sm:grid-cols-3">
             {detail.facts.map((fact) => (
               <div key={fact.label}>
-                <dt className="text-[10.5px] uppercase tracking-[0.22em] text-ora-champagne">{fact.label}</dt>
-                <dd className="mt-2 font-ora-display text-[clamp(1.3rem,2vw,1.7rem)] leading-[1.15] text-ora-parchment">
+                <dt className="text-[10.5px] uppercase tracking-[0.22em] text-pub-oak">{fact.label}</dt>
+                <dd className="mt-2 font-ora-display text-[clamp(1.3rem,2vw,1.7rem)] leading-[1.15]">
                   {fact.value}
                 </dd>
               </div>
@@ -77,7 +79,10 @@ export function ServiceDetail({ serviceKey }) {
         <div className="grid gap-10 py-[clamp(44px,6vw,80px)] md:grid-cols-3 md:gap-8">
           {detail.sections.map((section, i) => (
             <section key={section.title} className="border-t border-pub-line pt-6">
-              <span aria-hidden="true" className="font-ora-display text-[clamp(1.9rem,3vw,2.6rem)] italic leading-none text-pub-oak">
+              <span
+                aria-hidden="true"
+                className="font-ora-display text-[clamp(1.9rem,3vw,2.6rem)] italic leading-none text-pub-oak"
+              >
                 {pad2(i + 1)}
               </span>
               <h2 className="mt-3 text-[11.5px] uppercase tracking-[0.22em]">{section.title}</h2>
@@ -88,22 +93,24 @@ export function ServiceDetail({ serviceKey }) {
       </div>
 
       {/* What actually happens once they send the brief. */}
-      <section className="border-y border-pub-line bg-pub-plane">
-        <div className="pub-frame py-[clamp(40px,6vw,76px)]">
+      <div className="pub-frame">
+        <div className="border-t border-pub-line pt-[clamp(32px,4vw,56px)]">
           <p className="pub-eyebrow">What happens next</p>
-          <ol className="mt-8 grid gap-8 md:grid-cols-3">
+          <ol className="mt-6 grid gap-8 md:grid-cols-3">
             {detail.next.map((step, i) => (
               <li key={step.title} className="border-t border-pub-line pt-5">
                 <span aria-hidden="true" className="text-[11px] tabular-nums tracking-[0.2em] text-pub-oak">
                   {pad2(i + 1)}
                 </span>
-                <h3 className="mt-2 font-ora-display text-[clamp(1.4rem,2vw,1.85rem)] leading-tight">{step.title}</h3>
+                <h3 className="mt-2 font-ora-display text-[clamp(1.4rem,2vw,1.85rem)] leading-tight">
+                  {step.title}
+                </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-pub-muted">{step.body}</p>
               </li>
             ))}
           </ol>
         </div>
-      </section>
+      </div>
 
       <div className="pub-frame pt-[clamp(32px,4vw,56px)]">
         <p className="text-[14px] leading-[1.6] text-pub-muted">

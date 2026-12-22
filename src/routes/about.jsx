@@ -71,12 +71,12 @@ function AboutPage() {
       </Section>
 
       <Section tone="ink" index="02" title="How we work">
-        <div className="grid gap-8 border-t border-ora-cream/15 pt-8 md:grid-cols-2 md:gap-16">
-          <p className="text-[15.5px] leading-[1.65] text-ora-cream">
+        <div className="grid gap-8 border-t border-pub-line pt-8 md:grid-cols-2 md:gap-16">
+          <p className="text-[15.5px] leading-[1.65] text-pub-ink">
             You are not handed between a designer, a supplier and a printer. The studio that reads your inquiry is the
             studio that follows the order through development, production and delivery.
           </p>
-          <p className="text-[15.5px] leading-[1.65] text-ora-cream">
+          <p className="text-[15.5px] leading-[1.65] text-pub-ink">
             We work from what you already have — an idea, a logo, a reference or a sample — and tell you plainly what is
             possible before anything is committed. An inquiry starts a conversation, not an order.
           </p>

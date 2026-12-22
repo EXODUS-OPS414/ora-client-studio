@@ -66,13 +66,13 @@ function ProcessPage() {
 
       <div className="mt-[clamp(32px,4vw,56px)]">
         <Section tone="ink" index="01" title={PROCESS_EXAMPLE.title} intro={PROCESS_EXAMPLE.intro}>
-          <div className="grid gap-10 border-t border-ora-cream/15 pt-8 md:grid-cols-2 md:gap-16">
+          <div className="grid gap-10 border-t border-pub-line pt-8 md:grid-cols-2 md:gap-16">
             {[PROCESS_EXAMPLE.branded, PROCESS_EXAMPLE.custom].map((path) => (
               <div key={path.label}>
-                <h3 className="text-[11px] uppercase tracking-[0.24em] text-ora-champagne">{path.label}</h3>
-                <ol className="mt-4 space-y-3 text-[15px] leading-[1.6] text-ora-cream">
+                <h3 className="text-[11px] uppercase tracking-[0.24em] text-pub-oak">{path.label}</h3>
+                <ol className="mt-4 space-y-3 text-[15px] leading-[1.6] text-pub-ink">
                   {path.lines.map((line) => (
-                    <li key={line} className="border-t border-ora-cream/15 pt-3">
+                    <li key={line} className="border-t border-pub-line pt-3">
                       {line}
                     </li>
                   ))}
