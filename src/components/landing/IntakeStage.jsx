@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { Check } from "lucide-react";
-import moodboardUrl from "@/assets/ora/atelier-moodboard.webp";
+import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { cn } from "@/lib/utils";
 import { Eyebrow } from "@/components/landing/primitives";
 
@@ -60,18 +60,15 @@ export function ChapterRail({ chapters, current, onJump, kicker, footer }) {
             })}
           </ol>
         </nav>
-        <figure className="relative mt-8 overflow-hidden rounded-[2px]">
+        {/* The room the hero opened on, held back to a wash so the chapters stay the subject. */}
+        <figure className="relative mt-8 overflow-hidden bg-ora-panel">
           <img
-            src={moodboardUrl}
+            src={DESKTOP_ROOM_URL}
             alt=""
             width={460}
-            height={860}
+            height={575}
             loading="lazy"
-            className="aspect-[4/5] w-full object-cover object-[50%_42%] opacity-90"
-          />
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-ora-panel via-transparent to-transparent"
+            className="aspect-[4/5] w-full object-cover opacity-[0.32]"
           />
         </figure>
         <p className="mt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">{footer}</p>
@@ -181,18 +178,14 @@ export function BrandPanel({ kicker, footer }) {
     <div className="hidden lg:block">
       <div className="sticky top-8 flex flex-col">
         <Eyebrow>{kicker}</Eyebrow>
-        <figure className="relative mt-8 overflow-hidden rounded-[2px]">
+        <figure className="relative mt-8 overflow-hidden bg-ora-panel">
           <img
-            src={moodboardUrl}
+            src={DESKTOP_ROOM_URL}
             alt=""
             width={460}
-            height={860}
+            height={613}
             loading="lazy"
-            className="aspect-[3/4] w-full object-cover object-[50%_42%] opacity-90"
-          />
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-ora-panel via-transparent to-transparent"
+            className="aspect-[3/4] w-full object-cover opacity-[0.32]"
           />
         </figure>
         <p className="mt-6 text-[12px] uppercase tracking-[0.18em] text-ora-cream">{footer}</p>

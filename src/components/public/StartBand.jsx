@@ -1,17 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import atelierUrl from "@/assets/ora/atelier.webp";
+import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { DiagArrow } from "./Arrow";
 
 /**
- * The band that closes every public page: the studio behind one line, one action. Using the
- * homepage's own atelier photograph and champagne rule keeps the end of every page in the same
- * light as the landing page.
+ * The band that closes every public page: the studio behind one line, one action. It carries the
+ * same room photograph the homepage opens on, held back to a wash, so the end of every page is in
+ * the same light as its beginning.
  */
 export function StartBand({ title, body }) {
   return (
     <section className="pub-band" aria-labelledby="start-band-title">
       <img
-        src={atelierUrl}
+        src={DESKTOP_ROOM_URL}
         alt=""
         aria-hidden="true"
         loading="lazy"

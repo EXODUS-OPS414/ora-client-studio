@@ -1,71 +1,121 @@
-import { ArrowUp } from "lucide-react";
-import atelierUrl from "@/assets/ora/atelier.webp";
-import { Eyebrow } from "@/components/landing/primitives";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
+import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 import { OraLockup } from "@/components/landing/LandingHero";
 
 /**
- * A short look inside ORA — the "Explore our studio" destination until the
- * full public studio homepage is designed and approved.
+ * "Inside ORA" — the closing chapter of the homepage, on the same ivory paper as the hero:
+ * the four pillars, then the four doors a visitor needs next (services, process, the studio,
+ * their projects). The room the page opened on is held back to a wash behind the type.
  */
-export function StudioGlimpse({ copy, signature, onBegin }) {
+
+const DOORS = [
+  {
+    numeral: "01",
+    label: "Services",
+    to: "/services",
+    lead: "Two ways to begin: an existing garment, or an original concept.",
+  },
+  {
+    numeral: "02",
+    label: "Our Process",
+    to: "/process",
+    lead: "Six stages, one studio accountable from inquiry to delivery.",
+  },
+  {
+    numeral: "03",
+    label: "About the Studio",
+    to: "/about",
+    lead: "Who we are, and how we work alongside you.",
+  },
+  {
+    numeral: "04",
+    label: "My projects",
+    to: "/projects",
+    lead: "Follow your project, files and updates in the portal.",
+  },
+];
+
+export function StudioGlimpse({ copy, onBegin }) {
   return (
     <section
       id="studio"
       aria-labelledby="studio-heading"
-      className="relative isolate scroll-mt-0 overflow-hidden bg-ora-base text-ora-text"
+      className="relative isolate scroll-mt-0 overflow-hidden border-t border-pub-line bg-pub-canvas text-pub-ink"
     >
-      {/* The atelier from Frame 06, dimmed to a backdrop. */}
       <img
-        src={atelierUrl}
+        src={DESKTOP_ROOM_URL}
         alt=""
         aria-hidden="true"
         loading="lazy"
-        className="absolute inset-0 -z-10 h-full w-full object-cover object-left opacity-[0.22]"
+        className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.16]"
       />
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-ora-base/40 via-ora-base/80 to-ora-base" />
 
-      <div className="mx-auto max-w-ora px-ora-gutter py-20 sm:py-28">
-        <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+      <div className="mx-auto w-full max-w-[1280px] px-6 py-24 sm:px-10 lg:px-16 lg:py-32">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-20">
           <div>
-            <div className="flex items-center gap-4">
-              <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
-              <Eyebrow>{copy.eyebrow}</Eyebrow>
-            </div>
+            <p className="flex items-baseline gap-4 text-[11.5px] uppercase tracking-[0.26em] text-pub-muted">
+              <span aria-hidden="true" className="h-px w-10 self-center bg-pub-oak" />
+              {copy.eyebrow}
+            </p>
             <h2
               id="studio-heading"
-              className="mt-7 max-w-[17ch] font-ora-display text-[clamp(2.3rem,4.2vw,3.6rem)] font-normal italic leading-[1.05] text-ora-parchment"
+              className="mt-6 font-display text-[clamp(2.4rem,4.2vw,3.8rem)] font-normal italic leading-[1.02]"
             >
               {copy.title}
             </h2>
           </div>
-          <ol className="grid gap-px overflow-hidden rounded-ora-field border border-ora-line bg-ora-line sm:grid-cols-2">
+
+          <ol className="grid gap-px bg-pub-line sm:grid-cols-2">
             {copy.pillars.map((pillar) => (
-              <li key={pillar.title} className="bg-ora-surface/95 p-7 sm:p-8">
-                <span className="text-[12px] tabular-nums tracking-ora-wide text-ora-champagne">{pillar.numeral}</span>
-                <p className="mt-7 font-ora-display text-[32px] font-medium leading-none">{pillar.title}</p>
-                <p className="mt-3 text-[14px] font-light leading-relaxed text-ora-muted">{pillar.body}</p>
+              <li key={pillar.title} className="bg-pub-canvas p-7 sm:p-8">
+                <span className="text-[12px] tabular-nums tracking-[0.2em] text-pub-oak">{pillar.numeral}</span>
+                <p className="mt-6 font-display text-[clamp(1.6rem,2.2vw,2rem)] leading-none">{pillar.title}</p>
+                <p className="mt-3 max-w-[34ch] text-[13.5px] leading-relaxed text-pub-muted">{pillar.body}</p>
               </li>
             ))}
           </ol>
         </div>
-        <div className="mt-16 flex flex-col gap-6 border-t border-ora-line pt-9 sm:flex-row sm:items-center sm:justify-between">
-          {signature ? (
-            <p className="font-ora-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-ora-parchment">{signature}</p>
-          ) : (
-            <span />
-          )}
+
+        <nav
+          aria-label="Explore the studio"
+          className="mt-16 grid gap-px border-t border-pub-line bg-pub-line sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {DOORS.map((door) => (
+            <Link
+              key={door.to}
+              to={door.to}
+              className="group flex flex-col justify-between gap-8 bg-pub-canvas px-6 py-8 transition-colors hover:bg-pub-plane focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pub-focus"
+            >
+              <span className="flex items-baseline justify-between gap-4">
+                <span className="text-[11px] tabular-nums tracking-[0.2em] text-pub-oak">{door.numeral}</span>
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="h-4 w-4 text-pub-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                />
+              </span>
+              <span>
+                <span className="block text-[13px] uppercase tracking-[0.16em]">{door.label}</span>
+                <span className="mt-2 block text-[13px] leading-relaxed text-pub-muted">{door.lead}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-6">
+          <p className="font-display text-[clamp(1.5rem,2.2vw,2rem)] italic text-pub-muted">Ideation to Creation.</p>
           <button
             type="button"
             onClick={onBegin}
-            className="group inline-flex min-h-[48px] items-center gap-4 self-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ora-focus sm:self-auto"
+            className="group inline-flex min-h-[48px] items-center gap-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus"
           >
-            <span className="relative pb-2 text-[15px] uppercase tracking-[0.07em] text-ora-parchment">
+            <span className="relative pb-2 text-[13px] uppercase tracking-[0.16em]">
               Begin your project
-              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-ora-champagne" />
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-pub-accent" />
             </span>
-            <ArrowUp
-              className="-mt-2 h-5 w-5 text-ora-champagne transition-transform group-hover:-translate-y-0.5"
+            <ArrowUpRight
               aria-hidden="true"
+              className="-mt-2 h-4 w-4 text-pub-oak transition-transform group-hover:-translate-y-0.5"
             />
           </button>
         </div>

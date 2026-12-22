@@ -7,7 +7,7 @@ import { Section } from "@/components/public/Section";
 import { StartBand } from "@/components/public/StartBand";
 import { getPublicSettings } from "@/lib/public-settings-fns";
 import { STUDIO_GLIMPSE } from "@/features/intake/content";
-import moodboardUrl from "@/assets/ora/atelier-moodboard.webp";
+import { DESKTOP_ROOM_URL } from "@/components/landing/StudioDesktopHero";
 
 export const Route = createFileRoute("/about")({
   // Only the studio's published phone number is read here; everything else stays private.
@@ -47,10 +47,10 @@ function AboutPage() {
 
       <figure className="pub-frame mt-[clamp(32px,4vw,56px)]">
         <img
-          src={moodboardUrl}
+          src={DESKTOP_ROOM_URL}
           alt="Inside the ORA studio."
           loading="lazy"
-          className="aspect-[16/7] w-full object-cover"
+          className="aspect-[16/7] w-full bg-pub-plane object-cover opacity-[0.45]"
         />
         <figcaption className="mt-3 flex items-baseline justify-between gap-4 border-t border-pub-line pt-3 text-[10.5px] uppercase tracking-[0.2em] text-pub-muted">
           <span>The studio</span>
