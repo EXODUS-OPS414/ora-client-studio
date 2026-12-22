@@ -420,15 +420,13 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
           </div>
         ) : null}
 
-        <ActionBar>
+        <ActionBar note={draft.chapter === 0 ? "No budget needed. Nothing is binding." : ""}>
           {draft.chapter > 0 ? (
             <TextButton onClick={withInteraction(intake.back)}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back
             </TextButton>
-          ) : (
-            <span className="hidden text-[12.5px] font-light text-ora-muted sm:block">No budget needed. Nothing is binding.</span>
-          )}
+          ) : null}
           <PrimaryButton
             type="submit"
             aria-label={isLast ? undefined : `Continue to ${CHAPTERS[draft.chapter + 1].title}`}
