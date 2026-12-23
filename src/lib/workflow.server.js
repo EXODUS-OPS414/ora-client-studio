@@ -89,10 +89,8 @@ export async function findProject(sr, { project_id, project_code }) {
 // that mailbox confirmed the project: by submitting it while signed in, through a claim link sent
 // to that address, or by the studio's recorded attestation. An address typed into a public form
 // by anyone else never puts a project into that person's portal on its own.
-// The signed-in address is the identity: a project submitted with it is theirs, whether or not a
-// claim code was ever used. The portal confirms the link the first time they open it.
 export const isOwner = (user, project) =>
-  !!user?.email && lower(project?.client_email) === lower(user.email);
+  !!lower(user?.email) && clientConfirmed(project) && lower(project.client_email) === lower(user.email);
 
 /* ------------------------------------------------------------------ */
 /* Facts: the related records a rule or a view needs                  */

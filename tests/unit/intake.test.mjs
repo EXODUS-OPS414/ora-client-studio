@@ -501,6 +501,7 @@ describe("processLandingIntake", () => {
     const { sr, db, emails } = fakeBase44();
     const result = await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}) });
     assert.equal(db.Project[0].client_link_status, "pending");
+    assert.equal(result.portal_ready, false);
     const url = emails.find((e) => e.template_name === "InquiryConfirmation").variables.portal_url;
     assert.match(url, new RegExp(`^https://ora\\.test/projects/claim\\?t=[a-f0-9]{64}&next=%2Fprojects%2F${result.project_code}$`));
     assert.equal(db.ProjectClaim.length, 1);
@@ -510,7 +511,8 @@ describe("processLandingIntake", () => {
 
   test("signed in as the same address: linked at once, direct link; a different account: not linked", async () => {
     let { sr, db, emails } = fakeBase44();
-    await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "Jordan@Example.com" } });
+    const linked = await processLandingIntake(sr, submission(), { origin: "https://ora.test", fetchImpl: fakeStorage({}), user: { email: "Jordan@Example.com" } });
+    assert.equal(linked.portal_ready, true);
     assert.equal(db.Project[0].client_link_status, "confirmed");
     assert.equal(db.Project[0].client_confirmed_via, "signed_in_submission");
     assert.match(emails.at(-1).variables.portal_url, /^https:\/\/ora\.test\/projects\/ORA-\d{4}-\d{4}$/);

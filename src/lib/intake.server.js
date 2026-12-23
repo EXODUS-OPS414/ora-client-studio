@@ -39,7 +39,7 @@ import {
   printingMethodFor,
   qualify,
 } from "@/features/intake/qualification";
-import { issueClaim } from "@/lib/workflow.server";
+import { isOwner, issueClaim } from "@/lib/workflow.server";
 
 // A second submission from the same contact with the same request inside this window is treated
 // as a double send (a re-tap, a second tab, a back-button resubmit), not a new project.
@@ -235,6 +235,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   if (existing.length) {
     return {
       project_code: existing[0].project_code,
+      portal_ready: isOwner(user, existing[0]),
       contact_kind: existing[0].client_email ? "email" : "phone",
       email_status: existing[0].email_status,
       response_hours: settings.response_hours,
@@ -249,6 +250,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   if (twin) {
     return {
       project_code: twin.project_code,
+      portal_ready: isOwner(user, twin),
       contact_kind: contact.kind,
       email_status: twin.email_status,
       response_hours: settings.response_hours,
@@ -500,6 +502,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     response_hours: settings.response_hours,
     business_hours: settings.business_hours,
     next_step: nextStep,
+    portal_ready: signedInMatch,
     duplicate: false,
   };
 }

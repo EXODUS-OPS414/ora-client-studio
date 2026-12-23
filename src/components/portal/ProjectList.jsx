@@ -14,7 +14,7 @@ export function ProjectList({ projects, email }) {
           <h1 className="mt-3 font-display text-[clamp(2rem,4vw,2.9rem)] leading-tight tracking-[-0.01em]">
             {projects.length ? <>My <em>projects.</em></> : "Your first project starts here."}
           </h1>
-          {email ? <p className="mt-2 text-[12.5px] text-muted-foreground">Projects submitted with {email}</p> : null}
+          {email ? <p className="mt-2 text-[12.5px] text-muted-foreground">Confirmed projects for {email}</p> : null}
         </div>
         <Link
           to="/" hash="begin"
@@ -27,10 +27,10 @@ export function ProjectList({ projects, email }) {
 
       {projects.length === 0 ? (
         <div className="mt-10 border border-border bg-card p-8">
-          <h2 className="font-display text-[24px] leading-tight">No projects on this email yet.</h2>
+          <h2 className="font-display text-[24px] leading-tight">No confirmed projects yet.</h2>
           <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-muted-foreground">
-            Projects appear here once they are submitted with the email address you signed in with. If a colleague
-            submitted on behalf of your organization, ask the studio to link your access.
+            If you submitted while signed out, open the link in your confirmation email and sign in with that address.
+            If the link expired or a colleague submitted for you, contact the studio with your project reference.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link

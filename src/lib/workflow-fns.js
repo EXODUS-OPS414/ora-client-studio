@@ -271,27 +271,10 @@ export const getClientProjects = createServerFn({ method: "GET" })
     const sr = context.getBase44().asServiceRole;
     const email = String(context.user.email ?? "").toLowerCase();
     if (!email) return { projects: [], email: "" };
-    // A project submitted with this address is theirs: no claim code to chase, no reference to type.
-    // The first look at the portal confirms the link the studio's screens read.
-    const projects = (await rows(sr.entities.Project, { client_email: email }, "-created_date", 100)).slice(0, 50);
-    const unconfirmed = projects.filter((project) => !clientConfirmed(project));
-    if (unconfirmed.length) {
-      const at = new Date().toISOString();
-      await Promise.all(
-        unconfirmed.map((project) =>
-          sr.entities.Project.update(project.id, {
-            client_link_status: "confirmed",
-            client_confirmed_at: at,
-            client_confirmed_via: "signed_in_email",
-          }),
-        ),
-      );
-      for (const project of unconfirmed) {
-        project.client_link_status = "confirmed";
-        project.client_confirmed_at = at;
-        project.client_confirmed_via = "signed_in_email";
-      }
-    }
+    // Reading the portal never grants access. Only confirmed links may appear.
+    const projects = (await rows(sr.entities.Project, { client_email: email, client_link_status: "confirmed" }, "-created_date", 100))
+      .filter((project) => isOwner(context.user, project))
+      .slice(0, 50);
     const ids = projects.map((p) => p.id);
     // What each project is waiting on the client for, without loading every project in full.
     const [approvals, consultations] = ids.length

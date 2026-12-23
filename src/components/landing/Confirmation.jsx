@@ -45,7 +45,9 @@ export const Confirmation = forwardRef(function Confirmation(
         <p className="self-end text-[14px] font-light leading-relaxed text-ora-text/90">
           {byEmail
             ? result.email_status === "sent"
-              ? "A confirmation with this reference is on its way to your inbox."
+              ? result.portal_ready
+                ? "A confirmation with this reference is on its way to your inbox."
+                : "Open the link in your confirmation email and sign in or create an account with that same address to view your project."
               : "Your project is saved. Our confirmation email didn't go through, so the studio will follow up with you directly."
             : "Keep this reference handy — we'll mention it when we call or text."}
         </p>

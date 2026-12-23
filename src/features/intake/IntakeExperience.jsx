@@ -313,17 +313,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
 
   if (status.result) {
     const accountAction =
-      status.result.contact_kind !== "email" ? null : user ? (
+      user && status.result.portal_ready ? (
         <Link to="/projects/$code" params={{ code: status.result.project_code }} className={solidAction}>
           Open my project
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-      ) : (
-        <Link to="/register" search={{ returnTo: "/projects" }} className={solidAction}>
-          Create an account to follow along
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      );
+      ) : null;
     return (
       <IntakeStage ref={stageRef} status={statusLine} rail={<BrandPanel {...INTAKE_PANEL} />}>
         <Confirmation
