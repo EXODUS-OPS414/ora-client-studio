@@ -1376,5 +1376,5 @@ test("callback with email routes to the correct inbox and shows the number in th
   const alert = emails.find((e) => e.template_name === "StudioInquiryAlert");
   assert.equal(alert.variables.phone, data.phone);
   assert.equal(alert.variables.reply_method, "Call");
-  assert.equal(emails.find((e) => e.template_name === "InquiryConfirmation").to, data.email);
+  assert.equal(emails.find((e) => e.template_name === "InquiryConfirmation").to, data.email.toLowerCase());
 });

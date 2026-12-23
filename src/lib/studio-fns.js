@@ -29,7 +29,7 @@ async function assignedProjectIds(sr, email) {
 // Admin sees everything; a production team member sees only assigned projects.
 async function accessibleProjects(sr, user) {
   const page = await sr.entities.Project.list({ sort: "-created_date", limit: 300 });
-  const projects = page.items ?? [];
+  const projects = Array.isArray(page) ? page : page.items ?? [];
   if (isAdmin(user)) return projects;
   const ids = new Set(await assignedProjectIds(sr, lower(user.email)));
   return projects.filter((project) => ids.has(project.id));
@@ -164,17 +164,13 @@ export const getStudioProduction = createServerFn({ method: "GET" })
     const sr = context.getBase44().asServiceRole;
     const user = context.user;
     const matches = await sr.entities.Project.filter({ project_code: data.code });
-    const project = matches[0];
+    const project = (Array.isArray(matches) ? matches : matches.items ?? [])[0];
     if (!project) return null;
 
     const ids = new Set(await assignedProjectIds(sr, lower(user.email)));
     if (!canAccess(user, project, ids)) deny("You are not assigned to this project");
 
-    const cohort = isAdmin(user) ? inquiryCohort(all) : [];
-    const [quotePage, itemPage, filePage, assignmentPage] = await Promise.all([
-      cohort.length
-        ? sr.entities.Quote.filter({ project_id: { $in: cohort.map((p) => p.id) } }, { limit: 800 }).catch(() => null)
-        : Promise.resolve([]),
+    const [itemPage, filePage, assignmentPage] = await Promise.all([
       sr.entities.ProductionItem.filter({ project_id: project.id }, { sort: "sort_order", limit: 200 }),
       sr.entities.ProjectFile.filter({ project_id: project.id }, { sort: "-created_date", limit: 40 }),
       sr.entities.ProjectAssignment.filter({ project_id: project.id }, { limit: 40 }),
@@ -656,7 +652,7 @@ export const syncAllDeadlines = createServerFn({ method: "POST" })
     const sr = context.getBase44().asServiceRole;
     const env = calendarEnv();
     const page = await sr.entities.Project.list({ sort: "confirmed_delivery", limit: 500 });
-    const projects = page.items ?? [];
+    const projects = Array.isArray(page) ? page : page.items ?? [];
     const isClosed = (project) => CLOSED_STATUSES.includes(project.status) || !!project.archived_at;
 
     const recordPage = await sr.entities.ProjectCalendarEvent.list({ limit: 500 });

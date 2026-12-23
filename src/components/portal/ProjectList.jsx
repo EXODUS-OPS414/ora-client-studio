@@ -25,6 +25,11 @@ export function ProjectList({ projects, email }) {
         </Link>
       </div>
 
+      {projects.length > 0 && (
+        <p className="mt-5 max-w-xl text-sm text-muted-foreground">
+          Missing a project? Open the link in its confirmation email while signed in with the address you used.
+        </p>
+      )}
       {projects.length === 0 ? (
         <div className="mt-10 border border-border bg-card p-8">
           <h2 className="font-display text-[24px] leading-tight">No confirmed projects yet.</h2>
