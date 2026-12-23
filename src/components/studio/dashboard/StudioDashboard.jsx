@@ -53,6 +53,18 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
           <DashboardKpis kpis={data?.kpis ?? []} />
         )}
 
+        {data?.linkReview?.length > 0 && (
+          <aside className="mt-6 border-l-2 border-foreground pl-4 text-sm">
+            <p>Review portal access · These projects were linked automatically. Verify the address with the client before sharing further details.</p>
+            <div className="mt-2 flex flex-wrap gap-4">
+              {data.linkReview.map((code) => (
+                <Link key={code} to="/studio/projects/$code" params={{ code }} hash="client-account" className="underline underline-offset-4">
+                  Review {code}
+                </Link>
+              ))}
+            </div>
+          </aside>
+        )}
         {data?.inquiryReport && <InquiryReport report={data.inquiryReport} />}
 
         <div className="mt-10">

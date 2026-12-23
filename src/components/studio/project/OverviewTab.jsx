@@ -128,7 +128,7 @@ export function OverviewTab() {
   );
 }
 
-const VIA = { signed_in_submission: "submitted while signed in", claim_link: "opened the emailed link", studio_attestation: "confirmed by the studio" };
+const VIA = { signed_in_email: "Automatically linked by email. Verify with the client and record how you confirmed the address.", signed_in_submission: "submitted while signed in", claim_link: "opened the emailed link", studio_attestation: "confirmed by the studio" };
 
 // Whether the client's email is proven theirs. Until it is, the project is in nobody's portal and
 // client emails carry a single-use link that confirms it.
@@ -153,7 +153,7 @@ function ClientAccount() {
           </p>
         )}
         <CommandAction command="send_portal_invite" label={link.status === "confirmed" ? "Send a link to the project" : "Send a confirmation link"} />
-        {link.status !== "confirmed" && link.email ? <CommandAction command="confirm_client_email" label="I've confirmed it with the client" /> : null}
+        {(link.status !== "confirmed" || link.via === "signed_in_email") && link.email ? <CommandAction command="confirm_client_email" label="I've confirmed it with the client" /> : null}
       </div>
     </Panel>
   );

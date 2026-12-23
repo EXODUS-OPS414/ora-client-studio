@@ -657,7 +657,7 @@ export function checkCommand(command, project, input = {}, facts = {}) {
       break;
     case "confirm_client_email":
       if (!project.client_email) return fail("invalid_subject", "There is no email address to confirm. Send a portal invitation with the client's email instead.");
-      if (clientConfirmed(project)) return fail("invalid_subject", "The client's email is already confirmed.");
+      if (clientConfirmed(project) && project.client_confirmed_via !== "signed_in_email") return fail("invalid_subject", "The client's email is already confirmed.");
       break;
     case "send_portal_invite":
       if (!project.client_email && blank(input.email)) return fail("missing_input", "Enter the client's email address.", ["email"]);

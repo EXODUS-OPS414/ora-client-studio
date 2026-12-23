@@ -514,3 +514,10 @@ describe("quote delivery", () => {
     assert.equal(deliveryNotice({ method: "undecided", shipping: 40 }).needsAcknowledgment, false);
   });
 });
+test("studio can document a legacy automatic link once, with a reason", () => {
+  const project = { status: "inquiry_received", client_email: "client@example.test", client_link_status: "confirmed", client_confirmed_via: "signed_in_email" };
+  const input = { reason: "Client confirmed by phone" };
+  assert.equal(checkCommand("confirm_client_email", project).ok, false);
+  assert.equal(checkCommand("confirm_client_email", project, input).ok, true);
+  assert.equal(checkCommand("confirm_client_email", { ...project, client_confirmed_via: "studio_attestation" }, input).ok, false);
+});

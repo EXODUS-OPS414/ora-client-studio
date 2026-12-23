@@ -133,6 +133,9 @@ export const getStudioDashboard = createServerFn({ method: "GET" })
 
     return {
       projects,
+      linkReview: isAdmin(user) ? all
+        .filter((p) => p.client_link_status === "confirmed" && p.client_confirmed_via === "signed_in_email")
+        .map((p) => p.project_code).filter(Boolean) : [],
       inquiryReport: isAdmin(user) ? inquiryReport(cohort, complete ? quotes : null) : null,
       files: pendingFiles,
       studioCounts,
