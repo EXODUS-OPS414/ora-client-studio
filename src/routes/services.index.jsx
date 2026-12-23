@@ -1,3 +1,4 @@
+import { BuyerQuestions } from "@/components/public/BuyerQuestions";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ActionLink } from "@/components/public/ActionLink";
 import { DiagArrow } from "@/components/public/Arrow";
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/services/")({
           "Branded Apparel starts with an existing garment. Custom Apparel develops an original one. Two paths, the same apparel design and production studio.",
       },
       { name: "theme-color", content: "#F6F4ED" },
+      { property: "og:image", content: SERVICE_IMAGERY.branded.comparison.src },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "Services — ORA Collective Studios" },
       { property: "og:description", content: "Start with an existing garment, or develop an original one." },
     ],
@@ -75,6 +78,7 @@ function ServicesPage() {
         </div>
       </div>
 
+      <BuyerQuestions />
       <StartBand title="What do you have in mind?" />
     </PublicShell>
   );

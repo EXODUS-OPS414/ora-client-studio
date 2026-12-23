@@ -1,3 +1,4 @@
+import { BuyerQuestions } from "@/components/public/BuyerQuestions";
 import { Link } from "@tanstack/react-router";
 import { PublicShell } from "./PublicShell";
 import { StartBand } from "./StartBand";
@@ -87,6 +88,7 @@ export function ServiceDetail({ serviceKey }) {
           </details>
         </div>
       </div>
+      <BuyerQuestions service={serviceKey} />
       <StartBand title={custom ? "Bring us your concept." : "Let’s find the right piece."} service={serviceKey} />
     </PublicShell>
   );

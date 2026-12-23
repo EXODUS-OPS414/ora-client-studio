@@ -36,3 +36,20 @@ export function intakeTiming(cohort) {
     median: Math.round((times[Math.floor((n-1)/2)] + times[Math.floor(n/2)]) / 2),
   };
 }
+
+// Outstanding initial reviews first, followed by scope work. Never include closed or held records.
+export function followUpList(projects, now = Date.now()) {
+  return projects.filter((p) => p.project_code && !p.archived_at && ["inquiry_received", "scope_review"].includes(p.status))
+    .map((p) => {
+      const due = Date.parse(p.next_action_due);
+      return {
+        code: p.project_code,
+        stage: p.status === "inquiry_received" ? "First review" : "Scope review",
+        due: Number.isFinite(due) ? due : null,
+        overdue: Number.isFinite(due) && due <= now,
+        callback: p.preferred_contact === "Phone",
+        failed: Boolean(p.client_email && p.email_status === "failed"),
+      };
+    })
+    .sort((a, b) => Number(b.failed) - Number(a.failed) || Number(b.overdue) - Number(a.overdue) || (a.due ?? Infinity) - (b.due ?? Infinity));
+}

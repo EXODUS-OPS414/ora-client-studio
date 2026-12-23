@@ -65,6 +65,26 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
             </div>
           </aside>
         )}
+        {data?.followUps?.length > 0 && (
+          <details className="mt-6 border-t border-border pt-4" open={data.followUps.some((item) => item.failed || item.overdue)}>
+            <summary className="min-h-11 cursor-pointer text-sm font-medium">
+              Follow-up · {data.followUps.length} open · {data.followUps.filter((item) => item.overdue).length} past due
+            </summary>
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+              {data.followUps.map((item) => (
+                <li key={item.code}>
+                  <Link to="/studio/projects/$code" params={{ code: item.code }} className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-3 text-sm hover:underline">
+                    <span>{item.code} · {item.stage}{item.callback ? " · Call requested" : ""}</span>
+                    <span className={item.failed || item.overdue ? "font-medium text-destructive" : "text-muted-foreground"}>
+                      {item.failed ? "Confirmation failed · " : ""}{item.overdue ? "Past due · " : ""}
+                      {item.due ? new Date(item.due).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "No due date"}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {data?.inquiryReport && <InquiryReport report={data.inquiryReport} />}
 
         <div className="mt-10">

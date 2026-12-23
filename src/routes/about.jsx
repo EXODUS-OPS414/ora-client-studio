@@ -21,6 +21,8 @@ export const Route = createFileRoute("/about")({
           "ORA Collective Studios is an apparel design and production studio working with businesses, organizations and brands on uniforms, merchandise, original garments and samples.",
       },
       { name: "theme-color", content: "#F6F4ED" },
+      { property: "og:image", content: studioPhoto },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "About the Studio — ORA Collective Studios" },
       { property: "og:description", content: "Design, sourcing, development and production coordination, one studio." },
     ],

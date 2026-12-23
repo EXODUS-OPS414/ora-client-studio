@@ -16,6 +16,8 @@ export const Route = createFileRoute("/process")({
           "How an ORA project moves from inquiry to delivery: scope review, a written quote, your approval, production and inspection.",
       },
       { name: "theme-color", content: "#F6F4ED" },
+      { property: "og:image", content: sample },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "Our Process — ORA Collective Studios" },
       { property: "og:description", content: "Inquiry, quote, approval, production and delivery — step by step." },
     ],

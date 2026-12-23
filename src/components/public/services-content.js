@@ -6,7 +6,7 @@ export const SERVICE_DETAIL = {
   branded: {
     promise: "We source garments and personalize them with your logo or artwork.",
     facts: [
-      { label: "Start from", value: "A garment or an idea" },
+      { label: "Start from", value: "An existing garment" },
       { label: "Most orders begin at", value: "12 pieces" },
       { label: "Before production", value: "A proof you approve" },
     ],
@@ -38,7 +38,7 @@ export const SERVICE_DETAIL = {
   custom: {
     promise: "An original garment developed around your fit, your fabric and your construction.",
     facts: [
-      { label: "Start from", value: "A concept or a reference" },
+      { label: "Start from", value: "An original design or idea" },
       { label: "Minimum", value: "Set by the supplier" },
       { label: "Before production", value: "A sample you approve" },
     ],
