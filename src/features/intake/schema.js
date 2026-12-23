@@ -396,7 +396,9 @@ export const intakeSubmissionSchema = z
   .refine((data) => !needsGarments(data) || data.garments.length > 0, {
     message: "Choose at least one garment — “Not sure yet” is fine",
     path: ["garments"],
-  });
+  })
+  // Carry the same destination through the submission guard and notification handler.
+  .transform((data) => ({ ...data, contact: data.email || data.contact }));
 
 /** Chapter-level checks for the browser. Returns { field: message }. */
 export function validateChapter(index, draft, settings) {

@@ -140,7 +140,7 @@ async function verifyFiles(sr, files, fetchImpl) {
     if (!allowed || !allowed.includes(ext)) throw refusal(400, `${file.file_name} isn't a supported format.`);
 
     const existing = await sr.entities.ProjectFile.filter({ file_uri: file.file_uri });
-    if (existing.length) throw refusal(400, `${file.file_name} is already attached to another project.`);
+    if ((Array.isArray(existing) ? existing : existing?.items ?? []).length) throw refusal(400, `${file.file_name} is already attached to another project.`);
 
     let verified = "unchecked";
     try {
@@ -237,6 +237,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     return {
       project_code: prior[0].project_code,
       portal_ready: isOwner(user, prior[0]),
+      reply_by_phone: prior[0].preferred_contact === "Phone",
       contact_kind: prior[0].client_email ? "email" : "phone",
       email_status: prior[0].email_status,
       response_hours: settings.response_hours,
@@ -252,6 +253,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     return {
       project_code: twin.project_code,
       portal_ready: isOwner(user, twin),
+      reply_by_phone: twin.preferred_contact === "Phone",
       contact_kind: contact.kind,
       email_status: twin.email_status,
       response_hours: settings.response_hours,
@@ -437,7 +439,8 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
         client_name: name,
         organization: organization || "Individual client",
         email: contact.kind === "email" ? contact.value : "Not provided — reply by phone",
-        phone: contact.kind === "phone" ? contact.value : "Not provided",
+        phone: project.client_phone || "Not provided",
+        reply_method: replyByPhone ? "Call" : "Email",
         purpose: typeLabel,
         garments,
         quantity: qtyLabel,
@@ -504,6 +507,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     business_hours: settings.business_hours,
     next_step: nextStep,
     portal_ready: signedInMatch,
+    reply_by_phone: replyByPhone,
     duplicate: false,
   };
 }

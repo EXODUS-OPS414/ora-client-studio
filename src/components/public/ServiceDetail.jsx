@@ -42,6 +42,17 @@ export function ServiceDetail({ serviceKey }) {
           <h2 className="max-w-[15ch] font-ora-display text-[clamp(2.6rem,4.3vw,4.8rem)] leading-none tracking-[-0.04em]">
             {custom ? <>The details define <em>the fit.</em></> : <>A familiar piece, <em>made yours.</em></>}
           </h2>
+          <div className="mt-7 max-w-md border-l border-pub-line pl-5">
+            <p className="pub-eyebrow">Sample brief</p>
+            <h3 className="mt-3 font-ora-display text-[1.65rem] leading-tight">
+              {custom ? "A matching set with a specific fit" : "Embroidered polos for a team"}
+            </h3>
+            <p className="mt-3 text-[15px] leading-relaxed text-pub-muted">
+              {custom
+                ? "A waist-length zip hoodie with raw shoulder seams and full-length, wide-leg pants. We’d check the hoodie length and leg opening on a sample, then review the wash and embroidery together."
+                : "A team needs 24 polos in two fits. We’d compare stock and fabric, size the left-chest logo for both fits, then send a placement proof before stitching."}
+            </p>
+          </div>
           <Link to={detail.crossover.to} className="mt-7 inline-flex min-h-11 items-center gap-5 border-b border-current text-[11px] uppercase tracking-[0.12em]">
             {detail.crossover.label}<DiagArrow className="h-3 w-3" />
           </Link>

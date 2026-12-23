@@ -1365,3 +1365,16 @@ test("guest inquiry to portal: studio alert, email claim, access and safe retry"
   assert.equal(emails.length, 2);
   assert.equal(db.Project.length, 1);
 });
+
+test("callback with email routes to the correct inbox and shows the number in the studio alert", async () => {
+  const { sr, db, emails } = fakeBase44();
+  const data = submission({ phone: "7045550100", preferred_contact: "phone", contact: "old@example.com" });
+  assert.equal(data.contact, data.email);
+  const saved = await processLandingIntake(sr, data, { origin: "https://ora.test" });
+  assert.equal(saved.reply_by_phone, true);
+  assert.equal(db.Project[0].preferred_contact, "Phone");
+  const alert = emails.find((e) => e.template_name === "StudioInquiryAlert");
+  assert.equal(alert.variables.phone, data.phone);
+  assert.equal(alert.variables.reply_method, "Call");
+  assert.equal(emails.find((e) => e.template_name === "InquiryConfirmation").to, data.email);
+});

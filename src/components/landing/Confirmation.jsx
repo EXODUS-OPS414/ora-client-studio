@@ -15,7 +15,7 @@ export const Confirmation = forwardRef(function Confirmation(
       title: "A person reads it",
       body: `Someone at ORA reviews your project within ${result.response_hours} business hours — ${result.business_hours}.`,
     },
-    { title: byEmail ? "We reply by email" : "We call or text you", body: nextStep.body },
+    { title: result.reply_by_phone || !byEmail ? "We’ll call you" : "We’ll reply by email", body: nextStep.body },
   ];
 
   return (

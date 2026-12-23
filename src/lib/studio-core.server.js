@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
 
 export async function loadSettings(sr) {
   const rows = await sr.entities.StudioSetting.list();
-  return { ...DEFAULT_SETTINGS, ...(rows[0] ?? {}) };
+  return { ...DEFAULT_SETTINGS, ...((Array.isArray(rows) ? rows : rows?.items)?.[0] ?? {}) };
 }
 
 export function addBusinessHours(hours) {
@@ -171,7 +171,7 @@ export async function nextProjectCode(sr) {
   for (let i = 1; i <= 25; i += 1) {
     const code = `ORA-${year}-${String(total + i).padStart(4, "0")}`;
     const clash = await sr.entities.Project.filter({ project_code: code });
-    if (!clash.length) return code;
+    if (!(Array.isArray(clash) ? clash : clash?.items ?? []).length) return code;
   }
   return `ORA-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
