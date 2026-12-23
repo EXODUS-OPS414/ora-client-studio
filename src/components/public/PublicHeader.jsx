@@ -9,12 +9,12 @@ export function PublicHeader() {
   return (
     <header className="relative">
       {/* One frame for every public page: the same measure the page body is set to. */}
-      <div className="pub-frame flex h-[72px] items-center justify-between gap-5">
+      <div className="pub-frame flex h-[72px] items-center justify-between gap-2 sm:gap-5">
         <Link to="/" aria-label="ORA Collective Studios — home" className="shrink-0">
           <Wordmark />
         </Link>
 
-        <div className="flex items-center gap-4 sm:gap-7">
+        <div className="flex items-center gap-2 sm:gap-7">
           {/* Never hidden at 320px: the label shortens, the action stays. */}
           <Link
             to={NAV.start.to}

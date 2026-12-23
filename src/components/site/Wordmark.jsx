@@ -21,7 +21,7 @@ export function Wordmark({ className, tone = "dark", withLockup = true }) {
           src={ORA_LOGO_URL}
           alt="ORA Collective Studios"
           fittingType="fit"
-          className="h-7 w-auto sm:h-8"
+          className="h-7 w-[78px] sm:h-8 sm:w-auto"
         />
       </span>
       {withLockup ? (
