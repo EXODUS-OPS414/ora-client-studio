@@ -83,7 +83,7 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
           id="q-details"
           label={IDEA_DESCRIPTION.label}
           hint={IDEA_DESCRIPTION.hint}
-          optional={!idea}
+          optional={!ideaCopy}
           value={draft.details}
           maxLength={options.maxDetails}
           placeholder={IDEA_DESCRIPTION.placeholder}
@@ -130,8 +130,8 @@ export function ChapterPreferences({ draft, errors, options, uploads, onChange, 
         files={draft.files}
         busy={uploads.busy}
         error={uploads.error}
-        invalid={idea && !!errors.details}
-        optional={!idea}
+        invalid={ideaCopy && !!errors.details}
+        optional={!ideaCopy}
         maxFiles={options.maxFiles}
         onAdd={onAddFiles}
         onRemove={onRemoveFile}

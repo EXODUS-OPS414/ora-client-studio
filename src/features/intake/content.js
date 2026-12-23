@@ -452,7 +452,7 @@ export const DETAILS_PLACEHOLDER = "Colours, sizes, placement, the occasion — 
 // client must write out. A reference is invited in the same breath, never required.
 export const IDEA_DESCRIPTION = {
   label: "Describe the idea",
-  hint: "A sentence or two is plenty — what it is, who it's for, and what it should feel like. Or skip this and add a reference below: one or the other is enough.",
+  hint: "Write at least 20 characters or add a reference. Tell us what you need and who it’s for.",
   placeholder:
     "e.g. A heavyweight cream hoodie for our youth group, with a small chest mark and the ministry name across the back.",
   uploadCopy: {
@@ -475,7 +475,7 @@ export const CONNECT_COPY = {
   consent:
     "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
   submit: "Send Project Request",
-  submitNote: "We'll review your request and follow up about next steps. No payment or commitment is required.",
+  submitNote: "We'll review your request and follow up about next steps. ",
 };
 
 export const STUDIO_GLIMPSE = {

@@ -172,20 +172,29 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   // Set when the visitor came back from the review, so the way back is one visible action.
   const [editing, setEditing] = useState(false);
   const intentResolved = useRef(false);
+  const [guiding, setGuiding] = useState(false);
+  const choosing = Boolean(decision || guiding);
+  useEffect(() => {
+    if (!choosing) return;
+    stageRef.current?.scrollIntoView({ block: "start" });
+    stageRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [decision, guiding, choosing]);
 
   // One handoff from URL to draft, resolved once per navigation and only after the saved draft has
   // been hydrated. A blank intake opens the door the link names; a real draft is never overwritten —
   // the visitor is asked whether to continue it or start the requested project.
   useEffect(() => {
     const intent = search?.service;
-    if (!intent || intentResolved.current || !intake.hydrated || status.result) return;
+    if (!intent) { intentResolved.current = false; return; }
+    if (intentResolved.current || !intake.hydrated || status.result) return;
     intentResolved.current = true;
     const value = String(intent).toLowerCase();
     // Consume it, keeping other parameters and the hash, so a reload or Back never re-applies it.
     navigate({ to: "/", hash: "begin", search: (prev) => ({ ...prev, service: undefined }), replace: true });
 
     if (value === "guide") {
-      if (!hasProgress(draft)) intake.startGuidance();
+      if (hasProgress(draft)) setDecision({ previous: draft.avenue, requested: "guide" });
+      else setGuiding(true);
       return;
     }
     if (value !== "branded" && value !== "custom") return; // unknown intent: general entry
@@ -207,6 +216,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
 
   /** Replace it: a clean draft on the requested door, its own submission key, chapter one. */
   const startNewProject = () => {
+    setEditing(false);
+    if (decision.requested === "guide") {
+      setDecision(null);
+      setGuiding(true);
+      return;
+    }
     intake.startService(decision.requested);
     setLinkedAvenue(decision.requested);
     setDecision(null);
@@ -236,7 +251,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
     if (!interacted.current) return;
     stageRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     headingRef.current?.focus({ preventScroll: true });
-  }, [draft.chapter, reduceMotion]);
+  }, [draft.chapter, reduceMotion, choosing]);
 
   const errorsRef = useRef(errors);
   errorsRef.current = errors;
@@ -323,6 +338,47 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   }
 
   const isLast = draft.chapter === CHAPTER_COUNT - 1;
+  if (choosing) {
+    const choose = (key) => {
+      interacted.current = true;
+      setEditing(false);
+      setLinkedAvenue(key);
+      // A user arriving with saved answers chooses explicitly before replacing them.
+      if (hasProgress(draft)) intake.startService(key);
+      if (!key) intake.startGuidance();
+      else if (!hasProgress(draft)) intake.startService(key);
+      setGuiding(false);
+    };
+    return (
+      <IntakeStage ref={stageRef} status="" rail={<BrandPanel {...INTAKE_PANEL} />}>
+        {decision ? (
+          <DraftDecision
+            previousLabel={avenueName(decision.previous) || "your current"}
+            requestedLabel={decision.requested === "guide" ? "guided" : avenueName(decision.requested)}
+            onContinue={withInteraction(keepDraft)}
+            onStartNew={withInteraction(startNewProject)}
+          />
+        ) : (
+          <section aria-labelledby="guide-title">
+            <h2 id="guide-title" className="font-ora-display text-4xl leading-tight">Could we start with a garment that already exists?</h2>
+            <div className="mt-8 divide-y divide-ora-line border-y border-ora-line">
+              {[
+                ["branded", "Yes, add my branding to an existing piece.", "Branded Apparel"],
+                ["custom", "I need a new fit, fabric or construction.", "Custom Apparel"],
+                ["", "I’m still exploring.", "Describe my idea or add a reference"],
+              ].map(([key, label, hint]) => (
+                <button key={hint} type="button" className="block w-full py-5 text-left focus-visible:outline-2" onClick={() => choose(key)}>
+                  <span className="block text-lg">{label}</span>
+                  <span className="text-sm text-ora-muted">{hint} ↗</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="mt-5 min-h-11 underline" onClick={() => setGuiding(false)}>Back to project</button>
+          </section>
+        )}
+      </IntakeStage>
+    );
+  }
 
   return (
     <IntakeStage
@@ -340,15 +396,6 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         />
       }
     >
-      {decision ? (
-        <DraftDecision
-          previousLabel={avenueName(decision.previous) || "your current"}
-          requestedLabel={avenueName(decision.requested)}
-          onContinue={withInteraction(keepDraft)}
-          onStartNew={withInteraction(startNewProject)}
-        />
-      ) : null}
-
       <form
         noValidate
         aria-label={`Chapter ${chapter.numeral}: ${chapter.title}`}
@@ -375,10 +422,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   onToggleEvaluation={intake.toggleEvaluation}
                   linkedAvenue={linkedAvenue}
                   onChangeAvenue={setLinkedAvenue}
-                  onStartGuidance={withInteraction(() => {
-                    setLinkedAvenue("");
-                    intake.startGuidance();
-                  })}
+                  onStartGuidance={withInteraction(() => setGuiding(true))}
                 />
               ) : null}
               {draft.chapter === 1 ? (
@@ -420,7 +464,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
           </div>
         ) : null}
 
-        <ActionBar note={draft.chapter === 0 ? "No budget needed. Nothing is binding." : ""}>
+        <ActionBar sticky={!isLast} note={draft.chapter === 0 ? "No budget needed. Nothing is binding." : ""}>
           {draft.chapter > 0 ? (
             <TextButton onClick={withInteraction(intake.back)}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

@@ -70,7 +70,8 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
         <TextField
           id="q-phone"
           label={copy.phoneLabel}
-          hint={copy.phoneHint}
+          hint={draft.preferred_contact === "phone" ? "Required for us to call you." : copy.phoneHint}
+          aria-required={draft.preferred_contact === "phone"}
           placeholder={copy.phonePlaceholder}
           type="tel"
           autoComplete="tel"
@@ -93,7 +94,7 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
           </button>
         </div>
         <p className="mt-3 max-w-[62ch] text-[14px] font-light leading-relaxed text-ora-muted">
-          {copy.phoneAssist}
+          {draft.preferred_contact === "phone" ? "We’ll use the phone number above." : copy.phoneAssist}
           {studioPhone ? (
             <a href={`tel:${studioPhone}`} className="ml-1 inline-flex items-center gap-1.5 text-ora-text underline decoration-ora-champagne decoration-2 underline-offset-4">
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />

@@ -182,9 +182,9 @@ export const IntakeStage = forwardRef(function IntakeStage({ rail, progress, sta
  * The reassurance line travels with the bar: phones show it above the button, where it was
  * previously hidden altogether.
  */
-export function ActionBar({ children, note }) {
+export function ActionBar({ children, note, sticky = true }) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-ora-gutter mt-12 border-t border-ora-line bg-ora-surface/95 px-ora-gutter py-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:border-ora-line sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-8 sm:backdrop-blur-none">
+    <div style={sticky ? undefined : { position: "static" }} className="sticky bottom-0 z-20 -mx-ora-gutter mt-12 border-t border-ora-line bg-ora-surface/95 px-ora-gutter py-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:border-ora-line sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-8 sm:backdrop-blur-none">
       {note ? <p className="mb-2 text-[12.5px] font-light text-ora-muted sm:hidden">{note}</p> : null}
       <div className="flex items-center justify-between gap-4">
         {note ? <span className="hidden text-[12.5px] font-light text-ora-muted sm:block">{note}</span> : null}

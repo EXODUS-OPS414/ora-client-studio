@@ -441,8 +441,8 @@ export function validateChapter(index, draft, settings) {
       else if (draft.requested_date < localToday()) errors.requested_date = "Choose today or a later date.";
     }
     // An idea is carried either way: written out, or shown with a reference. Never both.
-    if (asksIdeaDescription(draft) && draft.details.trim().length < MIN_IDEA_CHARS && !(draft.files ?? []).length)
-      errors.details = "Describe the idea, or add a reference below — one or the other is enough.";
+    if ((asksIdeaDescription(draft) || draft.project_type === "guidance") && draft.details.trim().length < MIN_IDEA_CHARS && !(draft.files ?? []).length)
+      errors.details = "Write at least 20 characters or add a reference below.";
     if (draft.details.length > MAX_DETAILS) errors.details = `Keep details under ${MAX_DETAILS} characters.`;
   }
 
