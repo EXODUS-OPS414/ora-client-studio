@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
-import { inquiryCohort, inquiryReport } from "@/lib/inquiry-report";
+import { inquiryCohort, inquiryReport, intakeTiming } from "@/lib/inquiry-report";
 import { ensureAssignment } from "@/lib/workflow.server";
 import { calendarEnv, syncProjectDeadline } from "@/lib/calendar-deadline.server";
 import { deadlineOf } from "@/lib/deadline";
@@ -136,7 +136,7 @@ export const getStudioDashboard = createServerFn({ method: "GET" })
       linkReview: isAdmin(user) ? all
         .filter((p) => p.client_link_status === "confirmed" && p.client_confirmed_via === "signed_in_email")
         .map((p) => p.project_code).filter(Boolean) : [],
-      inquiryReport: isAdmin(user) ? inquiryReport(cohort, complete ? quotes : null) : null,
+      inquiryReport: isAdmin(user) ? { ...inquiryReport(cohort, complete ? quotes : null), timing: intakeTiming(cohort) } : null,
       files: pendingFiles,
       studioCounts,
       kpis: [

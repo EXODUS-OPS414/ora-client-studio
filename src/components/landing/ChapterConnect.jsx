@@ -67,24 +67,12 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
           error={errors.email}
           onChange={(event) => onChange({ email: event.target.value })}
         />
-        <TextField
-          id="q-phone"
-          label={copy.phoneLabel}
-          hint={draft.preferred_contact === "phone" ? "Required for us to call you." : copy.phoneHint}
-          aria-required={draft.preferred_contact === "phone"}
-          placeholder={copy.phonePlaceholder}
-          type="tel"
-          autoComplete="tel"
-          value={draft.phone}
-          error={errors.phone}
-          onChange={(event) => onChange({ phone: event.target.value })}
-        />
       </div>
 
       <fieldset className="min-w-0">
         <legend className="text-[12px] uppercase tracking-ora-label text-ora-champagne">How should we reply?</legend>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={choice(draft.preferred_contact === "email")} onClick={() => onChange({ preferred_contact: "email" })} aria-pressed={draft.preferred_contact === "email"}>
+          <button type="button" className={choice(draft.preferred_contact === "email")} onClick={() => onChange({ preferred_contact: "email", phone: "" })} aria-pressed={draft.preferred_contact === "email"}>
             <ChoiceMark active={draft.preferred_contact === "email"} />
             By email
           </button>
@@ -94,7 +82,7 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
           </button>
         </div>
         <p className="mt-3 max-w-[62ch] text-[14px] font-light leading-relaxed text-ora-muted">
-          {draft.preferred_contact === "phone" ? "We’ll use the phone number above." : copy.phoneAssist}
+          {draft.preferred_contact === "phone" ? "We’ll email your reference and call to discuss your project." : copy.phoneAssist}
           {studioPhone ? (
             <a href={`tel:${studioPhone}`} className="ml-1 inline-flex items-center gap-1.5 text-ora-text underline decoration-ora-champagne decoration-2 underline-offset-4">
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
@@ -102,6 +90,22 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
             </a>
           ) : null}
         </p>
+        {draft.preferred_contact === "phone" && (
+          <div className="mt-5 max-w-md">
+        <TextField
+          id="q-phone"
+          label={copy.phoneLabel}
+          hint="Required for us to call you."
+          aria-required={draft.preferred_contact === "phone"}
+          placeholder={copy.phonePlaceholder}
+          type="tel"
+          autoComplete="tel"
+          value={draft.phone}
+          error={errors.phone}
+          onChange={(event) => onChange({ phone: event.target.value })}
+        />
+          </div>
+        )}
       </fieldset>
 
       {/* Bots fill every field; people never see this one. */}

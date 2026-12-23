@@ -144,10 +144,21 @@ function InquiryReport({ report }) {
         ))}
       </dl>
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-        Based on the latest 300 project records. Each percentage uses all website inquiries in this group.
+        Based on the latest 300 project records. Conversion percentages use all website inquiries in this group.
         Readiness reflects current qualification. Payments include deposits. Quote revisions count once.
         {report.quoted == null && " Quote data is incomplete. Refresh to retry."}
       </p>
+      {report.timing && (
+        <div className="mt-4 border-t border-border pt-4 text-sm">
+          <p className="tabular-nums">
+            <strong>{report.timing.withinTarget} of {report.timing.measured}</strong> completed within 90 seconds
+            {" · "}Median {Math.floor(report.timing.median / 60)}m {report.timing.median % 60}s
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Elapsed time for submitted forms includes pauses and resumed drafts. Test submissions may be included.
+          </p>
+        </div>
+      )}
       {report.failed > 0 && <Link className="mt-3 inline-block text-sm underline" to="/studio/automations">Review delivery logs</Link>}
     </details>
   );

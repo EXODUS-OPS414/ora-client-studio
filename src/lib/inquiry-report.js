@@ -24,3 +24,15 @@ export function inquiryReport(cohort, quotes) {
     failed: count((p) => p.client_email && p.email_status === "failed"),
   };
 }
+
+export function intakeTiming(cohort) {
+  const times = cohort.map((p) => p.intake_seconds)
+    .filter((s) => Number.isFinite(s) && s > 0).sort((a,b) => a - b);
+  const n = times.length;
+  if (!n) return null;
+  return {
+    measured: n,
+    withinTarget: times.filter((t) => t <= 90).length,
+    median: Math.round((times[Math.floor((n-1)/2)] + times[Math.floor(n/2)]) / 2),
+  };
+}

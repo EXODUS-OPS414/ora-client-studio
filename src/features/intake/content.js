@@ -465,17 +465,17 @@ export const IDEA_DESCRIPTION = {
 export const CONNECT_COPY = {
   nameLabel: "Your name",
   emailLabel: "Email",
-  emailHint: "Where the studio replies and where your project lives.",
+  emailHint: "We’ll send your project reference here.",
   phoneLabel: "Phone",
   phoneHint: "Optional — useful if a call is quicker.",
   namePlaceholder: "First and last name",
   emailPlaceholder: "you@company.com",
   phonePlaceholder: "(980) 555-0123",
-  phoneAssist: "Prefer to talk it through? Add your number and we'll call you.",
+  phoneAssist: "We’ll follow up by email. No phone number needed.",
   consent:
-    "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
+    "ORA may contact you about this request. Sending it doesn’t authorize payment or production.",
   submit: "Send Project Request",
-  submitNote: "We'll review your request and follow up about next steps.",
+  submitNote: "No account required.",
 };
 
 export const STUDIO_GLIMPSE = {

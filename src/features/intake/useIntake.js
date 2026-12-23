@@ -165,7 +165,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
             break;
           }
         }
-        setDraft({ ...carried, chapter });
+        setDraft({ ...carried, chapter, phone: carried.preferred_contact === "phone" ? carried.phone : "" });
         setRestored(true);
       }
     } catch {
@@ -369,7 +369,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
           files: draft.files,
           name: draft.name.trim(),
           email,
-          phone: draft.phone.trim(),
+          phone: draft.preferred_contact === "phone" ? draft.phone.trim() : "",
           preferred_contact: draft.preferred_contact,
           // A draft resumed the next day still submits: the server's 24-hour ceiling is a sanity
           // check on the timing figure, never a reason to refuse a real request.
