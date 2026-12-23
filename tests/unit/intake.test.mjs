@@ -18,6 +18,7 @@ import {
   QUANTITY_BANDS,
 } from "../../src/features/intake/content.js";
 import { suggestedServices } from "../../src/features/intake/services.js";
+import { isOwner, redeemClaim } from "../../src/lib/workflow.server.js";
 import { processLandingIntake } from "../../src/lib/intake.server.js";
 
 /* ---------------- stand-ins ---------------- */
@@ -31,12 +32,14 @@ function fakeBase44({ settings = {}, emailFails = false, existingFiles = [], exi
     StudioTask: [],
     AutomationLog: [],
     ProjectClaim: [],
+    ProjectEvent: [],
     StudioSetting: [{ studio_email: "studio@example.test", response_hours: 24, ...settings }],
   };
   const emails = [];
   let id = 0;
   const matches = (row, query) => Object.entries(query).every(([k, v]) => row[k] === v);
   const entity = (name) => ({
+    get: async (id) => db[name].find((row) => row.id === id),
     list: async () => db[name],
     filter: async (query) => db[name].filter((row) => matches(row, query)),
     count: async () => db[name].length,
@@ -1335,4 +1338,30 @@ test("calling back needs a number while email alone can proceed", () => {
   const draft = { project_type: "guidance", name: "Test Person", email: "test@example.test", phone: "", preferred_contact: "phone", organization_name: "" };
   assert.ok(validateChapter(2, draft).phone);
   assert.equal(validateChapter(2, { ...draft, preferred_contact: "email" }).phone, undefined);
+});
+
+test("guest inquiry to portal: studio alert, email claim, access and safe retry", async () => {
+  const { sr, db, emails } = fakeBase44();
+  const request = submission();
+  const opts = { origin: "https://ora.test", fetchImpl: fakeStorage({}) };
+  const saved = await processLandingIntake(sr, request, opts);
+  const user = { email: "jordan@example.com" };
+  const other = { email: "different@example.com" };
+  const project = db.Project[0];
+  assert.equal(saved.portal_ready, false);
+  assert.equal(isOwner(user, project), false);
+  assert.ok(emails.some((e) => e.to === "studio@example.test"));
+  const message = emails.find((e) => e.to === user.email);
+  const token = new URL(message.variables.portal_url).searchParams.get("t");
+  assert.equal((await redeemClaim(sr, { token, user: other })).code, "wrong_account");
+  assert.equal(isOwner(user, project), false);
+  assert.equal((await redeemClaim(sr, { token, user })).project_code, saved.project_code);
+  assert.equal(isOwner(user, project), true);
+  assert.equal(isOwner(other, project), false);
+  assert.equal((await redeemClaim(sr, { token, user })).already, true);
+  assert.equal(db.ProjectEvent.filter((e) => e.type === "client_email_confirmed").length, 1);
+  assert.equal((await processLandingIntake(sr, request, { ...opts, user })).portal_ready, true);
+  assert.equal((await processLandingIntake(sr, request, { ...opts, user: other })).portal_ready, false);
+  assert.equal(emails.length, 2);
+  assert.equal(db.Project.length, 1);
 });

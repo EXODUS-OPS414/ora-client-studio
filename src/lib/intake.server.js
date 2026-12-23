@@ -232,15 +232,16 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
   }
 
   const existing = await sr.entities.Project.filter({ idempotency_key: data.idempotency_key });
-  if (existing.length) {
+  const prior = Array.isArray(existing) ? existing : existing?.items ?? [];
+  if (prior.length) {
     return {
-      project_code: existing[0].project_code,
-      portal_ready: isOwner(user, existing[0]),
-      contact_kind: existing[0].client_email ? "email" : "phone",
-      email_status: existing[0].email_status,
+      project_code: prior[0].project_code,
+      portal_ready: isOwner(user, prior[0]),
+      contact_kind: prior[0].client_email ? "email" : "phone",
+      email_status: prior[0].email_status,
       response_hours: settings.response_hours,
       business_hours: settings.business_hours,
-      next_step: nextStepFor(existing[0].qualification),
+      next_step: nextStepFor(prior[0].qualification),
       duplicate: true,
     };
   }

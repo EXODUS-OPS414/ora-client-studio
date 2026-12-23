@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { requireUser } from "@/lib/auth-middleware";
+import { inquiryCohort, inquiryReport } from "@/lib/inquiry-report";
 import { ensureAssignment } from "@/lib/workflow.server";
 import { calendarEnv, syncProjectDeadline } from "@/lib/calendar-deadline.server";
 import { deadlineOf } from "@/lib/deadline";
@@ -91,7 +92,11 @@ export const getStudioDashboard = createServerFn({ method: "GET" })
     const active = all.filter((project) => !CLOSED_STATUSES.includes(project.status));
     const ids = active.map((project) => project.id);
 
-    const [itemPage, filePage, assignmentPage] = await Promise.all([
+    const cohort = isAdmin(user) ? inquiryCohort(all) : [];
+    const [quotePage, itemPage, filePage, assignmentPage] = await Promise.all([
+      cohort.length
+        ? sr.entities.Quote.filter({ project_id: { $in: cohort.map((p) => p.id) } }, { limit: 800 }).catch(() => null)
+        : Promise.resolve([]),
       ids.length
         ? sr.entities.ProductionItem.filter({ project_id: { $in: ids } }, { limit: 800 })
         : Promise.resolve({ items: [] }),
@@ -123,9 +128,12 @@ export const getStudioDashboard = createServerFn({ method: "GET" })
 
     const pendingFiles = await Promise.all((filePage.items ?? []).map((file) => signedFile(sr, file)));
     const studioCounts = stageTotals(itemPage.items ?? []);
+    const quotes = Array.isArray(quotePage) ? quotePage : quotePage?.items;
+    const complete = quotes && quotes.length < 800 && !quotePage.has_more && !(quotePage.total > quotes.length);
 
     return {
       projects,
+      inquiryReport: isAdmin(user) ? inquiryReport(cohort, complete ? quotes : null) : null,
       files: pendingFiles,
       studioCounts,
       kpis: [
@@ -162,7 +170,11 @@ export const getStudioProduction = createServerFn({ method: "GET" })
     const ids = new Set(await assignedProjectIds(sr, lower(user.email)));
     if (!canAccess(user, project, ids)) deny("You are not assigned to this project");
 
-    const [itemPage, filePage, assignmentPage] = await Promise.all([
+    const cohort = isAdmin(user) ? inquiryCohort(all) : [];
+    const [quotePage, itemPage, filePage, assignmentPage] = await Promise.all([
+      cohort.length
+        ? sr.entities.Quote.filter({ project_id: { $in: cohort.map((p) => p.id) } }, { limit: 800 }).catch(() => null)
+        : Promise.resolve([]),
       sr.entities.ProductionItem.filter({ project_id: project.id }, { sort: "sort_order", limit: 200 }),
       sr.entities.ProjectFile.filter({ project_id: project.id }, { sort: "-created_date", limit: 40 }),
       sr.entities.ProjectAssignment.filter({ project_id: project.id }, { limit: 40 }),

@@ -53,6 +53,8 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
           <DashboardKpis kpis={data?.kpis ?? []} />
         )}
 
+        {data?.inquiryReport && <InquiryReport report={data.inquiryReport} />}
+
         <div className="mt-10">
           <ProjectKanban projects={projects} loading={loading && !data} onMove={onMove} />
         </div>
@@ -106,5 +108,35 @@ export function StudioDashboard({ data, loading, error, onRefresh, onOpenFile, o
       </div>
       <div className="h-2 border-x border-b border-border bg-sand" aria-hidden="true" />
     </div>
+  );
+}
+function InquiryReport({ report }) {
+  const metrics = [
+    ["Inquiries", report.total], ["Ready for quote review", report.ready],
+    ["Quote sent", report.quoted], ["Quote approved", report.approved], ["Payment received", report.paid],
+  ];
+  return (
+    <details className="mt-7 border-y border-border py-4">
+      <summary className="cursor-pointer text-sm font-medium">
+        Website inquiries · Last 30 days · {report.total} received
+        {report.failed > 0 && <span className="ml-2 text-destructive"> · {report.failed} failed confirmations</span>}
+      </summary>
+      <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {metrics.map(([label, value], index) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="text-xl tabular-nums">{value ?? "—"}
+              {index > 0 && report.total > 0 && value != null && <small className="ml-2 text-xs">{Math.round(100 * value / report.total)}%</small>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+        Based on the latest 300 project records. Each percentage uses all website inquiries in this group.
+        Readiness reflects current qualification. Payments include deposits. Quote revisions count once.
+        {report.quoted == null && " Quote data is incomplete. Refresh to retry."}
+      </p>
+      {report.failed > 0 && <Link className="mt-3 inline-block text-sm underline" to="/studio/automations">Review delivery logs</Link>}
+    </details>
   );
 }
