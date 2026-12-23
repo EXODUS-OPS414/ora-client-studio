@@ -10,7 +10,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
     <section aria-labelledby="ora-hook" className="bg-pub-canvas text-pub-ink">
       <header className="pub-frame flex min-h-[68px] items-center justify-between gap-3">
         <Link to="/" aria-label="ORA Collective Studios — home"><Wordmark /></Link>
-        <div className="flex items-center gap-4 text-[10px] uppercase tracking-[0.1em]">
+        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.1em]">
           <span className="hidden brightness-0 md:inline-flex">{account}</span>
           <button type="button" className="min-h-11 uppercase" onClick={onBegin}>{copy.primaryCta}</button>
           <MenuButton className="min-h-11 uppercase" onStart={onBegin}>Menu</MenuButton>
@@ -21,7 +21,7 @@ export function StudioMobileHero({ copy, seasonal, exploreHref, onBegin, account
           fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[94%_50%] sm:object-right" />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,transparent_30%,rgba(244,234,215,0.25)_70%)]" />
         <div className="ml-auto mr-[5vw] w-[clamp(180px,51vw,320px)] pb-10 pt-6">
-          <p className="text-[clamp(10px,1.55vw,12px)] uppercase tracking-[0.13em]">Apparel design studio</p>
+          <p className="text-[clamp(10px,1.55vw,12px)] uppercase tracking-[0.13em]">Apparel design &amp; production</p>
           <h1 id="ora-hook" className="hero-display mt-2 text-[clamp(40px,10.6vw,4.5rem)] leading-[0.96]">
             <em>Ideation to</em>{" "}<span className="block text-right">Creation.</span>
           </h1>

@@ -57,8 +57,7 @@ function ServicesPage() {
               Not sure which is right for you?
             </p>
             <p className="mt-3 max-w-[52ch] text-[15px] leading-[1.6] text-pub-muted">
-              Both paths run through the same process. The difference is whether we start by choosing a garment or by
-              developing one.
+              Adding your logo to an existing garment? Choose Branded Apparel. Need a different fit or construction? Choose Custom Apparel.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-10 gap-y-3">

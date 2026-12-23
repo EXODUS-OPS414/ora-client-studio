@@ -110,7 +110,7 @@
 .ora9-lockup::before {
   content: "";
   position: absolute;
-  inset: calc(-14 * 100cqw / 1440) calc(-10 * 100cqw / 1440);
+  inset: min(-16px, calc(-14 * 100cqw / 1440)) calc(-10 * 100cqw / 1440);
 }
 
 /* The supplied artwork's alpha, painted in ivory so the colour always matches the page. */
@@ -165,10 +165,11 @@
 }
 
 /* A generous invisible hit area that never moves the label. */
+.ora9-explore::before,
 .ora9-nav::before {
   content: "";
   position: absolute;
-  inset: calc(-14 * 100cqw / 1440) calc(-10 * 100cqw / 1440);
+  inset: min(-16px, calc(-14 * 100cqw / 1440)) calc(-10 * 100cqw / 1440);
 }
 
 .ora9-nav:hover {
@@ -260,7 +261,7 @@
 .ora9-service::before {
   content: "";
   position: absolute;
-  inset: calc(-14 * 100cqw / 1440) calc(-14 * 100cqw / 1440) calc(-8 * 100cqw / 1440);
+  inset: min(-16px, calc(-14 * 100cqw / 1440)) calc(-14 * 100cqw / 1440) calc(-8 * 100cqw / 1440);
 }
 
 .ora9-service-title {

@@ -48,7 +48,7 @@ function ProcessPage() {
               <span className="pub-eyebrow mt-2">{step.num}</span>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-ora-display text-[clamp(1.7rem,2.45vw,2.6rem)] leading-none tracking-[-0.03em]">{step.label}</h2>
-                <span className="pub-eyebrow">{step.owner}</span>
+                <span className="pub-eyebrow" style={{ color: step.owner === "You" ? "#765632" : step.owner === "Both" ? "#466048" : "#211A15" }}>{step.owner}</span>
               </div>
               <div className="col-start-2 text-[15px] leading-relaxed text-pub-muted">
                 <p>{step.body}</p>
@@ -80,7 +80,7 @@ function ProcessPage() {
 
       <div className="relative">
         <StartBand
-          title="The first step is the only one you take alone."
+          title="One studio. Every step."
           body="Send the idea and the date. The studio reads it, checks it against how we work, and tells you plainly what comes next."
         />
       </div>

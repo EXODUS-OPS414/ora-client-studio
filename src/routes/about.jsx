@@ -52,8 +52,8 @@ function AboutPage() {
           <h2 className="pub-title mt-5">One point <em>of contact.</em></h2>
         </div>
         <div className="pub-lead space-y-4">
-          <p>The studio that reads your first inquiry follows your order through development, production and delivery.</p>
-          <p>Bring a logo, a reference or a sample. We’ll explain what’s possible, help you choose a starting point and agree on the details with you.</p>
+          <p>ORA grew out of a background in operations and supply chain management. We bring that experience to apparel by planning how a design will be sourced, made and delivered from the first conversation.</p>
+          <p>One point of contact follows your project through delivery. Bring a logo, a reference or a sample. We’ll explain what’s possible, help you choose a starting point and agree on the details with you.</p>
         </div>
       </section>
       <Section tone="ink">

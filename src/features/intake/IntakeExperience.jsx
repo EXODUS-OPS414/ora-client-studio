@@ -248,7 +248,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
   }));
 
   useEffect(() => {
-    if (!interacted.current) return;
+    if (!interacted.current || choosing) return;
     stageRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     headingRef.current?.focus({ preventScroll: true });
   }, [draft.chapter, reduceMotion, choosing]);
@@ -343,10 +343,11 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
       interacted.current = true;
       setEditing(false);
       setLinkedAvenue(key);
-      // A user arriving with saved answers chooses explicitly before replacing them.
-      if (hasProgress(draft)) intake.startService(key);
-      if (!key) intake.startGuidance();
-      else if (!hasProgress(draft)) intake.startService(key);
+      if (key) intake.startService(key);
+      else {
+        intake.startService("");
+        intake.startGuidance();
+      }
       setGuiding(false);
     };
     return (
@@ -422,7 +423,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
                   onToggleEvaluation={intake.toggleEvaluation}
                   linkedAvenue={linkedAvenue}
                   onChangeAvenue={setLinkedAvenue}
-                  onStartGuidance={withInteraction(() => setGuiding(true))}
+                  onStartGuidance={withInteraction(() => {
+                    if (hasProgress(draft)) setDecision({ previous: draft.avenue, requested: "guide" });
+                    else setGuiding(true);
+                  })}
                 />
               ) : null}
               {draft.chapter === 1 ? (

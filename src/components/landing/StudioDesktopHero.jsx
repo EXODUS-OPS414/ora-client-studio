@@ -94,7 +94,7 @@ export function StudioDesktopHero({ exploreHref, onBegin }) {
 
         {/* -------------------------------------------------------------- hero */}
         <p className="pin ora9-eyebrow" style={pin(943, 208, 11)}>
-          Apparel design studio
+          Apparel design &amp; production
         </p>
 
         <h1 className="ora9-h1" aria-label="Ideation to Creation.">

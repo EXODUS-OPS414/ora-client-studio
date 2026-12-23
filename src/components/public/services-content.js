@@ -4,16 +4,16 @@
 // whether this is their path, and what happens after they send the brief — and only then reads on.
 export const SERVICE_DETAIL = {
   branded: {
-    promise: "An existing garment, decorated with your identity. The shorter path from idea to delivery.",
+    promise: "We source garments and personalize them with your logo or artwork.",
     facts: [
-      { label: "Start from", value: "A garment you already know" },
+      { label: "Start from", value: "A garment or an idea" },
       { label: "Most orders begin at", value: "12 pieces" },
       { label: "Before production", value: "A proof you approve" },
     ],
     sections: [
       {
         title: "Best fit",
-        body: "Teams, staff uniforms, events and organizations that already know the piece they want. If a garment exists and needs your identity on it, this is the shorter path.",
+        body: "Staff polos, event shirts and branded merchandise. If you’re unsure which garment to choose, we’ll help you compare options.",
       },
       {
         title: "How it works",

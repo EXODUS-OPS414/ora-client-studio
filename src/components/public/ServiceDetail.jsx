@@ -54,6 +54,21 @@ export function ServiceDetail({ serviceKey }) {
             </section>
           ))}
           <details className="border-t border-pub-line pt-4">
+            <summary className="cursor-pointer py-2 text-[13px] uppercase tracking-[0.12em]">{custom ? "Development capabilities" : "Decoration options"}</summary>
+            <dl className="mt-3 space-y-4">
+              {(custom ? [
+                ["Design and specifications", "Bring a sketch or reference. We define measurements, construction and finishes."],
+                ["Fabric sourcing", "Compare materials by weight, feel and how they hold their shape."],
+                ["Sampling and fit", "Review a sample and refine the fit before approving production."],
+                ["Production coordination", "We follow the approved specifications through manufacturing and inspection."],
+              ] : [
+                ["Embroidery", "Stitched logos and lettering for pieces such as staff polos and caps."],
+                ["Screen printing", "A good fit for repeated artwork across larger runs."],
+                ["Direct-to-film printing", "A full-color transfer for detailed artwork and smaller runs."],
+              ]).map(([term, description]) => <div key={term}><dt className="font-medium">{term}</dt><dd className="mt-1 text-[15px] text-pub-muted">{description}</dd></div>)}
+            </dl>
+          </details>
+          <details className="border-t border-pub-line pt-4">
             <summary className="cursor-pointer py-2 text-[13px] uppercase tracking-[0.12em]">What happens next</summary>
             <ol className="list-decimal space-y-4 pl-5 pt-4">
               {detail.next.map((step) => <li key={step.title}><h3>{step.title}</h3><p className="mt-1 text-[14px] text-pub-muted">{step.body}</p></li>)}

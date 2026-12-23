@@ -4,7 +4,7 @@ import { MessageStudio } from "./MessageStudio";
 import { SERVICE_LIST } from "./navigation";
 
 const linkClass =
-  "inline-flex min-h-[40px] items-center text-[13px] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus";
+  "inline-flex min-h-[44px] items-center text-[13px] text-pub-muted transition-colors hover:text-pub-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pub-focus";
 const heading = "text-[12px] uppercase tracking-[0.14em] text-pub-oak";
 
 /** The shared public footer, kept in the same light as the page it closes. */
