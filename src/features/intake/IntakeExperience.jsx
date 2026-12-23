@@ -454,10 +454,10 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         </AnimatePresence>
 
         {status.error ? (
-          <p role="alert" className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error">
-            {status.error}
+          <div className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error">
+            <p role="alert">{status.error}</p>
             <MessageStudio className="block min-h-11 text-ora-text underline underline-offset-4">Need help? Message ORA</MessageStudio>
-          </p>
+          </div>
         ) : null}
 
         {editing && draft.chapter < CHAPTER_COUNT - 1 ? (

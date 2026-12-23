@@ -16,6 +16,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
 
   const submit = async (event) => {
     event.preventDefault();
+    event.stopPropagation();
     if (sending) return;
     if (form.name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()) || form.message.trim().length < 4) {
       setError("Add your name, a reply-to email and a short message.");
