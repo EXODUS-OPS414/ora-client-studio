@@ -35,6 +35,7 @@ import { ChapterVision } from "@/components/landing/ChapterVision";
 import { ChapterPreferences } from "@/components/landing/ChapterPreferences";
 import { ChapterConnect } from "@/components/landing/ChapterConnect";
 import { ReviewPanel } from "@/components/landing/ReviewPanel";
+import { MessageStudio } from "@/components/public/MessageStudio";
 import { Confirmation } from "@/components/landing/Confirmation";
 import { PrimaryButton, TextButton, solidAction } from "@/components/landing/primitives";
 import { DraftDecision } from "@/components/landing/DraftDecision";
@@ -306,6 +307,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
           <p className="mt-4 text-[17px] font-light leading-relaxed text-ora-text/90">
             {settings.intake_closed_message || "We're not taking new projects through the intake right now. Please check back soon."}
           </p>
+          <MessageStudio className="mt-5 min-h-11 underline underline-offset-4">Ask about availability</MessageStudio>
         </div>
       </IntakeStage>
     );
@@ -454,6 +456,7 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
         {status.error ? (
           <p role="alert" className="mt-8 rounded-ora-field border border-ora-error/50 bg-ora-panel p-4 text-[14px] text-ora-error">
             {status.error}
+            <MessageStudio className="block min-h-11 text-ora-text underline underline-offset-4">Need help? Message ORA</MessageStudio>
           </p>
         ) : null}
 

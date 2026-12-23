@@ -92,18 +92,18 @@ export function ChapterConnect({ draft, errors, copy = CONNECT_COPY, review, onC
         </p>
         {draft.preferred_contact === "phone" && (
           <div className="mt-5 max-w-md">
-        <TextField
-          id="q-phone"
-          label={copy.phoneLabel}
-          hint="Required for us to call you."
-          aria-required={draft.preferred_contact === "phone"}
-          placeholder={copy.phonePlaceholder}
-          type="tel"
-          autoComplete="tel"
-          value={draft.phone}
-          error={errors.phone}
-          onChange={(event) => onChange({ phone: event.target.value })}
-        />
+            <TextField
+              id="q-phone"
+              label={copy.phoneLabel}
+              hint="Required for us to call you."
+              aria-required={draft.preferred_contact === "phone"}
+              placeholder={copy.phonePlaceholder}
+              type="tel"
+              autoComplete="tel"
+              value={draft.phone}
+              error={errors.phone}
+              onChange={(event) => onChange({ phone: event.target.value })}
+            />
           </div>
         )}
       </fieldset>

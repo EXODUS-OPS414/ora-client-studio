@@ -9,7 +9,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-[1180px] flex-col gap-1 px-[clamp(18px,4.2vw,68px)] py-6 text-[10px] uppercase tracking-[0.2em] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>© {new Date().getFullYear()} ORA Collective Studios</p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <p>Every order is read by a person · Reply within one business day</p>
+          <p>Every inquiry is read by a person</p>
           <button
             type="button"
             onClick={() => setContactOpen(true)}

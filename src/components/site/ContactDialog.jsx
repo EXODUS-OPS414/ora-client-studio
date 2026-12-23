@@ -16,6 +16,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
 
   const submit = async (event) => {
     event.preventDefault();
+    if (sending) return;
     if (form.name.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()) || form.message.trim().length < 4) {
       setError("Add your name, a reply-to email and a short message.");
       return;
@@ -23,7 +24,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
     setSending(true);
     setError("");
     try {
-      await sendStudioMessage({
+      const receipt = await sendStudioMessage({
         data: {
           name: form.name.trim(),
           email: form.email.trim(),
@@ -33,6 +34,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
           origin: window.location.origin,
         },
       });
+      if (!receipt?.id) throw new Error("We couldn’t confirm receipt. Your message is still here.");
       toast.success("Message sent to the studio");
       onDone();
     } catch (err) {
@@ -44,6 +46,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {projectCode && <p className="text-sm font-medium">Project · {projectCode}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-name`} className="text-[12px] font-medium">
@@ -51,7 +54,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
           </label>
           <input
             id={`${idPrefix}-name`}
-            value={form.name}
+            maxLength={120} required value={form.name}
             onChange={set("name")}
             autoComplete="name"
             className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[16px] focus:border-foreground focus:outline-none"
@@ -64,7 +67,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
           <input
             id={`${idPrefix}-email`}
             type="email"
-            value={form.email}
+            maxLength={160} required value={form.email}
             onChange={set("email")}
             autoComplete="email"
             className="mt-1.5 min-h-[48px] w-full border border-border bg-card px-3 text-[16px] focus:border-foreground focus:outline-none"
@@ -77,7 +80,7 @@ function ContactForm({ defaultName, defaultEmail, projectCode, onDone, idPrefix 
         </label>
         <textarea
           id={`${idPrefix}-message`}
-          value={form.message}
+          maxLength={2000} required value={form.message}
           onChange={set("message")}
           rows={4}
           placeholder="What would you like to ask the studio?"
@@ -126,7 +129,7 @@ export function ContactDialog({ open, onOpenChange, defaultName = "", defaultEma
           <DrawerHeader className="text-left">
             <DrawerTitle className="font-display text-[26px] font-normal">Talk to the studio</DrawerTitle>
             <DrawerDescription className="text-[12.5px] text-muted-foreground">
-              A person reads every message. We reply within one business day.
+              {projectCode ? "We’ll include your project reference with your message." : "Tell us what you need. Someone at ORA will reply by email."}
             </DrawerDescription>
           </DrawerHeader>
           <div className="max-h-[70vh] overflow-y-auto px-4 pb-8">
@@ -149,7 +152,7 @@ export function ContactDialog({ open, onOpenChange, defaultName = "", defaultEma
         <DialogHeader>
           <DialogTitle className="font-display text-[28px] font-normal">Talk to the studio</DialogTitle>
           <DialogDescription className="text-[12.5px] text-muted-foreground">
-            A person reads every message. We reply within one business day.
+            {projectCode ? "We’ll include your project reference with your message." : "Tell us what you need. Someone at ORA will reply by email."}
           </DialogDescription>
         </DialogHeader>
         <ContactForm

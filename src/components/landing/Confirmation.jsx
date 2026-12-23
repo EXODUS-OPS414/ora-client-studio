@@ -23,7 +23,7 @@ export const Confirmation = forwardRef(function Confirmation(
   const steps = [
     {
       title: "A person reads it",
-      body: `Someone at ORA reviews your project within ${result.response_hours} business hours — ${result.business_hours}.`,
+      body: `We aim to reply within ${result.response_hours} business hours. Studio hours are ${result.business_hours}.`,
     },
     { title: result.reply_by_phone || !byEmail ? "We’ll call you" : "We’ll reply by email", body: nextStep.body },
   ];
@@ -32,7 +32,7 @@ export const Confirmation = forwardRef(function Confirmation(
     <div role="status">
       <div className="flex items-center gap-4">
         <span aria-hidden="true" className="h-[2px] w-12 bg-ora-champagne" />
-        <Eyebrow>Sent to the studio</Eyebrow>
+        <Eyebrow>{result.duplicate ? "Already received" : "Sent to the studio"}</Eyebrow>
       </div>
       <h2
         ref={ref}

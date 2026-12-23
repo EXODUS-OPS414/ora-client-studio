@@ -49,7 +49,7 @@ export async function loadPublicSettings(serviceRole, { timeoutMs = PUBLIC_SETTI
         timer = setTimeout(() => reject(new Error("StudioSetting read timed out")), timeoutMs);
       }),
     ]);
-    return toPublicSettings(rows?.[0]);
+    return toPublicSettings(Array.isArray(rows) ? rows[0] : rows?.items?.[0]);
   } catch (error) {
     console.warn("[public_settings] using defaults:", error?.message ?? error);
     return { ...DEFAULT_PUBLIC_SETTINGS, seasonal: { ...DEFAULT_PUBLIC_SETTINGS.seasonal } };

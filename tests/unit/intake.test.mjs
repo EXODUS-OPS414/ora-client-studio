@@ -816,6 +816,9 @@ describe("public settings (server read for visitors)", async () => {
     );
     assert.equal(result.intake_open, false);
     assert.equal(result.intake_closed_message, "Back in January.");
+    const page = await loadPublicSettings(serviceRole(async () => ({ items: [{ intake_open: false, studio_email: "private@example.test" }] })));
+    assert.equal(page.intake_open, false);
+    assert.equal(page.studio_email, undefined);
   });
 
   test("no settings record yet: intake open, approved greeting", async () => {
