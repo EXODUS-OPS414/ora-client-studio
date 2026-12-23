@@ -98,10 +98,10 @@ export function StudioDesktopHero({ exploreHref, onBegin }) {
         </p>
 
         <h1 className="ora9-h1" aria-label="Ideation to Creation.">
-          <span className="pin display" style={{ ...pin(932, 230, 97), fontStyle: "italic" }}>
+          <span className="display" style={{ fontStyle: "italic" }}>
             Ideation to
           </span>{" "}
-          <span className="pin display" style={pin(1038, 317, 101)}>
+          <span className="display">
             Creation.
           </span>
         </h1>

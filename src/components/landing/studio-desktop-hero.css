@@ -85,13 +85,26 @@
   color: #f6f4ed;
 }
 
-/* The H1 stays static so its two spans position against the stage. */
+/* The heading itself occupies the lettering on the wall, including both staggered lines. */
 .ora9-stage .ora9-h1 {
+  position: absolute;
+  z-index: 2;
+  top: calc(230 * 100% / 754);
+  left: calc(932 * 100% / 1440);
   margin: 0;
   padding: 0;
-  font-size: 1px;
-  line-height: 1;
   font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ora9-h1 .display {
+  display: block;
+  font-size: calc(97 * 100cqw / 1440);
+}
+.ora9-h1 .display + .display {
+  margin-top: calc(-10 * 100cqw / 1440);
+  margin-left: calc(106 * 100cqw / 1440);
+  font-size: calc(101 * 100cqw / 1440);
 }
 
 /* ---------------------------------------------------------------- header */
