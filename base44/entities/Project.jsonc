@@ -212,6 +212,10 @@
       "type": "string",
       "description": "ISO timestamp of submission"
     },
+    "inquiry_campaign": {
+      "type": "string",
+      "description": "Optional tagged source/medium/campaign on the initial website brief"
+    },
     "intake_seconds": {
       "type": "number"
     },

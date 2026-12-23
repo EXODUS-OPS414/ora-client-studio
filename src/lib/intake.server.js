@@ -349,6 +349,7 @@ export async function processLandingIntake(sr, data, { origin = "", fetchImpl = 
     next_action_due: dueDate,
     submitted_at: new Date(now).toISOString(),
     intake_seconds: data.intake_seconds,
+    ...(data.campaign ? { inquiry_campaign: data.campaign } : {}),
     file_count: files.length,
     email_status: "pending",
     idempotency_key: data.idempotency_key,

@@ -1,3 +1,4 @@
+import { campaignLabel } from "@/lib/campaign";
 // Intake rules shared by the browser (instant feedback) and the server function
 // (the authority). Keep every limit here so the two can never disagree.
 
@@ -330,6 +331,7 @@ const list = (items, max) => z.array(z.enum(items)).max(max).optional().default(
 export const intakeSubmissionSchema = z
   .object({
     idempotency_key: z.string().min(8).max(64),
+    campaign: z.string().optional().transform(campaignLabel),
     project_type: z.enum(projectTypeValues),
     // "" is a real answer: some pathways infer the audience, or never ask for one.
     audience: z.enum([...values(AUDIENCES), ""]).optional().default(""),

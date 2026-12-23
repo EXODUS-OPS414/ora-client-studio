@@ -1400,3 +1400,12 @@ test("replacement artwork with the same name is not silently dropped", async () 
   }
   assert.equal(db.ProjectFile.length, 2);
 });
+
+test("a tagged brief keeps campaign data internal and does not change qualification or client emails", async () => {
+  const { sr, db, emails } = fakeBase44();
+  const campaign = "instagram/social/launch-01";
+  const result = await processLandingIntake(sr, submission({campaign}), { origin:"https://ora.test" });
+  assert.equal(db.Project[0].inquiry_campaign, campaign);
+  assert.equal(JSON.stringify([result,emails]).includes(campaign),false);
+  assert.equal(submission({ campaign: "x@y.test/mail/private" }).campaign,"");
+});

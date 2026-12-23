@@ -168,6 +168,20 @@ function InquiryReport({ report }) {
         Readiness reflects current qualification. Payments include deposits. Quote revisions count once.
         {report.quoted == null && " Quote data is incomplete. Refresh to retry."}
       </p>
+      {report.campaigns?.length > 0 && (
+        <section className="mt-5 border-t border-border pt-4">
+          <h3 className="text-sm font-medium">Campaigns</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Source / medium / campaign when the brief began. Untagged includes older inquiries.</p>
+          <ul className="mt-2 divide-y divide-border text-sm">
+            {report.campaigns.map((group) => (
+              <li key={group.label} className="flex flex-wrap justify-between gap-2 py-3">
+                <span className="break-all">{group.label.split("/").join(" / ")}</span>
+                <span className="tabular-nums">{group.total} received · {group.quoted ?? "—"} quoted · {group.approved ?? "—"} approved · {group.paid} paid</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {report.timing && (
         <div className="mt-4 border-t border-border pt-4 text-sm">
           <p className="tabular-nums">

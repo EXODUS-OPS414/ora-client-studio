@@ -1,4 +1,6 @@
-import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { captureCampaign } from "@/lib/campaign";
+import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
@@ -40,6 +42,10 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  const href = useRouterState({ select: (state) => state.location.href });
+  useEffect(() => {
+    if (/^\/(?:services(?:\/(?:custom-apparel|branded-apparel))?|process|about|begin)?\/?$/.test(window.location.pathname)) captureCampaign();
+  }, [href]);
   return (
     <AuthProvider>
       <Outlet />

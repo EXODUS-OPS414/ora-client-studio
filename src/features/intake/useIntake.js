@@ -1,3 +1,4 @@
+import { captureCampaign } from "@/lib/campaign";
 // All intake behaviour, with no markup: state, draft persistence, validation,
 // private uploads and submission. Presentational components receive what this
 // returns as props, so the look can be redesigned without touching any of it.
@@ -177,7 +178,9 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   useEffect(() => {
     if (!hydrated || !draft.started_at || status.result) return;
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      const campaign = draft.campaign ?? captureCampaign();
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, campaign }));
+      if (draft.campaign == null) setDraft((prev) => prev.idempotency_key === draft.idempotency_key ? { ...prev, campaign } : prev);
       setSaved(true);
     } catch {
       setSaved(false);
@@ -339,6 +342,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       const result = await submit({
         data: {
           idempotency_key: draft.idempotency_key,
+          campaign: draft.campaign ?? captureCampaign(),
           project_type: draft.project_type,
           audience: draft.audience,
           organization_name: draft.organization_name.trim(),

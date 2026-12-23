@@ -1,3 +1,4 @@
+import { campaignLabel } from "./campaign.js";
 // Aggregate existing records only. Quote revisions count once per inquiry.
 export function inquiryCohort(projects, now = Date.now()) {
   return projects.filter((p) => {
@@ -52,4 +53,17 @@ export function followUpList(projects, now = Date.now()) {
       };
     })
     .sort((a, b) => Number(b.failed) - Number(a.failed) || Number(b.overdue) - Number(a.overdue) || (a.due ?? Infinity) - (b.due ?? Infinity));
+}
+
+export function campaignResults(cohort, quotes) {
+  const groups = new Map();
+  for (const project of cohort) {
+    const label = campaignLabel(project.inquiry_campaign) || "Untagged";
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(project);
+  }
+  return Array.from(groups, ([label, records]) => {
+    const { total, quoted, approved, paid } = inquiryReport(records, quotes);
+    return { label, total, quoted, approved, paid };
+  }).sort((a,b) => b.paid - a.paid || b.total - a.total);
 }
