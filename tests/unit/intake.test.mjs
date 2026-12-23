@@ -1322,3 +1322,15 @@ describe("a submission the intake can actually produce", () => {
     assert.equal(intakeSubmissionSchema.safeParse({ ...development, intake_seconds: 86401 }).success, false);
   });
 });
+test("guidance needs either a meaningful idea or an uploaded reference", () => {
+  const draft = { project_type: "guidance", details: "", files: [], deadline_kind: "flexible" };
+  assert.ok(validateChapter(1, draft).details);
+  assert.ok(validateChapter(1, { ...draft, details: "   a few words  " }).details);
+  assert.deepEqual(validateChapter(1, { ...draft, details: "Our team needs 30 embroidered polos." }), {});
+  assert.deepEqual(validateChapter(1, { ...draft, files: [{ file_name: "reference.png" }] }), {});
+});
+test("calling back needs a number while email alone can proceed", () => {
+  const draft = { project_type: "guidance", name: "Test Person", email: "test@example.test", phone: "", preferred_contact: "phone", organization_name: "" };
+  assert.ok(validateChapter(2, draft).phone);
+  assert.equal(validateChapter(2, { ...draft, preferred_contact: "email" }).phone, undefined);
+});

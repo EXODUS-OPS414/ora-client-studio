@@ -38,6 +38,12 @@ const newKey = () =>
     ? crypto.randomUUID()
     : `ora-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+// Only named milestones, never form values, contact data, file names or IDs.
+function milestone(eventName) {
+  if (typeof window === "undefined" || !["oracollectivestudios.com", "www.oracollectivestudios.com"].includes(window.location.hostname)) return;
+  try { base44.analytics?.track({ eventName }); } catch { /* measurement must never block the inquiry */ }
+}
+
 const blankDraft = () => ({
   // Which door the client came through. Never submitted: it only decides what is asked next.
   avenue: "",
@@ -179,6 +185,22 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   }, [draft, hydrated, status.result]);
 
   /** One answer change, with everything it invalidates cleared. */
+  const measured = useRef(new Set());
+  const measureOnce = useCallback((name) => {
+    if (measured.current.has(name)) return;
+    measured.current.add(name);
+    milestone(name);
+  }, []);
+  useEffect(() => {
+    if (!hydrated || status.result || !draft.started_at) return;
+    measureOnce("inquiry_started");
+    if (draft.avenue === "branded") measureOnce("branded_selected");
+    if (draft.avenue === "custom") measureOnce("custom_selected");
+    if (draft.project_type === "guidance") measureOnce("guidance_selected");
+    if (draft.chapter === 1) measureOnce("preferences_reached");
+    if (draft.chapter === 2) measureOnce("contact_reached");
+  }, [hydrated, draft.started_at, draft.avenue, draft.project_type, draft.chapter, status.result, measureOnce]);
+
   const update = useCallback(
     (patch) => {
       setDraft((prev) => ({ ...applyChange(prev, patch, settings), started_at: prev.started_at || Date.now() }));
@@ -240,6 +262,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   const goTo = (index) => setDraft((prev) => ({ ...prev, chapter: Math.max(0, Math.min(CHAPTER_COUNT - 1, index)) }));
   const next = () => {
     if (!check(draft.chapter)) return false;
+    measureOnce(draft.chapter === 0 ? "vision_completed" : "preferences_completed");
     goTo(draft.chapter + 1);
     return true;
   };
@@ -360,6 +383,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       } catch {
         /* ignore */
       }
+      if (result?.project_code) measureOnce("inquiry_saved");
       setStatus({ submitting: false, error: "", result });
     } catch (error) {
       setStatus({
@@ -376,6 +400,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
   };
 
   const reset = () => {
+    measured.current.clear();
     setDraft(blankDraft());
     setErrors({});
     setRestored(false);
@@ -388,6 +413,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
    * are replaced by the blank draft, the door is set, and the first question is the one shown.
    */
   const startService = (avenue) => {
+    measured.current.clear();
     setDraft({ ...blankDraft(), avenue, started_at: Date.now() });
     setErrors({});
     setRestored(false);

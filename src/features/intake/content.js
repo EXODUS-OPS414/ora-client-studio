@@ -84,7 +84,7 @@ export const PROJECT_TYPES = [
 export const PROJECT_TYPE_UNSURE = {
   value: "guidance",
   label: "I'm still figuring it out",
-  note: "Start with a conversation — we'll help you find the shape",
+  note: "Answer one question to find your starting point.",
 };
 
 // Values the previous intake stored, still accepted from a page loaded before an update.
@@ -475,7 +475,7 @@ export const CONNECT_COPY = {
   consent:
     "Submitting a project request doesn't authorize production or payment. By sending, you agree ORA may contact you about this project.",
   submit: "Send Project Request",
-  submitNote: "We'll review your request and follow up about next steps. ",
+  submitNote: "We'll review your request and follow up about next steps.",
 };
 
 export const STUDIO_GLIMPSE = {
