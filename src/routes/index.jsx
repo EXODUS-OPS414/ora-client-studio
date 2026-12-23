@@ -22,7 +22,7 @@ export const Route = createFileRoute("/")({
         content:
           "The vision is yours. The process is ours. Apparel design, sourcing and production, guided by one studio from first idea to final delivery.",
       },
-      { name: "theme-color", content: "#100C0A" },
+      { name: "theme-color", content: "#F6F4ED" },
       { property: "og:title", content: "ORA Collective Studios — Apparel Design & Production" },
       { property: "og:image", content: DESKTOP_ROOM_URL },
       { property: "og:image:alt", content: "ORA apparel studio with a garment rail and worktable in natural light" },

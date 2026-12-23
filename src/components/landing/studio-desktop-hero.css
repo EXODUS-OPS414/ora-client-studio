@@ -89,7 +89,8 @@
 .ora9-stage .ora9-h1 {
   margin: 0;
   padding: 0;
-  font-size: 0;
+  font-size: 1px;
+  line-height: 1;
   font-weight: 400;
 }
 
@@ -156,8 +157,8 @@
   background: none;
   color: #f6f4ed;
   font-family: Inter, sans-serif;
-  font-size: calc(16 * 100cqw / 1440);
-  font-weight: 400;
+  font-size: max(14px, calc(16 * 100cqw / 1440));
+  font-weight: 500;
   line-height: 1;
   letter-spacing: 0;
   text-transform: none;
@@ -274,8 +275,8 @@
 .ora9-service-desc {
   display: block;
   margin-top: calc(16 * 100cqw / 1440);
-  font-size: calc(15 * 100cqw / 1440);
-  line-height: calc(22 * 100cqw / 1440);
+  font-size: max(14px, calc(15 * 100cqw / 1440));
+  line-height: max(20px, calc(22 * 100cqw / 1440));
   letter-spacing: 0;
   color: #f6f4ed;
 }

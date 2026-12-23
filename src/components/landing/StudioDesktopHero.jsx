@@ -93,7 +93,7 @@ export function StudioDesktopHero({ exploreHref, onBegin }) {
         </MenuButton>
 
         {/* -------------------------------------------------------------- hero */}
-        <p className="pin ora9-eyebrow" style={pin(943, 208, 11)}>
+        <p className="pin ora9-eyebrow" style={pin(943, 208, 13)}>
           Apparel design &amp; production
         </p>
 
