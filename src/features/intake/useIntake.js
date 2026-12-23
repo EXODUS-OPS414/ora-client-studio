@@ -180,7 +180,7 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       setSaved(true);
     } catch {
-      /* ignore */
+      setSaved(false);
     }
   }, [draft, hydrated, status.result]);
 
@@ -378,20 +378,22 @@ export function useIntake({ upload = uploadPrivate, submit = submitLandingIntake
           origin: window.location.origin,
         },
       });
+      if (!result?.project_code) throw new Error("We couldn’t confirm receipt. Your answers are still here. Please try again.");
+      setSaved(false);
       try {
         window.localStorage.removeItem(DRAFT_KEY);
       } catch {
         /* ignore */
       }
-      if (result?.project_code) measureOnce("inquiry_saved");
+      if (!result.duplicate) measureOnce("inquiry_saved");
       setStatus({ submitting: false, error: "", result });
     } catch (error) {
       setStatus({
         submitting: false,
         error:
-          error?.message && !/^\s*[{[]/.test(error.message)
+          error?.message && !/^\s*[{[]|failed to fetch|networkerror|load failed|internal server error/i.test(error.message)
             ? error.message
-            : "We couldn't reach the studio. Your answers are saved on this device — please try again.",
+            : "We couldn’t confirm receipt. Your answers are still here. Check your connection and try again.",
         result: null,
       });
     } finally {

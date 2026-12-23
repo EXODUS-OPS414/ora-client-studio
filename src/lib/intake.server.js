@@ -58,7 +58,14 @@ export function intakeQuantityLabel(data) {
 const longDay = (day) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-const sameRequest = (row, data) =>
+// A new file can replace an older design even when its filename is unchanged.
+// Exact retries with the same submission key are handled before this comparison.
+const sameRequest = (row, data, contact) =>
+  !data.files.length && !row.file_count &&
+  row.client_name === data.name.trim() &&
+  (row.client_phone || "") === (data.phone.trim() || (contact.kind === "phone" ? contact.value : "")) &&
+  (row.reorder_prior_email || "") === (data.reorder_prior_email || "") &&
+  row.client_summary === buildLandingBrief(data, contact) &&
   row.purpose === data.project_type &&
   String(row.quantity_range ?? "") === intakeQuantityLabel(data) &&
   [...(row.garment_categories ?? [])].sort().join("|") === [...(data.garments ?? [])].sort().join("|");
@@ -67,7 +74,7 @@ async function recentTwin(sr, contact, data, now) {
   const query = contact.kind === "email" ? { client_email: contact.value } : { client_phone: contact.value };
   const found = await sr.entities.Project.filter(query, { sort: "-created_date", limit: 5 });
   const list = Array.isArray(found) ? found : (found?.items ?? []);
-  return list.find((row) => now - new Date(row.created_date ?? row.submitted_at ?? 0).getTime() < DUPLICATE_WINDOW_MS && sameRequest(row, data));
+  return list.find((row) => now - new Date(row.created_date ?? row.submitted_at ?? 0).getTime() < DUPLICATE_WINDOW_MS && sameRequest(row, data, contact));
 }
 
 /* ------------------------------------------------------------------ */

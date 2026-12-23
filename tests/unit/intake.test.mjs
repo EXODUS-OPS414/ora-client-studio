@@ -1378,3 +1378,22 @@ test("callback with email routes to the correct inbox and shows the number in th
   assert.equal(alert.variables.reply_method, "Call");
   assert.equal(emails.find((e) => e.template_name === "InquiryConfirmation").to, data.email.toLowerCase());
 });
+
+test("separate briefs from the same contact with the same quantity and garment survive", async () => {
+  const { sr, db } = fakeBase44();
+  const now = Date.parse("2026-12-09T15:00:00Z");
+  for (const [i, patch] of [{}, { details: "Second team, navy instead of cream" }, { organization_name: "Cedar School" }, { preferred_contact: "phone", phone: "7045550111" }].entries()) {
+    const result = await processLandingIntake(sr, submission({ ...patch, idempotency_key: "distinct-key-" + i }), { now: now + i * 15000 });
+    assert.equal(result.duplicate, false);
+  }
+  assert.equal(db.Project.length, 4);
+});
+
+test("replacement artwork with the same name is not silently dropped", async () => {
+  const { sr, db } = fakeBase44();
+  for (const i of [1, 2]) {
+    const file = { ...logoFile, file_uri: logoFile.file_uri.replace(".png", i + ".png") };
+    await processLandingIntake(sr, submission({ idempotency_key: "artwork-key-" + i, files: [file] }), { fetchImpl: fakeStorage({ [file.file_uri]: bytes.png }) });
+  }
+  assert.equal(db.ProjectFile.length, 2);
+});

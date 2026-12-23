@@ -291,12 +291,12 @@ export const IntakeExperience = forwardRef(function IntakeExperience({ exploreHr
 
   // Says what actually happened: a draft is only described as saved once it has been written.
   const statusLine = status.result
-    ? "Sent to the studio"
+    ? "Received by ORA"
     : intake.restored
       ? "Welcome back — your draft was restored"
       : intake.saved
         ? "Saved on this device"
-        : "Saved as you go";
+        : "Project inquiry";
 
   if (settings.intake_open === false && !status.result) {
     return (
